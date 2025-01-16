@@ -13,7 +13,7 @@
                 "https://arcboxapps.blob.core.windows.net/apps/7z2408-x64.exe"
         },
         "commandToExecute": {
-            "value": "start cmd.exe /c msiexec.exe /x 7-Zip /qn"
+            "value": "start cmd.exe /c \"C:\\Program Files\\7-Zip\\Uninstall.exe\" /S"
         }
     }
 }
