@@ -2,6 +2,10 @@
 
 Read-only Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. An optional PowerShell exporter collects the same data locally and can prepare a text-only Excel file. Portuguese: [README.pt-BR.md](README.pt-BR.md).
 
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.0-en-us-azuredeploy.json)
+
+> This button opens the Azure portal. Deployment is optional. Confirming it creates or updates the workbook resource and requires write access. Workbook queries are read-only, and [manual setup](#use-the-template-in-the-azure-portal) remains available.
+
 ## Package
 
 | File | Purpose |
