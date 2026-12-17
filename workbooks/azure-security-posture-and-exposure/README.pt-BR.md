@@ -2,6 +2,10 @@
 
 Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e exposição nas subscriptions selecionadas e, opcionalmente, em um workspace do Log Analytics. Um exportador PowerShell opcional coleta os mesmos dados localmente e pode preparar um arquivo Excel só com texto. English: [README.md](README.md).
 
+[![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.0-pt-br-azuredeploy.json)
+
+> Este botão abre o portal do Azure. A implantação é opcional. Confirmá-la cria ou atualiza o recurso de workbook e exige permissão de gravação. As consultas do workbook são somente leitura, e a [configuração manual](#usar-o-template-no-portal-do-azure) continua disponível.
+
 ## Pacote
 
 | Arquivo | Finalidade |
