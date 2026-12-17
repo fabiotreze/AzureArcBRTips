@@ -5,7 +5,7 @@
 
 **English** · [Português](README.pt-BR.md)
 
-A collection of **projects, workbooks, scripts, deployment templates and practical guidance for Azure Arc**. AzureArcBRTips is the home for multiple initiatives, each with its own purpose, prerequisites, usage instructions and version history.
+A collection of **projects, workbooks, scripts, deployment templates and practical guidance for Azure Arc and Azure operations**. AzureArcBRTips is the home for multiple initiatives, each with its own purpose, prerequisites, usage instructions and version history.
 
 > Personal, independent project by Fabio Rodrigues Vieira Costa. Not an official Microsoft product or documentation, and not affiliated with or endorsed by Microsoft. Provided as is, without warranty. Read the [disclaimer](DISCLAIMER.md) before use.
 
@@ -16,6 +16,7 @@ A collection of **projects, workbooks, scripts, deployment templates and practic
 | Arc Agent Support Workbook | 5.3.0 | Agent version compliance, automatic upgrade health, Advisor, Policy and extensions | [English](workbooks/arc-agent-support/README.md) · [Português](workbooks/arc-agent-support/README.pt-BR.md) · [Changelog](workbooks/arc-agent-support/CHANGELOG.md) |
 | SQL Server enabled by Azure Arc PAYG Readiness Workbook | 2.5.0 | PAYG readiness, license type, ESU, CSP consent and connectivity review for SQL Server enabled by Azure Arc | [English](workbooks/arc-sql-payg-readiness/README.md) · [Português](workbooks/arc-sql-payg-readiness/README.pt-BR.md) · [Changelog](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
 | Azure Arc SQL Resource Reconciliation Workbook | 1.2.10 | Technical exceptions in SQL resource relationships, Arc connectivity and SQL extension health, FCI/AG projections and license metadata; candidates require direct provider validation | [English](workbooks/arc-sql-resource-reconciliation/README.md) · [Português](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) · [Changelog](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
+| Azure — Security Posture and Exposure | 1.0.0 | Review Azure inventory, security posture, exposure signals and telemetry coverage across selected subscriptions. Optional PowerShell export and Excel Copilot verification plan. | [English](workbooks/azure-security-posture-and-exposure/README.md) · [Português](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) · [Changelog](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
 
 The catalog lists projects currently available in this repository. Future projects will be added as they are published. Project versions are independent; update the "Current version" column together with the project's `CHANGELOG.md`. The workbook's version is not a version for the entire repository.
 
@@ -26,7 +27,7 @@ The catalog lists projects currently available in this repository. Future projec
 3. Review the code and any deployment template before running it.
 4. Test outside production and assess Azure costs and organizational policies.
 
-For each workbook, the guides linked in the [project catalog](#project-catalog) include the **Deploy to Azure** button, manual import, configurable rules and validation commands. The current workbooks' queries are read-only, but deploying or saving a workbook creates or updates a workbook resource. Do not assume future projects are read-only; check each project's documented behavior.
+Project guides describe how to import or deploy each workbook, depending on what the project provides. Azure — Security Posture and Exposure can be imported manually; the PowerShell exporter and Excel Copilot workflow are optional. The current workbooks' queries are read-only, but deploying or saving a workbook creates or updates a workbook resource. Do not assume future projects are read-only; check each project's documented behavior.
 
 ## Repository
 
