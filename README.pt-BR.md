@@ -5,7 +5,7 @@
 
 [English](README.md) · **Português**
 
-Uma coleção de **projetos, workbooks, scripts, templates de implantação e orientações práticas sobre Azure Arc**. O AzureArcBRTips reúne múltiplas iniciativas, cada uma com seu objetivo, pré-requisitos, instruções de uso e histórico de versões.
+Uma coleção de **projetos, workbooks, scripts, templates de implantação e orientações práticas sobre Azure Arc e operações no Azure**. O AzureArcBRTips reúne múltiplas iniciativas, cada uma com seu objetivo, pré-requisitos, instruções de uso e histórico de versões.
 
 > Projeto pessoal e independente de Fabio Rodrigues Vieira Costa. Não é produto nem documentação oficial da Microsoft e não possui afiliação ou endosso da Microsoft. Fornecido no estado em que se encontra, sem garantia. Leia o [aviso legal](DISCLAIMER.md#aviso-legal) antes de usar.
 
@@ -16,6 +16,7 @@ Uma coleção de **projetos, workbooks, scripts, templates de implantação e or
 | Arc Agent Support Workbook | 5.3.0 | Conformidade de versões do agent, saúde do upgrade automático, Advisor, Policy e extensões | [English](workbooks/arc-agent-support/README.md) · [Português](workbooks/arc-agent-support/README.pt-BR.md) · [Changelog](workbooks/arc-agent-support/CHANGELOG.md) |
 | Workbook de prontidão PAYG – SQL Server habilitado pelo Azure Arc | 2.5.0 | Prontidão para PAYG, tipo de licença, ESU, consentimento CSP e conectividade do SQL Server habilitado pelo Azure Arc | [English](workbooks/arc-sql-payg-readiness/README.md) · [Português](workbooks/arc-sql-payg-readiness/README.pt-BR.md) · [Changelog](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
 | Workbook de reconciliação de recursos SQL no Azure Arc | 1.2.10 | Exceções técnicas de relacionamentos SQL, conectividade Arc e saúde da extensão SQL, projeções FCI/AG e metadados de licenças; candidatos exigem validação direta no provedor | [English](workbooks/arc-sql-resource-reconciliation/README.md) · [Português](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) · [Changelog](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
+| Azure — Postura de segurança e exposição | 1.0.0 | Revise inventário, postura de segurança, sinais de exposição e cobertura de telemetria nas assinaturas selecionadas. Exportação PowerShell e plano de verificação no Copilot do Excel opcionais. | [English](workbooks/azure-security-posture-and-exposure/README.md) · [Português](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) · [Changelog](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
 
 O catálogo lista os projetos disponíveis atualmente neste repositório. Novos projetos serão adicionados conforme forem publicados. Cada projeto tem versionamento independente; a coluna "Versão atual" deve ser atualizada junto com o `CHANGELOG.md` do projeto; a versão do workbook não representa uma versão de todo o repositório.
 
@@ -26,7 +27,7 @@ O catálogo lista os projetos disponíveis atualmente neste repositório. Novos 
 3. Revise o código e os templates de implantação antes de executar.
 4. Teste fora de produção e avalie custos do Azure e políticas da organização.
 
-Para cada workbook, os guias vinculados no [catálogo de projetos](#catálogo-de-projetos) contêm o botão **Deploy to Azure**, a importação manual, as regras configuráveis e os comandos de validação. As consultas dos workbooks atuais são somente leitura, mas implantar ou salvar um workbook cria ou atualiza um recurso de workbook. Não presuma que projetos futuros serão somente leitura; confira o comportamento documentado em cada projeto.
+Os guias descrevem como importar ou implantar cada workbook, conforme o que o projeto oferece. O Azure — Postura de segurança e exposição pode ser importado manualmente; a exportação PowerShell e o fluxo com Copilot no Excel são opcionais. As consultas dos workbooks atuais são somente leitura, mas implantar ou salvar um workbook cria ou atualiza um recurso de workbook. Não presuma que projetos futuros serão somente leitura; confira o comportamento documentado em cada projeto.
 
 ## Estrutura
 
