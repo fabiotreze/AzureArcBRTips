@@ -1,12 +1,12 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.0
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.1
     (compact EN-US and PT-BR templates), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.0, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.1, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
@@ -60,14 +60,17 @@
       1. -Execute -Full -Zip ... writes the private workbook-export.zip (unchanged behavior).
       2. -PrepareExcel -ZipPath <zip> runs offline (no Az module, sign-in, template lookup or network) and
          reads status.json, manifest.json, summary.csv and the manifest data files directly from the ZIP,
-         which is opened read-only and never modified. It writes one new .xlsx with exactly two worksheets:
+         which is opened read-only and never modified. It writes one new .xlsx with exactly three worksheets:
            Origem_Execucao   every summary.csv row and column as exported, including empty, blocked,
                              skipped and partial states (no filtering, ranking or prioritization);
            Origem_Evidencias every row of the nine Plano units (dados_configuracao, dados_rede,
                              dados_defender, dados_planos, dados_rbac, dados_policy, dados_isencoes,
                              dados_advisor, dados_guardrails) from the CSV files listed in the manifest, in
                              manifest order, duplicates preserved, with the stable union of their source
-                             columns (first appearance order) plus ArquivoOrigem (the CSV path inside the ZIP).
+                             columns (first appearance order) plus ArquivoOrigem (the CSV path inside the ZIP);
+           Origem_Resumo     every row of the Plano summary unit (resumo: rows per source counted
+                             before the portal grid cap) plus ArquivoOrigem, so the evidence rows can
+                             be compared with each source's total. Header only if that unit has no data.
          Before Excel is started it checks: completed Execute export from an accepted exporter version and
          a template in the reviewed SHA-256 allowlist; safe, unique ZIP member names and size limits;
          status/manifest entriesByState and requests; summary.csv schema and every row against the
@@ -85,9 +88,14 @@
 
 .PARAMETER Full
     No exporter row cap, sampling, ARM page cap or metrics resource cap. Cannot be combined
-    with -MaxRows or -SampleRows. Uses only official, policy-approved continuations. KQL,
-    Workbook display caps and metric split limits are unchanged. Logs have no continuation
-    for this query API. No query rewrites, temporal partitioning, or selection expansion.
+    with -MaxRows or -SampleRows. Uses only official, policy-approved continuations.
+    The workbook grid cap is removed: a final "| take 1000" in an ARG or Logs query (the
+    portal display cap) is dropped, so ARG returns every row through $skipToken paging and
+    Logs return up to the service limits; the entry notes record the removal. That is the
+    only query change. Other row operators (top N by, take N for charts and tiles) keep their
+    meaning, and metric split limits are unchanged. Logs have no continuation for this query
+    API. No temporal partitioning or selection expansion. Without -MaxRequests, -Full uses a
+    request budget of 5000.
     The request budget, throttling, scope and authorization checks still apply. Large
     result sets can require substantial local memory and disk.
     Metrics keep the existing requested grain: FULL for tables, PT1H for charts up to
@@ -121,13 +129,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.0 (default and only value). Selects the reviewed v1.0.0 template for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.1 (default and only value). Selects the reviewed v1.0.1 template for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json. A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json. A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -156,7 +164,10 @@
     rowsReturned is the count received before local clipping, rowsFetched is retained for export,
     and rowsWritten is what reaches disk. Template-native and service limits remain in place.
 .PARAMETER MaxRequests
-    Request budget for the run, excluding bounded retries. Default 1500.
+    Request budget for the run, excluding bounded retries. Default 1500 (5000 with -Full).
+    Resource Graph requests also respect the x-ms-user-quota-remaining and
+    x-ms-user-quota-resets-after headers; HTTP 429/503 are retried up to 5 times, honoring
+    Retry-After (at most 60 seconds per wait).
 .PARAMETER Include
     Wildcard filter on unit names (data units only; parameter queries always run).
 .PARAMETER Kind
@@ -167,29 +178,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.0 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.1 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.0 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.1 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -198,7 +209,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.0')][string]$Release = '1.0.0',
+    [ValidateSet('1.0.1')][string]$Release = '1.0.1',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -225,12 +236,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.0'
+$script:ExporterVersion = '1.0.1'
+$script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> SHA-256).
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json' = '1dfbd6d84af1034afb3ebdf6d9ac0c2b64acf5cf3d4bd2bc750b66101b409dbf'
-    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json' = '27c8f71b267c14c676f54f2530c2c355511562665056f16189e7b1977dcc10df'
+    'azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json' = '404bce30f92366ac10f8b5c8d8d415fb47797afbcc0ae0881410d822c1eb77b5'
+    'azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json' = '6f1a6568523a0c18c086e5d8dcd7f198715f1e0da1cdd0ccd6f95a57cc568e50'
 }
 # Static inventory of the reviewed compact templates (asserted by -SelfTest).
 $script:ExpectedInventory = [ordered]@{ ARG = 271; Logs = 58; ARM = 22; Metrics = 3; ParamQuery = 17 }
@@ -693,6 +705,20 @@ function Get-WbToken([string]$Resource) {
     return $tok
 }
 
+# Resource Graph returns the user quota in every response; wait for the reset instead of drawing a 429.
+function Wait-WbArgQuota($Headers) {
+    try {
+        $left = @($Headers['x-ms-user-quota-remaining'])[0]
+        $reset = @($Headers['x-ms-user-quota-resets-after'])[0]
+        if ($null -eq $left -or [int]$left -gt 1) { return }
+        $wait = 5
+        $ts = [timespan]::Zero
+        if ($reset -and [timespan]::TryParse([string]$reset, [ref]$ts)) { $wait = [math]::Ceiling($ts.TotalSeconds) }
+        Start-Sleep -Seconds ([int][math]::Min(60, [math]::Max(1, $wait)))
+    }
+    catch { }
+}
+
 function Invoke-WbHttp([string]$Method, [string]$Uri, [string]$Body) {
     $target = Assert-WbRequestAllowed -Method $Method -Uri $Uri -Body $Body
     if ($script:RequestCount -ge $script:Cfg.MaxRequests) { throw 'WB-BUDGET request budget exhausted' }
@@ -723,12 +749,13 @@ function Invoke-WbHttp([string]$Method, [string]$Uri, [string]$Body) {
         $content = $resp.Content
         if ($content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($content) }
         if ($status -ge 300 -and $status -lt 400) { return @{ Status = 399; Content = '{"error":{"code":"RedirectRefused"}}' } }
-        if (($status -eq 429 -or $status -eq 503) -and $attempt -le 3) {
-            $ra = 5
+        if (($status -eq 429 -or $status -eq 503) -and $attempt -le 5) {
+            $ra = [math]::Min(60, 5 * [math]::Pow(2, $attempt - 1))
             try { $h = $resp.Headers['Retry-After']; if ($h) { $ra = [math]::Min(60, [int](@($h)[0])) } } catch { }
-            Start-Sleep -Seconds ([math]::Max(1, $ra))
+            Start-Sleep -Seconds ([math]::Max(1, [int]$ra))
             continue
         }
+        if ($status -eq 200 -and ([uri]$Uri).AbsolutePath -ceq '/providers/Microsoft.ResourceGraph/resources') { Wait-WbArgQuota $resp.Headers }
         return @{ Status = $status; Content = [string]$content }
     }
 }
@@ -893,6 +920,15 @@ function Get-WbScopeSubs($Ccr) {
     return $null
 }
 
+# The workbook grids end with "| take 1000" (portal display cap). Under -Full that final operator is the
+# only query change: it is dropped so the export is not capped. Any other row operator is kept.
+$script:TemplateRowCap = 1000
+function Remove-WbTemplateRowCap([string]$Query) {
+    $m = [regex]::Match($Query, '(?s)^(.*\S)\s*\|\s*take\s+' + $script:TemplateRowCap + '\s*$')
+    if ($m.Success) { return @{ Query = $m.Groups[1].Value; Removed = $true } }
+    return @{ Query = $Query; Removed = $false }
+}
+
 function Build-WbRequest($Model, $Unit, $Resolved) {
     $content = if ($Unit.IsParam) { $Unit.Param.Def } else { $Unit.Node.Content }
     switch ($Unit.Kind) {
@@ -901,7 +937,9 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
             $sc = Get-WbScopeSubs (Get-WbKey $content 'crossComponentResources')
             if (-not $sc) { return @{ Error = 'blocked-unsupported-scope'; Reason = 'crossComponentResources not {Subscription}/value::all' } }
             $q = Expand-WbText ([string]$content['query']) $Resolved.Values
-            return @{ Type = 'ARG'; Query = $q; Subs = $sc.Subs; Note = $sc.Note; Hash = (Get-WbSha256Text $q) }
+            $capRemoved = $false
+            if ($script:Cfg.Full) { $cap = Remove-WbTemplateRowCap $q; $q = $cap.Query; $capRemoved = $cap.Removed }
+            return @{ Type = 'ARG'; Query = $q; Subs = $sc.Subs; Note = $sc.Note; CapRemoved = $capRemoved; Hash = (Get-WbSha256Text $q) }
         }
         'Logs' {
             $c = @(Get-WbKey $content 'crossComponentResources' | ForEach-Object { [string]$_ })
@@ -909,7 +947,9 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
             if (-not $script:Cfg.WorkspaceCustomerId) { return @{ Error = 'blocked-workspace-unverified'; Reason = 'workspace was not verified by ARM GET' } }
             $q = Expand-WbText ([string]$content['query']) $Resolved.Values
             if ($q -match '(?i)\b(workspace|app|adx|arg|cluster|externaldata|external_table)\s*\(') { return @{ Error = 'blocked-cross-scope'; Reason = "query uses $($Matches[1])() which can widen scope" } }
-            return @{ Type = 'Logs'; Query = $q; Hash = (Get-WbSha256Text $q) }
+            $capRemoved = $false
+            if ($script:Cfg.Full) { $cap = Remove-WbTemplateRowCap $q; $q = $cap.Query; $capRemoved = $cap.Removed }
+            return @{ Type = 'Logs'; Query = $q; CapRemoved = $capRemoved; Hash = (Get-WbSha256Text $q) }
         }
         'ARM' {
             try { $a = [string]$content['query'] | ConvertFrom-Json -AsHashtable -Depth 50 } catch { return @{ Error = 'blocked-unsupported'; Reason = 'ARM definition is not JSON' } }
@@ -1251,7 +1291,7 @@ function New-WbEntry($Unit, [string]$Variant, $Selection) {
     $title = if ($Unit.IsParam) { $Unit.Param.Label } else { $Unit.Node.Title }
     return [ordered]@{ id = $Unit.Id; name = $Unit.Name; kind = $Unit.Kind; title = $title; group = $Unit.Node.Path; variant = $Variant; selection = $Selection
         state = $null; reason = $null; parity = $(if ($Variant) { 'variant' } else { 'template-default' }); evidenceSource = $null; scope = $null; request = $null; requestHash = $null
-        rowsReturned = 0; rowsFetched = 0; rowsWritten = 0; clippedAfterFetch = $false; sourceTruncated = $false; pages = 0; httpStatus = $null; durationMs = 0; notes = @(); files = @() }
+        rowsReturned = 0; rowsFetched = 0; rowsWritten = 0; clippedAfterFetch = $false; sourceTruncated = $false; templateRowCapRemoved = $null; pages = 0; httpStatus = $null; durationMs = 0; notes = @(); files = @() }
 }
 
 function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
@@ -1283,8 +1323,12 @@ function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
         $script:State_ForMetrics = $State
         $req = Build-WbRequest $Model $Unit $res
         if ($req.Error) { $entry.state = $req.Error; $entry.reason = $req.Reason; return @{ Entry = $entry; Rows = $null } }
+        if ($req.CapRemoved) {
+            $entry.templateRowCapRemoved = $script:TemplateRowCap
+            $entry.notes += "workbook grid cap '| take $($script:TemplateRowCap)' removed under -Full; every row requested"
+        }
         if ($script:Cfg.Full -and $req.Type -in @('ARG', 'Logs') -and $req.Query -match '(?i)\|\s*(?:top(?:-nested)?|take|limit|sample(?:-distinct)?)\s+\d+') {
-            $entry.notes += 'explicit KQL row operator retained; output is bounded by the original query semantics'
+            $entry.notes += 'other KQL row operator retained (for example top N by or a chart/tile limit); output follows the original query semantics'
         }
         $entry.requestHash = $req.Hash
         $entry.scope = switch ($req.Type) { 'ARG' { 'subscriptions:' + $req.Subs.Count } 'Logs' { 'workspace' } 'ARM' { 'arm' } 'Metrics' { 'resources:' + $req.Ids.Count } }
@@ -1566,7 +1610,8 @@ function Initialize-WbConfig([string]$Mode) {
         SubList = $subs; Subs = [System.Collections.Generic.HashSet[string]]::new([string[]]$subs, [StringComparer]::OrdinalIgnoreCase)
         WorkspaceId = $ws; WorkspaceIdOriginal = $WorkspaceResourceId; WorkspaceCustomerId = $null
         Overrides = $ov; SelectionVariants = $SelectionVariants; IncludeOnDemand = [bool]$IncludeOnDemand; AllowMg = [bool]$AllowManagementGroupScope
-        SampleRows = $SampleRows; MaxRows = $MaxRows; MaxRequests = $MaxRequests; TimeoutSec = $TimeoutSec
+        SampleRows = $SampleRows; MaxRows = $MaxRows; TimeoutSec = $TimeoutSec
+        MaxRequests = $(if ($Full -and -not $script:MaxRequestsBound) { 5000 } else { $MaxRequests })
         Full = [bool]$Full; Zip = [bool]$Zip
         Include = $Include; Kinds = $Kind; AckCloudShell = [bool]$AcknowledgeCloudShellStorage
         RunStartUtc = [datetime]::UtcNow; OutDir = $null
@@ -1720,6 +1765,13 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $model = Get-WbModel $tpl
     foreach ($k in $script:ExpectedInventory.Keys) { Check ($model.Counts[$k] -eq $script:ExpectedInventory[$k]) "inventory $k = $($script:ExpectedInventory[$k]) (got $($model.Counts[$k]))" }
     Check ($model.Counts['Unsupported'] -eq 0) 'no unsupported query types'
+    $capA = Remove-WbTemplateRowCap "resources | order by id asc | take 1000"
+    $capB = Remove-WbTemplateRowCap "resources | take 1000 | project id"
+    $capC = Remove-WbTemplateRowCap "resources | take 100"
+    $capD = Remove-WbTemplateRowCap "resources | where name == 'x | take 1000'"
+    Check ($capA.Removed -and $capA.Query -ceq 'resources | order by id asc' -and -not $capB.Removed -and -not $capC.Removed -and -not $capD.Removed) '-Full removes only a final | take 1000'
+    $capT = @($model.Units | Where-Object { $_.Kind -in @('ARG', 'Logs') -and -not $_.IsParam -and (Remove-WbTemplateRowCap ([string]$_.Node.Content['query'])).Removed }).Count
+    Check ($capT -gt 0) "template grids with a final | take 1000 found ($capT)"
     # PrepareExcel pure helpers
     $pxCsv = ConvertFrom-PxCsv ('"a","b"' + "`r`n" + '"1","x,""y""' + "`r`n" + 'z"' + "`r`n" + '"",""' + "`r`n") 'selftest'
     Check ($pxCsv.Count -eq 3 -and $pxCsv[1][1] -ceq ('x,"y"' + "`r`n" + 'z') -and $pxCsv[2].Count -eq 2 -and $pxCsv[2][0] -eq '') 'PrepareExcel CSV reader keeps quotes, commas, line breaks and empty fields'
@@ -1962,7 +2014,15 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1')
+# ZIPs from exporter 1.0.0 were produced from these reviewed v1.0.0 templates (Plano sources capped at 1,000 rows).
+$script:PxLegacyTemplates = @{
+    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json' = '1dfbd6d84af1034afb3ebdf6d9ac0c2b64acf5cf3d4bd2bc750b66101b409dbf'
+    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json' = '27c8f71b267c14c676f54f2530c2c355511562665056f16189e7b1977dcc10df'
+}
+$script:PxSheetSummary = 'Origem_Resumo'
+$script:PxSummaryUnit = 'resumo'
+$script:PxSummaryFallbackHeader = @('Fonte', 'Linhas', 'Detalhe')
 $script:PxSummaryColumns = @('id', 'name', 'kind', 'variant', 'evidenceSource', 'state', 'parity', 'rowsReturned', 'rowsFetched', 'rowsWritten', 'clippedAfterFetch', 'sourceTruncated', 'httpStatus', 'reason', 'group', 'title')
 $script:PxLimits = [ordered]@{ MaxZipMembers = 50000; MaxMemberBytes = 256MB; MaxTotalBytes = 2GB; ExcelMaxRows = 1048576; ExcelMaxColumns = 16384; ExcelMaxCellChars = 32767; ExcelCellsPerWrite = 200000 }
 # Leading characters that Excel can parse as a formula (ASCII and full-width) plus the apostrophe prefix itself.
@@ -2114,7 +2174,7 @@ function Resolve-PxPath([string]$Path, [string]$Label) {
     return $full
 }
 
-function Assert-PxPrivateOutput([string]$Full) {
+function Assert-PxPrivateOutput([string]$Full, [bool]$CheckOnly = $false) {
     foreach ($envName in @('OneDrive', 'OneDriveCommercial', 'OneDriveConsumer')) {
         $p = [Environment]::GetEnvironmentVariable($envName)
         if ($p -and $Full.StartsWith([System.IO.Path]::GetFullPath($p), [StringComparison]::OrdinalIgnoreCase)) { throw "Excel output under $envName is refused (synced to the cloud). Use -ExcelPath with a private local folder." }
@@ -2123,7 +2183,10 @@ function Assert-PxPrivateOutput([string]$Full) {
     if ([System.IO.Path]::GetExtension($Full) -ine '.xlsx') { throw '-ExcelPath must end with .xlsx.' }
     $dir = [System.IO.Path]::GetDirectoryName($Full)
     if (-not $dir -or -not [System.IO.Directory]::Exists($dir)) { throw "Excel output folder does not exist: $dir" }
-    if ([System.IO.File]::Exists($Full) -or [System.IO.Directory]::Exists($Full)) { throw "Excel output already exists (never overwritten): $Full" }
+    if ([System.IO.File]::Exists($Full) -or [System.IO.Directory]::Exists($Full)) {
+        if ($CheckOnly) { Write-Warning "Excel output already exists and would not be overwritten: $Full. -ValidateOnly continues; use a new -ExcelPath to create the workbook." }
+        else { throw "Excel output already exists (never overwritten): $Full" }
+    }
 }
 
 function Get-PxFileSha256([string]$Path) {
@@ -2227,7 +2290,9 @@ function Read-PxExport([string]$ZipFull) {
             $tpl = Get-PxField $manifest 'template' 'manifest.json'
             $tplName = (Get-PxText $tpl 'name' 'manifest.template') -replace ' \(renamed copy\)$', ''
             if ((Get-PxText $tpl 'sha256' 'manifest.template') -cne $tplSha) { throw 'PX-STATUS template SHA-256 differs between status.json and manifest.json.' }
-            if (-not $script:ReviewedTemplates.ContainsKey($tplName) -or $script:ReviewedTemplates[$tplName] -cne $tplSha -or (Get-PxField $tpl 'reviewed' 'manifest.template') -ne $true) { throw 'PX-STATUS the export was not produced from a reviewed template in the SHA-256 allowlist.' }
+            $allow = if ($exporter -ceq '1.0.0') { $script:PxLegacyTemplates } else { $script:ReviewedTemplates }
+            if (-not $allow.ContainsKey($tplName) -or $allow[$tplName] -cne $tplSha -or (Get-PxField $tpl 'reviewed' 'manifest.template') -ne $true) { throw 'PX-STATUS the export was not produced from a reviewed template in the SHA-256 allowlist.' }
+            if ($exporter -ceq '1.0.0') { Write-Warning 'Exporter 1.0.0 ZIP: Plano sources kept the 1,000-row grid cap. Compare Origem_Resumo with Origem_Evidencias before using the evidence as complete.' }
             if ((Get-PxCount $status 'requests' 'status.json') -ne (Get-PxCount $manifest 'requests' 'manifest.json')) { throw 'PX-COUNT requests differ between status.json and manifest.json.' }
             $entries = Get-PxField $manifest 'entries' 'manifest.json'
             if ($entries -isnot [System.Collections.Generic.List[object]] -or $entries.Count -lt 1) { throw 'PX-SCHEMA manifest.json has no entries.' }
@@ -2239,6 +2304,8 @@ function Read-PxExport([string]$ZipFull) {
             $plan = [System.Collections.Generic.List[object]]::new()
             $planNo = 0
             $planSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            $resumo = $null
+            $resumoSeen = 0
             for ($i = 0; $i -lt $entries.Count; $i++) {
                 $e = $entries[$i]
                 $label = "manifest entry $($i + 1)"
@@ -2258,6 +2325,8 @@ function Read-PxExport([string]$ZipFull) {
                 if ($list -isnot [System.Collections.Generic.List[object]]) { throw "PX-SCHEMA $label files is not a list." }
                 $isPlan = $script:PxPlanUnits -ccontains $name
                 if ($isPlan) { [void]$planSeen.Add($name) }
+                $isResumo = $name -ceq $script:PxSummaryUnit
+                if ($isResumo) { $resumoSeen++; if ($resumoSeen -gt 1) { throw "PX-SCHEMA manifest.json has more than one $($script:PxSummaryUnit) entry." } }
                 if ($list.Count -eq 0) {
                     if ($written -ne 0) { throw "PX-COUNT $label reports rowsWritten without data files." }
                     continue
@@ -2267,6 +2336,20 @@ function Read-PxExport([string]$ZipFull) {
                 foreach ($f in $list) {
                     if (-not $files.Add($f)) { throw "PX-SCHEMA $label reuses a data file of another entry." }
                     if (-not $script:PxMembers.ContainsKey($f)) { throw "PX-ZIP $label data file is missing: $f" }
+                }
+                if ($isResumo) {
+                    $rcsv = ConvertFrom-PxCsv (Read-PxMemberText "$base.csv") "$base.csv"
+                    [string[]]$rh = @()
+                    if ($rcsv.Count -gt 0) { $rh = $rcsv[0] }
+                    if ([math]::Max(0, $rcsv.Count - 1) -ne $written) { throw "PX-COUNT $base.csv row count differs from manifest rowsWritten." }
+                    foreach ($row in $rcsv) { if ($row.Count -ne $rh.Count) { throw "PX-SCHEMA $base.csv has rows of different widths." } }
+                    $rn = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                    foreach ($h in $rh) { if ([string]::IsNullOrWhiteSpace($h) -or -not $rn.Add($h) -or $h -ieq $script:PxSourceColumn) { throw "PX-SCHEMA $base.csv has an empty, repeated or reserved column name." } }
+                    Test-PxDataJson "$base.json" $e $rh $written
+                    $rrows = [System.Collections.Generic.List[string[]]]::new()
+                    for ($r = 1; $r -lt $rcsv.Count; $r++) { $rrows.Add([string[]](@($rcsv[$r]) + "$base.csv")) }
+                    if ($rh.Count -gt 0) { $resumo = @{ Header = [string[]](@($rh) + $script:PxSourceColumn); Rows = $rrows } }
+                    continue
                 }
                 if (-not $isPlan) { continue }
                 $planNo++
@@ -2345,6 +2428,8 @@ function Read-PxExport([string]$ZipFull) {
             for ($i = 1; $i -lt $summary.Count; $i++) { $summaryRows.Add($summary[$i]) }
             $result.Execution = @{ Header = [string[]]$sh; Rows = $summaryRows }
             $result.Evidence = @{ Header = $columns.ToArray(); Rows = $evidenceRows }
+            if (-not $resumo) { $resumo = @{ Header = [string[]](@($script:PxSummaryFallbackHeader) + $script:PxSourceColumn); Rows = [System.Collections.Generic.List[string[]]]::new() } }
+            $result.Summary = $resumo
             $result.PlanEntries = @(foreach ($e in $entries) { if ($script:PxPlanUnits -ccontains $e['name']) { [pscustomobject]@{ Id = $e['id']; Name = $e['name']; Variant = $e['variant']; State = $e['state']; Rows = [int64]$e['rowsWritten'] } } })
             $result.ByState = $byState
             Write-PxProgress "Merged $($evidenceRows.Count) evidence rows"
@@ -2435,7 +2520,7 @@ function Test-PxXlsxPackage([string]$Path) {
             }
             finally { $s.Dispose() }
         }
-        if ($sheets.Count -ne 2 -or $sheetParts -ne 2 -or $sheets[0] -cne $script:PxSheetExecution -or $sheets[1] -cne $script:PxSheetEvidence) { throw "PX-EXCEL the saved package must contain exactly $($script:PxSheetExecution) and $($script:PxSheetEvidence)." }
+        if ($sheets.Count -ne 3 -or $sheetParts -ne 3 -or $sheets[0] -cne $script:PxSheetExecution -or $sheets[1] -cne $script:PxSheetEvidence -or $sheets[2] -cne $script:PxSheetSummary) { throw "PX-EXCEL the saved package must contain exactly $($script:PxSheetExecution), $($script:PxSheetEvidence) and $($script:PxSheetSummary)." }
     }
     finally { $zip.Dispose() }
 }
@@ -2462,14 +2547,19 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
         $ws1.Name = $script:PxSheetExecution
         $ws2 = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $ws1)
         $ws2.Name = $script:PxSheetEvidence
-        if ($wb.Sheets.Count -ne 2 -or $wb.Worksheets.Item(1).Name -cne $script:PxSheetExecution -or $wb.Worksheets.Item(2).Name -cne $script:PxSheetEvidence) { throw 'PX-EXCEL could not create exactly the two expected worksheets.' }
+        $ws3 = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $ws2)
+        $ws3.Name = $script:PxSheetSummary
+        if ($wb.Sheets.Count -ne 3 -or $wb.Worksheets.Item(1).Name -cne $script:PxSheetExecution -or $wb.Worksheets.Item(2).Name -cne $script:PxSheetEvidence -or $wb.Worksheets.Item(3).Name -cne $script:PxSheetSummary) { throw 'PX-EXCEL could not create exactly the three expected worksheets.' }
         Write-Host "Writing $($script:PxSheetExecution) ($($Data.Execution.Rows.Count) rows)..."
         Write-PxSheet $ws1 $Data.Execution
         Write-Host "Writing $($script:PxSheetEvidence) ($($Data.Evidence.Rows.Count) rows)..."
         Write-PxSheet $ws2 $Data.Evidence
+        Write-Host "Writing $($script:PxSheetSummary) ($($Data.Summary.Rows.Count) rows)..."
+        Write-PxSheet $ws3 $Data.Summary
         Write-Host 'Reading back every cell (text, no formulas)...'
         Test-PxSheet $ws1 $Data.Execution $script:PxSheetExecution
         Test-PxSheet $ws2 $Data.Evidence $script:PxSheetEvidence
+        Test-PxSheet $ws3 $Data.Summary $script:PxSheetSummary
         $ws1.Activate()
         try { $wb.RemovePersonalInformation = $true } catch { Write-Warning 'Excel did not accept RemovePersonalInformation; document properties may include the local Office user name.' }
         $wb.SaveAs($partial, 51)
@@ -2480,7 +2570,7 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
     finally {
         if ($null -ne $wb) { try { $wb.Close($false) } catch { } }
         if ($null -ne $xl) { try { $xl.Quit() } catch { } ; [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) }
-        $wb = $null; $xl = $null; $ws1 = $null; $ws2 = $null
+        $wb = $null; $xl = $null; $ws1 = $null; $ws2 = $null; $ws3 = $null
         [GC]::Collect(); [GC]::WaitForPendingFinalizers()
         if (-not $saved -and [System.IO.File]::Exists($partial)) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
     }
@@ -2500,7 +2590,7 @@ function Invoke-PxPrepareExcel([string]$Zip, [string]$Excel, [bool]$CheckOnly) {
     if (-not [System.IO.File]::Exists($zipFull) -or [System.IO.Path]::GetExtension($zipFull) -ine '.zip') { throw "-ZipPath must point to an existing finalized .zip file: $zipFull" }
     if (-not $Excel) { $Excel = Join-Path ([System.IO.Path]::GetDirectoryName($zipFull)) ([System.IO.Path]::GetFileNameWithoutExtension($zipFull) + '-origens.xlsx') }
     $excelFull = Resolve-PxPath $Excel '-ExcelPath'
-    Assert-PxPrivateOutput $excelFull
+    Assert-PxPrivateOutput $excelFull $CheckOnly
     Write-PxProgress 'Computing ZIP SHA-256'
     $shaBefore = Get-PxFileSha256 $zipFull
     Write-PxProgress "ZIP SHA-256 computed; reading finalized ZIP (read-only): $zipFull"
@@ -2508,14 +2598,16 @@ function Invoke-PxPrepareExcel([string]$Zip, [string]$Excel, [bool]$CheckOnly) {
     Write-PxProgress 'ZIP read; checking Excel limits'
     Assert-PxTableLimits $data.Execution $script:PxSheetExecution
     Assert-PxTableLimits $data.Evidence $script:PxSheetEvidence
+    Assert-PxTableLimits $data.Summary $script:PxSheetSummary
     $protected = 0
-    foreach ($t in @($data.Execution, $data.Evidence)) { foreach ($row in $t.Rows) { foreach ($v in $row) { if (-not [string]::IsNullOrEmpty($v) -and [System.Array]::IndexOf($script:PxRiskyLead, $v[0]) -ge 0) { $protected++ } } } }
+    foreach ($t in @($data.Execution, $data.Evidence, $data.Summary)) { foreach ($row in $t.Rows) { foreach ($v in $row) { if (-not [string]::IsNullOrEmpty($v) -and [System.Array]::IndexOf($script:PxRiskyLead, $v[0]) -ge 0) { $protected++ } } } }
     Write-PxProgress 'Limits and formula-protection scan done'
     Write-Host ("Exporter {0}; reviewed template {1}" -f $data.Exporter, $data.Template)
     Write-Host ("Entries by state: " + (($data.ByState.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
     Write-Host 'Plano units (manifest order):'
     foreach ($p in $data.PlanEntries) { Write-Host ("  {0} {1}{2} state={3} rowsWritten={4}" -f $p.Id, $p.Name, $(if ($p.Variant) { " variant=$($p.Variant)" } else { '' }), $p.State, $p.Rows) }
     Write-Host ("{0}: {1} rows x {2} columns. {3}: {4} rows x {5} columns (source columns + {6})." -f $script:PxSheetExecution, $data.Execution.Rows.Count, $data.Execution.Header.Count, $script:PxSheetEvidence, $data.Evidence.Rows.Count, $data.Evidence.Header.Count, $script:PxSourceColumn)
+    Write-Host ("{0}: {1} rows (rows per Plano source before the portal grid cap)." -f $script:PxSheetSummary, $data.Summary.Rows.Count)
     Write-Host "Cells starting with = + - @ or an apostrophe (kept as literal text): $protected"
     if ($CheckOnly) {
         if ((Get-PxFileSha256 $zipFull) -cne $shaBefore) { throw 'PX-ZIP changed while it was being read.' }

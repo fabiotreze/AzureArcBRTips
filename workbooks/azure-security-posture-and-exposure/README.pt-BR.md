@@ -1,19 +1,49 @@
-# Azure — Postura de segurança e exposição (v1.0.0)
+# Azure — Postura de segurança e exposição (v1.0.1)
 
 Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e exposição nas subscriptions selecionadas e, opcionalmente, em um workspace do Log Analytics. Um exportador PowerShell opcional coleta os mesmos dados localmente e pode preparar um arquivo Excel só com texto. English: [README.md](README.md).
 
-[![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.0-pt-br-azuredeploy.json)
+**O workbook NÃO substitui:** Microsoft Defender XDR · Microsoft Defender for Endpoint · Microsoft Defender for Identity · Microsoft Sentinel · centro de administração do Microsoft Entra · Azure DevOps · GitHub Advanced Security · ferramentas de resposta a incidentes · monitoramento do Active Directory local e do AD CS · ferramentas de postura de outras nuvens (AWS Security Hub, Oracle Cloud Guard).
+
+**O workbook é:** consolidador de dados · apoio à priorização da análise · roteiro de verificação · base de um programa de melhoria contínua. **Não é:** recomendação nem avaliação formal (ver [Como interpretar os resultados](#como-interpretar-os-resultados)).
+
+[![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json)
 
 > Este botão abre o portal do Azure. A implantação é opcional. Confirmá-la cria ou atualiza o recurso de workbook e exige permissão de gravação. As consultas do workbook são somente leitura, e a [configuração manual](#usar-o-template-no-portal-do-azure) continua disponível.
+
+## Telas e vídeo (ilustrativos)
+
+> Ilustrações com dados fictícios, não capturas de um ambiente real.
+
+**Visão geral** — escopo no topo e o que o workbook é e não substitui.
+
+![Visão geral do workbook com os seletores de escopo e o posicionamento](media/asp-01-visao-geral-pt-br.png)
+
+**Plano** — cada fonte ordenada pelo sinal nativo; o resumo mostra o total acima do limite de 1.000 linhas da grade.
+
+![Plano com a fonte Defender ordenada por severidade nativa](media/asp-02-plano-pt-br.png)
+
+**Exportação completa (opcional)** — `-Full` traz todas as linhas; o Excel tem três abas de origem e a completude confere fonte a fonte.
+
+![Exportação PowerShell e Excel com Origem_Resumo](media/asp-03-export-excel-pt-br.png)
+
+**Roteiro com o Copilot no Excel** — `Comece_Aqui` com os encaminhamentos; a equipe confirma na fonte.
+
+![Comece_Aqui gerado pelo Copilot no Excel](media/asp-04-comece-aqui-pt-br.png)
+
+[![Vídeo de demonstração (56 s, legendas em português)](media/demonstracao-workbook-azure-v1.0.1-pt-br-poster.png)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
+
+[Assistir ao vídeo de demonstração (56 s, legendas em português)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
 
 ## Pacote
 
 | Arquivo | Finalidade |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json) | Template do workbook, português (Brasil) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
-| [`Export-AzureWorkbookData-v1.0.0.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.0.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
-| `README.md`, `README.pt-BR.md` | Este guia |
+| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json) | Template do workbook, português (Brasil) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
+| [`azure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json) | Template ARM usado pelo botão **Implantar no Azure** (contém o JSON PT-BR sem alteração) |
+| [`Export-AzureWorkbookData-v1.0.1.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.1.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
+| `README.md`, `README.pt-BR.md`, `CHANGELOG.md` | Este guia e o histórico de versões |
+| [`media/`](media/) | Telas ilustrativas e vídeo de demonstração, com dados fictícios |
 
 ## O que o workbook mostra
 
@@ -22,7 +52,14 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 - **Abas:** Visão geral, Governança, Telemetria, Identidade, Rede, Dados e segredos, Workloads, IA, DevSecOps, SecOps e, por último, **Plano**.
 - **Orientações** é o único controle global (Off por padrão). Mostra ou oculta textos explicativos e não altera dados.
 - **Plano** oferece nove fontes de evidência: Configuração, Rede, Defender, Planos, RBAC, Policy, Isenções, Advisor e Guardrails.
-- O sinal nativo de cada fonte aparece sem conversão (severidade do Defender, impacto do Advisor, estado de conformidade e efeito do Policy). O workbook não acrescenta escala de prioridade própria.
+- O sinal nativo de cada fonte aparece sem conversão: severidade do Defender, impacto do Advisor, estado de conformidade e efeito do Policy. O workbook não cria escala de prioridade nem equipara sinais de fontes diferentes.
+
+| Pergunta | Onde responder |
+|---|---|
+| Que sinais de postura e exposição estão visíveis neste escopo? | Visão geral, Rede, Dados e segredos, Workloads, IA |
+| Conseguimos investigar? | Telemetria (cobertura, retenção e qualidade dos dados) |
+| Quem é responsável? | Identidade, governança do Defender for Cloud e Governança |
+| O que analisar primeiro? | Plano: achados por fonte com o sinal nativo de cada uma; a ordem de análise é decisão da equipe |
 
 ## Usar o template no portal do Azure
 
@@ -33,12 +70,14 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 
 Acesso necessário: permissão de leitura nas subscriptions (Resource Graph) e no workspace (Logs). Alguns painéis dependem de tabelas, soluções ou funções que podem não existir no seu ambiente.
 
-## Limites
+## Como interpretar os resultados
 
-- O inventário é um retrato atual, não medição histórica.
-- Muitas grades mostram até 1.000 linhas; alguns painéis ARM leem só a primeira página da resposta.
-- Resultado vazio, parcial, negado ou bloqueado não prova ausência.
-- O custo no management group não é consultado por padrão.
+- **Configuração não é alcance nem tráfego.** Uma regra de NSG ou um papel atribuído mostra o que está configurado; confirmar alcance efetivo, uso e necessidade é parte da verificação.
+- **Cada fonte tem o próprio sinal.** Severidade do Defender, impacto do Advisor e estado/efeito do Policy não são a mesma escala. Impacto do Advisor não é severidade. Não some nem equipare scores de fontes diferentes.
+- **Ausência de dados não prova ausência de risco.** Resultado vazio, parcial, negado, bloqueado ou não executado é lacuna de cobertura, não "tudo certo".
+- **Retrato atual.** O inventário reflete o momento da consulta, não uma série histórica.
+- **Grade do portal ≠ ambiente completo.** Cada grade do Plano mostra até 1.000 linhas por fonte, ordenadas pela leitura e pelo sinal nativo (Defender por severidade, Advisor por impacto; RBAC e Configuração pelo critério do export). O resumo do Plano mostra o total de cada fonte. Para todas as linhas, use o exportador com `-Full`. Ordenar não é priorizar.
+- Alguns painéis ARM leem só a primeira página da resposta. O custo no management group não é consultado por padrão.
 
 ## Opcional: exportador PowerShell
 
@@ -50,83 +89,106 @@ Execute os comandos abaixo a partir da raiz do repositório (a pasta que contém
 Connect-AzAccount -Tenant '<id-do-tenant>'
 
 # Autoteste offline (transporte simulado, sem chamadas ao Azure)
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language pt-br
 
 # Planejamento offline: inventário e estados previstos, sem chamadas ao Azure
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Language pt-br -SubscriptionId '<id-da-subscription>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language pt-br -SubscriptionId '<id-da-subscription>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
 
-# Exportação somente leitura para um único ZIP privado
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+# Exportação somente leitura e completa para um único ZIP privado
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-tenant>' -ManagementGroupId '<id-do-management-group>' `
   -SubscriptionId '<id-da-subscription-1>','<id-da-subscription-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<nova-pasta-privada>'
 ```
 
-Escopo e padrões:
+Escopo, volume e limites:
 
 - `-TenantId` deve ser o do contexto atual; as subscriptions (1–50) devem pertencer a ele e estar sob `-ManagementGroupId`. O management group nunca amplia a lista de subscriptions.
 - `-WorkspaceResourceId` é um ID de recurso completo por execução; sem ele, os painéis de Logs são ignorados.
-- Padrões: `-MaxRows 1000`, `-MaxRequests 1500`, `-TimeoutSec 120`, `-SampleRows 0`, `-SelectionVariants 0`.
-- `-Full` remove os limites próprios do exportador de linhas, páginas e métricas (não combina com `-MaxRows`/`-SampleRows`); limites das consultas do template e do serviço continuam.
+- **`-Full` traz a saída completa.** Remove os limites próprios do exportador (linhas, páginas e métricas) e o limite de exibição da grade do workbook: o `| take 1000` final das consultas de Resource Graph e Logs não é enviado, e o Resource Graph devolve todas as linhas por paginação (`$skipToken`). As notas de cada entrada no `manifest.json` registram essa remoção. Outros operadores de linha (por exemplo, `top N by` de gráficos e cartões) mantêm o significado original. Não combina com `-MaxRows`/`-SampleRows`.
+- **Limites do serviço continuam valendo.** Resource Graph devolve até 1.000 linhas por página (o exportador pagina até o fim). Logs não têm paginação nessa API: o resultado vai até o limite do serviço (500.000 linhas ou o tamanho máximo da resposta); se for atingido, a entrada fica `partial`.
+- **Controle de 429.** As subscriptions vão juntas na mesma consulta do Resource Graph (não uma consulta por subscription). O exportador respeita os cabeçalhos de cota do Resource Graph (`x-ms-user-quota-remaining` e `x-ms-user-quota-resets-after`) e repete HTTP 429/503 até 5 vezes, respeitando `Retry-After` (até 60 segundos por espera). Persistindo o erro, a entrada fica `error-throttled` ou `partial`, nunca vazia.
+- Padrões: `-MaxRows 1000`, `-MaxRequests 1500` (5000 com `-Full`), `-TimeoutSec 120`, `-SampleRows 0`, `-SelectionVariants 0`. Se o orçamento de requisições acabar, as entradas restantes ficam `skipped-budget`.
 - Painéis que dependem de seleção ficam bloqueados, salvo com `-Override` ou `-SelectionVariants`. `-IncludeOnDemand` executa também os painéis sob demanda. Custo do management group só roda com `-AllowManagementGroupScope`.
 - A saída fica local; caminhos UNC, OneDrive e clouddrive do Cloud Shell são recusados (no Cloud Shell é preciso `-AcknowledgeCloudShellStorage`). Confira `status.json`, `manifest.json` e `summary.csv`: estados como `empty`, `partial`, `denied`, `blocked-*` e `skipped-*` são informados separadamente.
-- Para comparar com o portal, use o mesmo idioma, subscriptions, workspace, período e seleções.
+- Para comparar com o portal, use o mesmo idioma, subscriptions, workspace, período e seleções. Com `-Full`, o export traz mais linhas que a grade do portal.
 
 ## Opcional: preparar o Excel offline
 
 Roda sem login no Azure e sem rede, e só lê o ZIP. Valide antes em qualquer sistema; criar o `.xlsx` exige Windows com Excel desktop.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
 ```
 
-O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), tem duas planilhas só com texto: `Origem_Execucao` (todas as linhas do `summary.csv`) e `Origem_Evidencias` (todas as linhas das nove fontes do Plano, com `ArquivoOrigem`). Arquivos existentes nunca são sobrescritos.
+O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), tem três planilhas só com texto:
 
-## Fluxo opcional: plano de ação com o Copilot
+- `Origem_Execucao`: todas as linhas do `summary.csv`;
+- `Origem_Evidencias`: todas as linhas das nove fontes do Plano, com `ArquivoOrigem`;
+- `Origem_Resumo`: total de linhas de cada fonte do Plano no ambiente, para conferir se as evidências estão completas.
 
-Anexe `workbook-export-origens.xlsx` ao Microsoft 365 Copilot (ou abra no Excel com o Copilot) e use o prompt abaixo. Revise o resultado antes de compartilhar.
+Arquivos existentes nunca são sobrescritos. ZIPs do exportador 1.0.0 continuam aceitos, mas nessas coletas Defender, Advisor, Policy e Configuração podem ter parado em 1.000 linhas; `Origem_Resumo` mostra a diferença.
+
+## Fluxo opcional: plano de verificação com o Copilot
+
+Abra `workbook-export-origens.xlsx` no Excel com o Copilot (ou anexe ao Microsoft 365 Copilot) e use o prompt abaixo. O prompt não pede importação manual: tudo vem das três planilhas de origem. Revise o resultado antes de compartilhar.
 
 ````text
-Objetivo: montar uma única pasta de trabalho Excel de plano de ação a partir do arquivo anexado workbook-export-origens.xlsx, exportação somente leitura do workbook "Azure — Postura de segurança e exposição" v1.0.0. Use somente os dados deste arquivo.
+Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High").
 
-1. Verificação das fontes (faça primeiro)
-- Confirme que existem as planilhas Origem_Execucao e Origem_Evidencias e informe a quantidade de linhas de cada uma.
-- Em Origem_Execucao, conte as linhas por state. Para as nove unidades do Plano (dados_configuracao, dados_rede, dados_defender, dados_planos, dados_rbac, dados_policy, dados_isencoes, dados_advisor, dados_guardrails), informe state, rowsReturned, rowsWritten, sourceTruncated e clippedAfterFetch.
-- "empty" significa consulta bem-sucedida com zero linhas; não prova ausência. partial, denied, error-*, blocked-*, skipped-* e needs-selection são lacunas de cobertura, não resultados vazios.
-- Se faltar uma planilha ou coluna necessária, pare e informe. Não deduza dados ausentes.
+O resultado é um roteiro de verificação, não uma avaliação: não comprova incidente, exploração, impacto, conformidade nem correção. Não crie nota, escala comum, ondas, prazos ou prioridade entre fontes. Cada fonte mantém o próprio sinal nativo: severidade do Defender, impacto do Advisor (não é severidade), estado e efeito do Policy.
 
-2. Sinais nativos
-- Mantenha SinalFonte e os valores da fonte exatamente como exportados (severidade do Defender, impacto do Advisor, estado de conformidade e efeito do Policy, camada de preço dos Planos).
-- Não crie notas, níveis de prioridade, ondas ou prazos, e não ordene entre fontes diferentes. Ordene dentro de cada Fonte pelo sinal nativo e depois por Subscription e Recurso.
+1. Completude (faça primeiro e mostre no topo de Comece_Aqui)
+- Conte as linhas de Origem_Evidencias por Fonte e compare com Origem_Resumo.Linhas. Correspondência: Configuration=Configuração, Network=Rede, Defender=Defender, Plans=Planos, RBAC=RBAC, Policy=Policy, Exemptions=Isenções, Advisor=Advisor, Guardrails=Guardrails.
+- Se as evidências de uma fonte forem menos que o total, escreva "Amostra: X de Y linhas" para essa fonte e não use essa fonte para dizer o que é mais importante no ambiente; diga que é preciso exportar de novo com -Full (exportador 1.0.1 ou posterior). Se Origem_Resumo estiver vazia, escreva "Completude não verificável".
+- Em Origem_Execucao, conte por state. "empty" é sucesso com zero linhas e não prova ausência; partial, denied, error-*, blocked-*, skipped-* e needs-selection são lacunas de cobertura. Liste quantas consultas de Logs não rodaram por falta de workspace.
+- O período dos eventos não consta das evidências; ConsultaUTC é o horário da coleta.
 
-3. Reconciliação de IDs
-- Chave: IdItem. Preserve duplicatas: conte as ocorrências (Ocorrencias), mantenha a primeira linha e liste todos os ArquivoOrigem.
-- Agrupe por Recurso normalizado (minúsculas, sem espaços nas pontas, sem "/" final) para mostrar recursos citados por mais de uma fonte, sem fundir os sinais.
-- Linhas sem IdItem vão para uma lista separada. Nunca invente IDs.
+2. Plano (uma linha por IdItem)
+- Uma linha por IdItem de Origem_Evidencias, com todas as colunas de origem, mais: Frente, Encaminhamento, Verificação, Onde confirmar, Referência oficial, Evidência a devolver, Status ("A validar"), Responsável, Decisão, Prazo acordado, Evidência da validação (as quatro últimas vazias).
+- Não inclua colunas que ficariam iguais em todas as linhas (por exemplo, grupo pai ou workload sem dado no export).
 
-4. Rotas para as equipes
-- Use EquipeSugerida como exportada e mostre OwnerPelaTag ao lado quando houver. Deixe vazios como vazios e marque "a confirmar". Nunca invente responsáveis, nomes ou e-mails.
+3. Encaminhamento (regras fixas, iguais para todas as assinaturas; sem limite de quantidade)
+- Revisar primeiro:
+  - RBAC com SinalFonte "Assigned role: Owner", "Assigned role: User Access Administrator" ou "Assigned role: Role Based Access Control Administrator", em qualquer escopo. Se não houver Owner, não escreva Owner.
+  - Rede com Criterio contendo "management or data port" e NSG associado.
+  - Defender com SinalFonte "Native Defender severity: Critical" ou "Native Defender severity: High".
+- Revisar em lote:
+  - RBAC com outros papéis (por exemplo, Contributor).
+  - Rede com porta aberta para internet sem porta de administração ou dados; NSG sem associação (confirmar se continua sem uso).
+  - Defender Medium e Low; Policy NonCompliant; Configuração (todos os critérios: tags e configurações de segurança, sem sinal nativo); Advisor de qualquer impacto e categoria que não seja Security.
+- Ver no Defender: Advisor com Leitura "Ver Defender" (categoria Security; pode repetir uma recomendação do Defender).
+- Falta evidência para decidir: demais linhas com Leitura "Conferir" (inclui Planos com pricingTier=Free, Guardrails e Configuração).
+- Precedência: as regras específicas acima valem antes da regra de Leitura "Conferir"; por isso, NSG sem associação fica em Revisar em lote.
+- Porta 443/HTTPS não é porta de administração. Auditoria (audit/auditIfNotExists) não bloqueia nada. Não deduza workload, criticidade ou ambiente pelo nome do recurso.
 
-5. Exemplos de evidência (condicionais)
-- Somente se houver linhas sobre TLS mínimo (Criterio, Evidencia ou Acao citando TLS), mostre até 3 exemplos com IdItem, Recurso e Evidencia copiados exatamente; caso contrário, escreva "Sem linhas de TLS nesta exportação".
-- Somente se dados_rbac tiver linhas, mostre até 3 exemplos da mesma forma; caso contrário, escreva "Sem linhas de RBAC nesta exportação".
-- Nunca crie valores, nomes de recursos ou contagens de exemplo.
+4. Comece_Aqui (roteiro por assinatura)
+- Tabela com filtro por Assinatura. Uma linha por Assinatura + Frente + Encaminhamento + grupo, nesta ordem de frentes: Identidade, Rede, Defender, Policy, Configuração, Advisor, Planos do Defender, Guardrails.
+- Agrupe Defender por recomendação (o texto da Acao antes de ":"), com a severidade nativa e o número de recursos. Agrupe RBAC por papel e escopo (assinatura, grupo de recursos ou recurso). Agrupe Rede por NSG.
+- Dentro de cada frente, ordene: Identidade por papel (Owner, User Access Administrator, Role Based Access Control Administrator, depois os demais) e por amplitude do escopo (assinatura, grupo de recursos, recurso); Defender por severidade (Critical, High, Medium, Low) e depois por número de recursos; Advisor por impacto (High, Medium, Low); Policy pelo nome da política e depois por número de recursos; demais frentes por nome. Nunca ordene valores de sinal em ordem alfabética. Número de recursos é contagem, não risco.
+- Colunas: Assinatura, Escopo, Frente, Encaminhamento, Item ou grupo, Evidências no Plano, Sinal nativo, Por que abrir agora, Onde confirmar, Referência oficial, Evidência a devolver, Se confirmado, qual próximo passo avaliar, Como localizar no Plano.
+- Calcule o texto de cada linha a partir das evidências dessa própria linha (contagens, papéis, portas, nomes). Nunca copie o texto de outra linha.
+- Onde confirmar: caminho no portal (IAM do escopo; NSG › regras de entrada › regras de segurança efetivas na NIC ou sub-rede; Defender for Cloud › Recomendações; Policy › Conformidade; Advisor › Recomendações).
+- Referência oficial: link nomeado a partir de ComoCorrigir. Se confirmado, qual próximo passo avaliar: use o texto de Acao (no Defender, a orientação de correção que vem depois de ":") e ComoCorrigir. Só escreva "sem orientação no export" quando Acao e ComoCorrigir estiverem vazios.
+- Risco contextual do Defender não vem no export: escreva "Confirmar na fonte".
 
-6. Cobertura
-- Toda conclusão se limita às subscriptions, ao workspace e ao período presentes na exportação. Se não estiverem visíveis no arquivo, diga isso em vez de presumir.
+5. Cobertura
+- Uma linha por consulta de Origem_Execucao com state, motivo, linhas retornadas e gravadas, sourceTruncated e clippedAfterFetch, mais a comparação de completude do passo 1. Totais por state.
 
-7. Saída (entrega única, sem duplicação)
-- Uma nova pasta de trabalho com exatamente três planilhas:
-  Cobertura: uma linha por unidade do Plano (unidade, state, linhas, indicadores de truncamento, observação) e totais por state.
-  Plano: uma linha por IdItem distinto com IdItem, Fonte, SinalFonte, Leitura, Criterio, Acao, Recurso, Subscription, ResourceGroup, Servico, EquipeSugerida, OwnerPelaTag, ComoCorrigir, Ocorrencias, ArquivoOrigem, ConsultaUTC, Status, Responsavel, DataConclusao (mantenha as três últimas vazias para acompanhamento).
-  Reconciliacao: recursos citados por várias fontes, linhas sem IdItem e lacunas de cobertura que afetam a interpretação.
-- Não copie de novo as planilhas de origem; referencie as linhas por ArquivoOrigem.
-- Não envie e-mails, não crie tickets ou tarefas, não publique mensagens e não altere o Azure nem qualquer outro sistema.
+6. Reconciliacao
+- Conferência por IdItem exato nos dois sentidos (origem → Plano e Plano → origem): vazios, duplicados, sem destino, fora da origem. Mostre também evidências por Frente em Comece_Aqui × linhas no Plano e a completude do passo 1. Arquivo conciliado não significa ambiente coberto.
 
-8. No chat, resuma em até 10 linhas: contagens, lacunas de cobertura e o que este plano não comprova.
+7. Determinismo
+- Mesma entrada, mesma saída: use só as regras acima e ordene sempre por Assinatura, ordem fixa de Frente, Encaminhamento (Revisar primeiro, Ver no Defender, Revisar em lote, Falta evidência para decidir) e as ordens do passo 4; desempate por nome.
+
+8. Limites
+- Não envie e-mails, não crie tickets nem tarefas e não altere o Azure ou outro sistema.
+- No chat, em até 8 linhas: completude por fonte, quantos itens em cada encaminhamento, principais lacunas e o que o plano não comprova.
 ````
+
+**Próxima rodada:** depois das correções, exporte de novo com o mesmo escopo e `-Full` e rode o mesmo prompt. Compare por `IdItem`. Um item que sumiu só indica correção quando as duas coletas estão completas (`Origem_Resumo` igual às evidências), com as mesmas subscriptions e sem novas lacunas de cobertura; caso contrário, confirme na fonte.
 
 ## Aviso legal
 
