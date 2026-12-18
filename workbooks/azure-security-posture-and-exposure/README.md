@@ -37,6 +37,27 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 | Who is responsible? | Identity, Defender for Cloud governance and Governance |
 | What should we analyze first? | Plan: findings by source with each source's native signal; analysis order is the team's decision |
 
+## Lab screens
+
+Real portal captures from a lab environment, with identifiers hidden. The video runs 32 seconds with narration and burned-in captions; captions are also available as [WebVTT](media/asp-demo-en-us.vtt) and the transcript is below.
+
+[![32-second video with narration and captions: scope, indicators, identity and plan. Select to open.](media/asp-demo-en-us-poster.png)](media/asp-demo-en-us.mp4)
+
+![Overview, Indicators section: 200 of 204 resources without an owner tag, 10 of 10 assessed-service resources without a private endpoint, and 4 of 4 workspaces with retention below 90 days.](media/asp-indicators-en-us.png)
+
+![Plan, Defender source: evidence rows with the native signal "Native Defender severity: High" highlighted in red; item IDs are hidden.](media/asp-plan-defender-en-us.png)
+
+<details>
+<summary>Video transcript</summary>
+
+1. A read-only Azure security posture workbook. Pick the management group, subscriptions, period and workspace.
+2. Indicators show what to improve: 200 of 204 resources without an owner tag, 10 without a private endpoint, and 4 workspaces with retention below 90 days.
+3. Identity shows privileged roles by identity type.
+4. In the Plan, each source keeps its native signal, such as Defender's High severity.
+5. Optionally, export with PowerShell and build a verification plan in Excel with Copilot.
+
+</details>
+
 ## Use the template in the Azure portal
 
 1. Azure portal → **Monitor** → **Workbooks** → **New**.
@@ -112,7 +133,7 @@ Existing files are never overwritten. ZIPs from exporters 1.0.0 and 1.0.1 are st
 Open `workbook-export-origens.xlsx` in Excel with Copilot (or attach it to Microsoft 365 Copilot) and use the prompt below. No manual import is needed: everything comes from the three source sheets. Review the result before sharing it.
 
 ````text
-Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Keep the sheet names above so the plan matches the Portuguese guide.
+Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Leitura holds the export keys "Observado" (observed), "Conferir" (review) and "Ver Defender" (see Defender); show them with that English meaning. Keep the sheet names above so the plan matches the Portuguese guide.
 
 The result is a verification checklist, not an assessment: it does not prove an incident, exploitation, impact, compliance or remediation. Do not create a score, a common scale, waves, deadlines or priority across sources. Each source keeps its own native signal: Defender severity, Advisor impact (not severity), Policy state and effect.
 
@@ -123,7 +144,8 @@ The result is a verification checklist, not an assessment: it does not prove an 
 - The event window is not in the evidence; ConsultaUTC is the collection time.
 
 2. Plano (one row per IdItem)
-- One row per IdItem in Origem_Evidencias, with every source column, plus: Front, Routing, Check, Where to confirm, Official reference, Evidence to return, Status ("To validate"), Owner, Decision, Agreed date, Validation evidence (the last four empty).
+- One row per IdItem in Origem_Evidencias, with every source column, plus: Front, Routing, Check, Where to confirm, Official reference, Evidence to return, Decision, Agreed date, Validation evidence (the last three empty).
+- For tracking, use the source columns Status, Responsavel and DataConclusao (Status = "To validate" when empty). Do not create duplicate columns.
 - Do not add columns that would be identical in every row (for example parent group or workload with no data in the export).
 
 3. Routing (fixed rules, the same for every subscription; no quantity limit)
@@ -134,14 +156,15 @@ The result is a verification checklist, not an assessment: it does not prove an 
 - Review in batch:
   - RBAC with other roles (for example Contributor).
   - Network with a port open to the internet that is not a management or data port; NSG without association (confirm it is still unused).
-  - Defender Medium and Low; Policy NonCompliant; Configuration (every criterion: tags and security settings, no native signal); Advisor of any impact and any category other than Security.
+  - Defender Medium and Low; Policy NonCompliant; Exemptions; Configuration with Leitura "Observado" (tags and security settings, no native signal); Advisor of any impact and any category other than Security; Plans and Guardrails with Leitura "Observado".
 - See in Defender: Advisor with Leitura "Ver Defender" (Security category; it may repeat a Defender recommendation).
-- Evidence missing to decide: remaining rows with Leitura "Conferir" (includes Plans with pricingTier=Free, Guardrails and Configuration).
+- Evidence missing to decide: remaining rows with Leitura "Conferir" (includes Plans with pricingTier=Free, Guardrails and Configuration with Leitura "Conferir", such as locks).
+- Every row gets exactly one routing. If no rule applies, use Review in batch and state why in "Why open it now".
 - Precedence: the specific rules above apply before the Leitura "Conferir" rule; therefore an NSG without association stays in Review in batch.
 - Port 443/HTTPS is not a management port. Audit (audit/auditIfNotExists) blocks nothing. Do not infer workload, criticality or environment from resource names.
 
 4. Comece_Aqui (checklist by subscription)
-- A table with a filter on Assinatura. One row per Subscription + Front + Routing + group, in this front order: Identity, Network, Defender, Policy, Configuration, Advisor, Defender plans, Guardrails.
+- A table with a filter on Assinatura. One row per Subscription + Front + Routing + group, in this front order: Identity, Network, Defender, Policy, Exemptions, Configuration, Advisor, Defender plans, Guardrails.
 - Group Defender by recommendation (the Acao text before ":"), with the native severity and the number of resources. Group RBAC by role and scope (subscription, resource group or resource). Group Network by NSG.
 - Within each front, order: Identity by role (Owner, User Access Administrator, Role Based Access Control Administrator, then others) and by scope breadth (subscription, resource group, resource); Defender by severity (Critical, High, Medium, Low), then by number of resources; Advisor by impact (High, Medium, Low); Policy by policy name, then by number of resources; other fronts by name. Never sort signal values alphabetically. The number of resources is a count, not risk.
 - Columns: Subscription, Scope, Front, Routing, Item or group, Evidence in Plano, Native signal, Why open it now, Where to confirm, Official reference, Evidence to return, If confirmed, next step to evaluate, How to find it in Plano.

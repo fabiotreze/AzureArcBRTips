@@ -37,6 +37,27 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 | Quem é responsável? | Identidade, governança do Defender for Cloud e Governança |
 | O que analisar primeiro? | Plano: achados por fonte com o sinal nativo de cada uma; a ordem de análise é decisão da equipe |
 
+## Telas do laboratório
+
+Capturas reais do portal em um ambiente de laboratório, com identificadores ocultos. O vídeo tem 32 segundos, narração e legendas embutidas; as legendas também estão em [WebVTT](media/asp-demo-pt-br.vtt) e a transcrição está abaixo.
+
+[![Vídeo de 32 segundos, com narração e legendas: escopo, indicadores, identidade e plano. Clique para abrir.](media/asp-demo-pt-br-poster.png)](media/asp-demo-pt-br.mp4)
+
+![Visão geral, seção Indicadores: 200 de 204 recursos sem tag de owner, 10 de 10 recursos dos serviços avaliados sem private endpoint e 4 de 4 workspaces com retenção abaixo de 90 dias.](media/asp-indicadores-pt-br.png)
+
+![Plano, fonte Defender: linhas de evidência com o sinal nativo "Native Defender severity: High" destacado em vermelho; os IDs dos itens estão ocultos.](media/asp-plano-defender-pt-br.png)
+
+<details>
+<summary>Transcrição do vídeo</summary>
+
+1. Workbook de postura de segurança no Azure, somente leitura. Escolha o management group, as subscriptions, o período e o workspace.
+2. Em Indicadores, veja o que melhorar: 200 de 204 recursos sem tag de responsável, 10 sem private endpoint e 4 workspaces com retenção abaixo de 90 dias.
+3. Em Identidade, os papéis privilegiados aparecem por tipo de identidade.
+4. No Plano, cada fonte mantém o sinal nativo, como a severidade High do Defender.
+5. Opcional: exporte com PowerShell e gere o plano de verificação no Excel com o Copilot.
+
+</details>
+
 ## Usar o template no portal do Azure
 
 1. Portal do Azure → **Monitor** → **Workbooks** → **Novo**.
@@ -112,7 +133,7 @@ Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0 e 1.0.1
 Abra `workbook-export-origens.xlsx` no Excel com o Copilot (ou anexe ao Microsoft 365 Copilot) e use o prompt abaixo. O prompt não pede importação manual: tudo vem das três planilhas de origem. Revise o resultado antes de compartilhar.
 
 ````text
-Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High").
+Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High"). Leitura vem como "Observado", "Conferir" ou "Ver Defender".
 
 O resultado é um roteiro de verificação, não uma avaliação: não comprova incidente, exploração, impacto, conformidade nem correção. Não crie nota, escala comum, ondas, prazos ou prioridade entre fontes. Cada fonte mantém o próprio sinal nativo: severidade do Defender, impacto do Advisor (não é severidade), estado e efeito do Policy.
 
@@ -123,7 +144,8 @@ O resultado é um roteiro de verificação, não uma avaliação: não comprova 
 - O período dos eventos não consta das evidências; ConsultaUTC é o horário da coleta.
 
 2. Plano (uma linha por IdItem)
-- Uma linha por IdItem de Origem_Evidencias, com todas as colunas de origem, mais: Frente, Encaminhamento, Verificação, Onde confirmar, Referência oficial, Evidência a devolver, Status ("A validar"), Responsável, Decisão, Prazo acordado, Evidência da validação (as quatro últimas vazias).
+- Uma linha por IdItem de Origem_Evidencias, com todas as colunas de origem, mais: Frente, Encaminhamento, Verificação, Onde confirmar, Referência oficial, Evidência a devolver, Decisão, Prazo acordado, Evidência da validação (as três últimas vazias).
+- Para o acompanhamento, use as colunas de origem Status, Responsavel e DataConclusao (Status = "A validar" quando vier vazio). Não crie colunas repetidas.
 - Não inclua colunas que ficariam iguais em todas as linhas (por exemplo, grupo pai ou workload sem dado no export).
 
 3. Encaminhamento (regras fixas, iguais para todas as assinaturas; sem limite de quantidade)
@@ -134,14 +156,15 @@ O resultado é um roteiro de verificação, não uma avaliação: não comprova 
 - Revisar em lote:
   - RBAC com outros papéis (por exemplo, Contributor).
   - Rede com porta aberta para internet sem porta de administração ou dados; NSG sem associação (confirmar se continua sem uso).
-  - Defender Medium e Low; Policy NonCompliant; Configuração (todos os critérios: tags e configurações de segurança, sem sinal nativo); Advisor de qualquer impacto e categoria que não seja Security.
+  - Defender Medium e Low; Policy NonCompliant; Isenções; Configuração com Leitura "Observado" (tags e configurações de segurança, sem sinal nativo); Advisor de qualquer impacto e categoria que não seja Security; Planos e Guardrails com Leitura "Observado".
 - Ver no Defender: Advisor com Leitura "Ver Defender" (categoria Security; pode repetir uma recomendação do Defender).
-- Falta evidência para decidir: demais linhas com Leitura "Conferir" (inclui Planos com pricingTier=Free, Guardrails e Configuração).
+- Falta evidência para decidir: demais linhas com Leitura "Conferir" (inclui Planos com pricingTier=Free, Guardrails e Configuração com Leitura "Conferir", como locks).
+- Cada linha recebe exatamente um encaminhamento. Se nenhuma regra se aplicar, use Revisar em lote e diga o motivo em "Por que abrir agora".
 - Precedência: as regras específicas acima valem antes da regra de Leitura "Conferir"; por isso, NSG sem associação fica em Revisar em lote.
 - Porta 443/HTTPS não é porta de administração. Auditoria (audit/auditIfNotExists) não bloqueia nada. Não deduza workload, criticidade ou ambiente pelo nome do recurso.
 
 4. Comece_Aqui (roteiro por assinatura)
-- Tabela com filtro por Assinatura. Uma linha por Assinatura + Frente + Encaminhamento + grupo, nesta ordem de frentes: Identidade, Rede, Defender, Policy, Configuração, Advisor, Planos do Defender, Guardrails.
+- Tabela com filtro por Assinatura. Uma linha por Assinatura + Frente + Encaminhamento + grupo, nesta ordem de frentes: Identidade, Rede, Defender, Policy, Isenções, Configuração, Advisor, Planos do Defender, Guardrails.
 - Agrupe Defender por recomendação (o texto da Acao antes de ":"), com a severidade nativa e o número de recursos. Agrupe RBAC por papel e escopo (assinatura, grupo de recursos ou recurso). Agrupe Rede por NSG.
 - Dentro de cada frente, ordene: Identidade por papel (Owner, User Access Administrator, Role Based Access Control Administrator, depois os demais) e por amplitude do escopo (assinatura, grupo de recursos, recurso); Defender por severidade (Critical, High, Medium, Low) e depois por número de recursos; Advisor por impacto (High, Medium, Low); Policy pelo nome da política e depois por número de recursos; demais frentes por nome. Nunca ordene valores de sinal em ordem alfabética. Número de recursos é contagem, não risco.
 - Colunas: Assinatura, Escopo, Frente, Encaminhamento, Item ou grupo, Evidências no Plano, Sinal nativo, Por que abrir agora, Onde confirmar, Referência oficial, Evidência a devolver, Se confirmado, qual próximo passo avaliar, Como localizar no Plano.

@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.450
+A read-only Azure security posture workbook. Pick the management group, subscriptions, period and workspace.
+
+2
+00:00:06.450 --> 00:00:14.900
+Indicators show what to improve: 200 of 204 resources without an owner tag, 10 without a private endpoint, and 4 workspaces with retention below 90 days.
+
+3
+00:00:14.900 --> 00:00:18.150
+Identity shows privileged roles by identity type.
+
+4
+00:00:18.150 --> 00:00:22.800
+In the Plan, each source keeps its native signal, such as Defender's High severity.
+
+5
+00:00:22.800 --> 00:00:29.000
+Optionally, export with PowerShell and build a verification plan in Excel with Copilot.
