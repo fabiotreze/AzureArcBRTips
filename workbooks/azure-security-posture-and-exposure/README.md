@@ -39,24 +39,11 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 
 ## Lab screens
 
-Real portal captures from a lab environment, with identifiers hidden. The video runs 32 seconds with narration and burned-in captions; captions are also available as [WebVTT](media/asp-demo-en-us.vtt) and the transcript is below.
-
-[![32-second video with narration and captions: scope, indicators, identity and plan. Select to open.](media/asp-demo-en-us-poster.png)](media/asp-demo-en-us.mp4)
+Real portal captures from a lab environment, with identifiers hidden.
 
 ![Overview, Indicators section: 200 of 204 resources without an owner tag, 10 of 10 assessed-service resources without a private endpoint, and 4 of 4 workspaces with retention below 90 days.](media/asp-indicators-en-us.png)
 
 ![Plan, Defender source: evidence rows with the native signal "Native Defender severity: High" highlighted in red; item IDs are hidden.](media/asp-plan-defender-en-us.png)
-
-<details>
-<summary>Video transcript</summary>
-
-1. A read-only Azure security posture workbook. Pick the management group, subscriptions, period and workspace.
-2. Indicators show what to improve: 200 of 204 resources without an owner tag, 10 without a private endpoint, and 4 workspaces with retention below 90 days.
-3. Identity shows privileged roles by identity type.
-4. In the Plan, each source keeps its native signal, such as Defender's High severity.
-5. Optionally, export with PowerShell and build a verification plan in Excel with Copilot.
-
-</details>
 
 ## Use the template in the Azure portal
 
