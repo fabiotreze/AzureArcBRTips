@@ -7,3 +7,8 @@
 workbook-test-results/
 
 /arc-payg-snapshots/
+
+# Exporter output can contain confidential environment data.
+wbexport-*/
+workbook-export*.zip
+workbook-export*-origens*.xlsx
