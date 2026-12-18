@@ -6,7 +6,9 @@
 - Workbook: table standard across all 351 panels: dates formatted, lists shown as text, native Defender, Advisor and Entra severity with the portal colors, public network access, Service Health level, states and totals with icons. Short titles without "up to 1,000 rows"; Service Health titles without HTML entities. Same sources, scopes and filters.
 - Workbook: unreachable highlight rules removed; the saved size dropped about 5% and stays below the 2 MB workbook limit.
 - Exporter: accepts the v1.0.2 templates and reads the portal tabs as UI selectors; ZIPs from exporters 1.0.0 and 1.0.1 remain accepted by -PrepareExcel.
-- Docs: illustrative mock screens and video removed (they did not reflect the portal UI); portal dark-theme tip.
+- Docs: illustrative mock screens replaced by real lab captures (identifiers hidden) and a 32-second video with narration, burned-in captions, WebVTT captions and transcript; portal dark-theme tip.
+- Docs: Copilot prompt aligned with the export values: every row gets one routing (Exemptions, Plans and Guardrails included), Configuration split by Leitura, tracking uses the source Status/Responsavel/DataConclusao columns.
+- Workbook: Plano reading labels shown in Portuguese in the PT-BR template; indicator values in the EN-US template use "of" instead of "de".
 
 ---
 
@@ -14,7 +16,9 @@
 - Workbook: padrão de tabelas nos 351 painéis: datas formatadas, listas exibidas como texto, severidade nativa do Defender, Advisor e Entra com as cores do portal, acesso de rede público, nível do Service Health, estados e totais com ícones. Títulos curtos sem "até 1.000 linhas"; títulos do Service Health sem entidades HTML. Mesmas fontes, escopos e filtros.
 - Workbook: regras de destaque inalcançáveis removidas; o tamanho salvo caiu cerca de 5% e fica abaixo do limite de 2 MB do workbook.
 - Exportador: aceita os templates v1.0.2 e lê as abas do portal como seletores de interface; ZIPs dos exportadores 1.0.0 e 1.0.1 continuam aceitos pelo -PrepareExcel.
-- Documentação: telas e vídeo ilustrativos removidos (não refletiam a interface do portal); dica de tema escuro no portal.
+- Documentação: telas ilustrativas trocadas por capturas reais de laboratório (identificadores ocultos) e vídeo de 32 segundos com narração, legendas embutidas, legendas WebVTT e transcrição; dica de tema escuro no portal.
+- Documentação: prompt do Copilot alinhado aos valores do export: toda linha recebe um encaminhamento (inclusive Isenções, Planos e Guardrails), Configuração separada pela Leitura, acompanhamento nas colunas de origem Status/Responsavel/DataConclusao.
+- Workbook: rótulos de Leitura do Plano em português no template PT-BR; valores dos indicadores no template EN-US usam "of" em vez de "de".
 
 ## 1.0.1 — Complete export and native-signal ordering / Exportação completa e ordenação pelo sinal nativo
 
