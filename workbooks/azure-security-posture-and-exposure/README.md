@@ -117,7 +117,7 @@ Existing files are never overwritten. ZIPs from exporters 1.0.0 and 1.0.1 are st
 
 ## Optional workflow: verification plan with Copilot
 
-Open `workbook-export-origens.xlsx` in Excel with Copilot (or attach it to Microsoft 365 Copilot) and use the prompt below. No manual import is needed: everything comes from the three source sheets. Review the result before sharing it.
+Open `workbook-export-origens.xlsx` in Excel with Copilot (or attach it to Microsoft 365 Copilot) and use the prompt below. No manual import is needed: everything comes from the three source sheets. Review the result before sharing it. If Copilot does not finish (for example, it stays in "Thinking" without creating the sheets), stop it, open a new chat and send the prompt in two messages: first up to step 3, adding "Do only steps 1 to 3 now"; then "Now do steps 4 to 8 with the same rules".
 
 ````text
 Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Leitura holds the export keys "Observado" (observed), "Conferir" (review) and "Ver Defender" (see Defender); show them with that English meaning. Keep the sheet names above so the plan matches the Portuguese guide.
