@@ -241,8 +241,8 @@ $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> SHA-256).
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json' = 'f0cdd0ae1ca91c57cdd62f8166e00741f159c222062d2fcf7da2f0edf9c94fd8'
-    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json' = '83e3bfe3f82f49d1881c93d8354e9895fdeae0116ae0c2c8c6f3f8a31fe54fc8'
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json' = '23c02f2985b3c4740a024e71d8303b78cf0fdf516c57e30343a13903a5734ef1'
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json' = '8b901f4a08c3dd662e8ed8fa6332d041d0069a9e1ed235442b0ebc7ecd9abbb3'
 }
 # Static inventory of the reviewed compact templates (asserted by -SelfTest).
 $script:ExpectedInventory = [ordered]@{ ARG = 271; Logs = 58; ARM = 22; Metrics = 3; ParamQuery = 17 }
