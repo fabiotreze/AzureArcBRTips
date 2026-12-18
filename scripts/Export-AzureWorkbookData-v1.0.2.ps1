@@ -1,12 +1,12 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.1
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.2
     (compact EN-US and PT-BR templates), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.1, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.2, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
@@ -129,13 +129,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.1 (default and only value). Selects the reviewed v1.0.1 template for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.2 (default and only value). Selects the reviewed v1.0.2 template for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json. A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json. A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -178,29 +178,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.1 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.2 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.1 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.2 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -209,7 +209,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.1')][string]$Release = '1.0.1',
+    [ValidateSet('1.0.2')][string]$Release = '1.0.2',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -236,13 +236,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.1'
+$script:ExporterVersion = '1.0.2'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> SHA-256).
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json' = '404bce30f92366ac10f8b5c8d8d415fb47797afbcc0ae0881410d822c1eb77b5'
-    'azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json' = '6f1a6568523a0c18c086e5d8dcd7f198715f1e0da1cdd0ccd6f95a57cc568e50'
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json' = 'f0cdd0ae1ca91c57cdd62f8166e00741f159c222062d2fcf7da2f0edf9c94fd8'
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json' = '83e3bfe3f82f49d1881c93d8354e9895fdeae0116ae0c2c8c6f3f8a31fe54fc8'
 }
 # Static inventory of the reviewed compact templates (asserted by -SelfTest).
 $script:ExpectedInventory = [ordered]@{ ARG = 271; Logs = 58; ARM = 22; Metrics = 3; ParamQuery = 17 }
@@ -468,6 +468,17 @@ function Add-WbNodes {
                 }
             }
             10 { $node.Kind = 'Metrics' }
+            11 {
+                $node.Kind = 'Links'
+                $links = @(Get-WbKey $content 'links' | Where-Object { $null -ne $_ -and [string]$_['linkTarget'] -eq 'parameter' -and -not [string]::IsNullOrEmpty([string]$_['cellValue']) })
+                foreach ($pn in @($links | ForEach-Object { [string]$_['cellValue'] } | Select-Object -Unique)) {
+                    if ($Model.Params.Contains($pn)) { continue }
+                    $opts = @($links | Where-Object { [string]$_['cellValue'] -eq $pn } | ForEach-Object { @{ value = [string]$_['subTarget']; label = [string]$_['linkLabel'] } })
+                    $def = @{ name = $pn; type = 11; value = $opts[0]['value']; jsonData = (ConvertTo-Json -InputObject @($opts) -Compress) }
+                    $pd = @{ Name = $pn; Type = 11; Def = $def; ItemName = $name; Seq = $Model.Seq; Conds = $all; Explicit = $Explicit; HasQuery = $false; Class = $null; Label = '' }
+                    $Model.Params[$pn] = $pd
+                }
+            }
             12 { $node.Kind = 'Group' }
             default { $node.Kind = 'Other' }
         }
@@ -1765,6 +1776,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $model = Get-WbModel $tpl
     foreach ($k in $script:ExpectedInventory.Keys) { Check ($model.Counts[$k] -eq $script:ExpectedInventory[$k]) "inventory $k = $($script:ExpectedInventory[$k]) (got $($model.Counts[$k]))" }
     Check ($model.Counts['Unsupported'] -eq 0) 'no unsupported query types'
+    Check ($model.Params.Contains('Aba') -and $model.Params['Aba'].Class -eq 'ui' -and @($model.Params.Values | Where-Object { $_.Name -like 'Secao*' -and $_.Class -eq 'ui' }).Count -eq 10) 'portal tabs declare Aba and the 10 Secao* parameters as UI selectors'
     $capA = Remove-WbTemplateRowCap "resources | order by id asc | take 1000"
     $capB = Remove-WbTemplateRowCap "resources | take 1000 | project id"
     $capC = Remove-WbTemplateRowCap "resources | take 100"
@@ -2014,11 +2026,19 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1')
-# ZIPs from exporter 1.0.0 were produced from these reviewed v1.0.0 templates (Plano sources capped at 1,000 rows).
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2')
+# Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
+# 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
+# pre-release build used during validation (same queries except the Configuration order).
 $script:PxLegacyTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json' = '1dfbd6d84af1034afb3ebdf6d9ac0c2b64acf5cf3d4bd2bc750b66101b409dbf'
-    'azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json' = '27c8f71b267c14c676f54f2530c2c355511562665056f16189e7b1977dcc10df'
+    '1.0.0' = @{
+        'azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json' = @('1dfbd6d84af1034afb3ebdf6d9ac0c2b64acf5cf3d4bd2bc750b66101b409dbf')
+        'azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json' = @('27c8f71b267c14c676f54f2530c2c355511562665056f16189e7b1977dcc10df')
+    }
+    '1.0.1' = @{
+        'azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json' = @('404bce30f92366ac10f8b5c8d8d415fb47797afbcc0ae0881410d822c1eb77b5', '6baaf4206ce0410db334ae3e009646b00298dc3de8b5f7deb3f822fe5c6d0d00')
+        'azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json' = @('6f1a6568523a0c18c086e5d8dcd7f198715f1e0da1cdd0ccd6f95a57cc568e50', '1074e05c9bd2ed7b9e23cfbbd3955fdbca1cca252ef30431db8c6c69e8a53218')
+    }
 }
 $script:PxSheetSummary = 'Origem_Resumo'
 $script:PxSummaryUnit = 'resumo'
@@ -2290,8 +2310,10 @@ function Read-PxExport([string]$ZipFull) {
             $tpl = Get-PxField $manifest 'template' 'manifest.json'
             $tplName = (Get-PxText $tpl 'name' 'manifest.template') -replace ' \(renamed copy\)$', ''
             if ((Get-PxText $tpl 'sha256' 'manifest.template') -cne $tplSha) { throw 'PX-STATUS template SHA-256 differs between status.json and manifest.json.' }
-            $allow = if ($exporter -ceq '1.0.0') { $script:PxLegacyTemplates } else { $script:ReviewedTemplates }
-            if (-not $allow.ContainsKey($tplName) -or $allow[$tplName] -cne $tplSha -or (Get-PxField $tpl 'reviewed' 'manifest.template') -ne $true) { throw 'PX-STATUS the export was not produced from a reviewed template in the SHA-256 allowlist.' }
+            $allowed = $false
+            if ($script:PxLegacyTemplates.ContainsKey($exporter)) { $set = $script:PxLegacyTemplates[$exporter]; $allowed = $set.ContainsKey($tplName) -and (@($set[$tplName]) -ccontains $tplSha) }
+            else { $allowed = $script:ReviewedTemplates.ContainsKey($tplName) -and $script:ReviewedTemplates[$tplName] -ceq $tplSha }
+            if (-not $allowed -or (Get-PxField $tpl 'reviewed' 'manifest.template') -ne $true) { throw 'PX-STATUS the export was not produced from a reviewed template in the SHA-256 allowlist.' }
             if ($exporter -ceq '1.0.0') { Write-Warning 'Exporter 1.0.0 ZIP: Plano sources kept the 1,000-row grid cap. Compare Origem_Resumo with Origem_Evidencias before using the evidence as complete.' }
             if ((Get-PxCount $status 'requests' 'status.json') -ne (Get-PxCount $manifest 'requests' 'manifest.json')) { throw 'PX-COUNT requests differ between status.json and manifest.json.' }
             $entries = Get-PxField $manifest 'entries' 'manifest.json'
