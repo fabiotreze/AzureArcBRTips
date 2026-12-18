@@ -176,6 +176,14 @@ O resultado é um roteiro de verificação, não uma avaliação: não comprova 
 
 **Próxima rodada:** depois das correções, exporte de novo com o mesmo escopo e `-Full` e rode o mesmo prompt. Compare por `IdItem`. Um item que sumiu só indica correção quando as duas coletas estão completas (`Origem_Resumo` igual às evidências), com as mesmas subscriptions e sem novas lacunas de cobertura; caso contrário, confirme na fonte.
 
+## Uso de IA e revisão humana
+
+O Microsoft 365 Copilot e o GitHub Copilot no Visual Studio Code ajudaram na elaboração das consultas do workbook, do exportador PowerShell e da documentação. O mantenedor revisou o trabalho. Os testes incluíram painéis selecionados em laboratório e o autoteste offline do exportador; não foram uma validação de ponta a ponta das duas versões de idioma.
+
+O workbook do Azure Monitor usa consultas predefinidas e não executa IA generativa. O Copilot no Excel é uma etapa separada e opcional que gera um rascunho do roteiro de verificação. Confira o resultado na fonte antes de usá-lo. As ilustrações de divulgação geradas por IA não são capturas reais do produto. Este é um projeto pessoal, sem suporte ou endosso oficial.
+
+Referências (não são declaração de conformidade): [Microsoft Responsible AI Standard v2](https://download.microsoft.com/download/40ddfca2-a33a-4d51-9ea9-d3c4137e988e/Microsoft-Responsible-AI-Standard-v2-General-Requirements-3.pdf) · [Responsible use of GitHub Copilot features](https://docs.github.com/copilot/responsible-use) · [Copilot in Excel FAQ](https://support.microsoft.com/en-au/excel/copilot/frequently-asked-questions-about-copilot-in-excel)
+
 ## Aviso legal
 
 O workbook traz este aviso em **Visão geral → Referências → Aviso legal** (texto original em inglês):

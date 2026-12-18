@@ -176,6 +176,14 @@ The result is a verification checklist, not an assessment: it does not prove an 
 
 **Next round:** after fixes, export again with the same scope and `-Full` and run the same prompt. Compare by `IdItem`. A missing item indicates a fix only when both runs are complete (`Origem_Resumo` equals the evidence), with the same subscriptions and no new coverage gaps; otherwise, confirm at the source.
 
+## AI use and human review
+
+Microsoft 365 Copilot and GitHub Copilot in Visual Studio Code assisted with the workbook queries, PowerShell exporter, and documentation. The maintainer reviewed the work. Testing included selected panels in a lab and the exporter's offline self-test; it was not an end-to-end validation of both language versions.
+
+The Azure Monitor workbook uses predefined queries and does not run generative AI. Copilot in Excel is a separate, optional step that produces a draft verification plan. Check it against the source before relying on it. AI-generated promotional illustrations are not product screenshots. This is a personal project with no official support or endorsement.
+
+References (not a compliance claim): [Microsoft Responsible AI Standard v2](https://download.microsoft.com/download/40ddfca2-a33a-4d51-9ea9-d3c4137e988e/Microsoft-Responsible-AI-Standard-v2-General-Requirements-3.pdf) · [Responsible use of GitHub Copilot features](https://docs.github.com/copilot/responsible-use) · [Copilot in Excel FAQ](https://support.microsoft.com/en-au/excel/copilot/frequently-asked-questions-about-copilot-in-excel)
+
 ## Disclaimer
 
 The workbook includes this notice under **Overview → References → Legal notice**:
