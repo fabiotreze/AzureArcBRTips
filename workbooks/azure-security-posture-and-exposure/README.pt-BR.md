@@ -39,24 +39,11 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 
 ## Telas do laboratório
 
-Capturas reais do portal em um ambiente de laboratório, com identificadores ocultos. O vídeo tem 32 segundos, narração e legendas embutidas; as legendas também estão em [WebVTT](media/asp-demo-pt-br.vtt) e a transcrição está abaixo.
-
-[![Vídeo de 32 segundos, com narração e legendas: escopo, indicadores, identidade e plano. Clique para abrir.](media/asp-demo-pt-br-poster.png)](media/asp-demo-pt-br.mp4)
+Capturas reais do portal em um ambiente de laboratório, com identificadores ocultos.
 
 ![Visão geral, seção Indicadores: 200 de 204 recursos sem tag de owner, 10 de 10 recursos dos serviços avaliados sem private endpoint e 4 de 4 workspaces com retenção abaixo de 90 dias.](media/asp-indicadores-pt-br.png)
 
 ![Plano, fonte Defender: linhas de evidência com o sinal nativo "Native Defender severity: High" destacado em vermelho; os IDs dos itens estão ocultos.](media/asp-plano-defender-pt-br.png)
-
-<details>
-<summary>Transcrição do vídeo</summary>
-
-1. Workbook de postura de segurança no Azure, somente leitura. Escolha o management group, as subscriptions, o período e o workspace.
-2. Em Indicadores, veja o que melhorar: 200 de 204 recursos sem tag de responsável, 10 sem private endpoint e 4 workspaces com retenção abaixo de 90 dias.
-3. Em Identidade, os papéis privilegiados aparecem por tipo de identidade.
-4. No Plano, cada fonte mantém o sinal nativo, como a severidade High do Defender.
-5. Opcional: exporte com PowerShell e gere o plano de verificação no Excel com o Copilot.
-
-</details>
 
 ## Usar o template no portal do Azure
 
