@@ -1,19 +1,49 @@
-# Azure — Security Posture and Exposure (v1.0.0)
+# Azure — Security Posture and Exposure (v1.0.1)
 
 Read-only Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. An optional PowerShell exporter collects the same data locally and can prepare a text-only Excel file. Portuguese: [README.pt-BR.md](README.pt-BR.md).
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.0-en-us-azuredeploy.json)
+**The workbook does NOT replace:** Microsoft Defender XDR · Microsoft Defender for Endpoint · Microsoft Defender for Identity · Microsoft Sentinel · Microsoft Entra admin center · Azure DevOps · GitHub Advanced Security · incident response tools · monitoring of on-premises Active Directory and AD CS · posture tools for other clouds (AWS Security Hub, Oracle Cloud Guard).
+
+**The workbook is:** a data consolidator · support for prioritizing analysis · a verification checklist · the basis of a continuous improvement program. **It is not:** a recommendation or a formal assessment (see [How to interpret the results](#how-to-interpret-the-results)).
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json)
 
 > This button opens the Azure portal. Deployment is optional. Confirming it creates or updates the workbook resource and requires write access. Workbook queries are read-only, and [manual setup](#use-the-template-in-the-azure-portal) remains available.
+
+## Screens and video (illustrative)
+
+> Illustrations with fictitious data, not captures of a real environment.
+
+**Overview** — scope at the top and what the workbook is and does not replace.
+
+![Workbook overview with scope selectors and positioning](media/asp-01-overview-en-us.png)
+
+**Plan** — each source ordered by its native signal; the summary shows the total above the 1,000-row grid cap.
+
+![Plan with the Defender source ordered by native severity](media/asp-02-plan-en-us.png)
+
+**Complete export (optional)** — `-Full` returns every row; the Excel file has three source sheets and completeness matches source by source.
+
+![PowerShell export and Excel with Origem_Resumo](media/asp-03-export-excel-en-us.png)
+
+**Checklist with Copilot in Excel** — `Comece_Aqui` with the routing; the team confirms at the source.
+
+![Comece_Aqui created by Copilot in Excel](media/asp-04-start-here-en-us.png)
+
+[![Demo video (56 s, Portuguese captions)](media/demonstracao-workbook-azure-v1.0.1-pt-br-poster.png)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
+
+[Watch the demo video (56 s, Portuguese captions)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
 
 ## Package
 
 | File | Purpose |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.0-compact-en-us.json) | Workbook template, English (US) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.0-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
-| [`Export-AzureWorkbookData-v1.0.0.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.0.ps1) | Optional read-only exporter and offline Excel preparation |
-| `README.md`, `README.pt-BR.md` | This guide |
+| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json) | Workbook template, English (US) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
+| [`azure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json) | ARM template used by the **Deploy to Azure** button (embeds the EN-US JSON unchanged) |
+| [`Export-AzureWorkbookData-v1.0.1.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.1.ps1) | Optional read-only exporter and offline Excel preparation |
+| `README.md`, `README.pt-BR.md`, `CHANGELOG.md` | This guide and the version history |
+| [`media/`](media/) | Illustrative screens and demo video, with fictitious data |
 
 ## What the workbook shows
 
@@ -22,7 +52,14 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 - **Tabs:** Overview, Governance, Telemetry, Identity, Network, Data and secrets, Workloads, AI, DevSecOps, SecOps and, last, **Plan**.
 - **Guidance** is the only global toggle (Off by default). It shows or hides explanatory text and does not change data.
 - **Plan** offers nine evidence sources: Configuration, Network, Defender, Plans, RBAC, Policy, Exemptions, Advisor and Guardrails.
-- Each source's native signal is shown unchanged (Defender severity, Advisor impact, Policy compliance state and effect). The workbook adds no priority scale of its own.
+- Each source's native signal is shown unchanged: Defender severity, Advisor impact, Policy compliance state and effect. The workbook creates no priority scale and does not equate signals from different sources.
+
+| Question | Where to answer it |
+|---|---|
+| Which posture and exposure signals are visible in this scope? | Overview, Network, Data and secrets, Workloads, AI |
+| Can we investigate? | Telemetry (coverage, retention and data quality) |
+| Who is responsible? | Identity, Defender for Cloud governance and Governance |
+| What should we analyze first? | Plan: findings by source with each source's native signal; analysis order is the team's decision |
 
 ## Use the template in the Azure portal
 
@@ -33,12 +70,14 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 
 Required access: read permission on the subscriptions (Resource Graph) and on the workspace (Logs). Some panels depend on tables, solutions or roles that may not exist in your environment.
 
-## Limits
+## How to interpret the results
 
-- Inventory is a current snapshot, not historical measurement.
-- Many grids show up to 1,000 rows; some ARM panels read only the first response page.
-- Empty, partial, denied or blocked results are not proof of absence.
-- Management-group cost is not queried by default.
+- **Configuration is not reachability or traffic.** An NSG rule or a role assignment shows what is configured; confirming effective reach, use and need is part of the verification.
+- **Each source has its own signal.** Defender severity, Advisor impact and Policy state/effect are not the same scale. Advisor impact is not severity. Do not add up or equate scores from different sources.
+- **Missing data does not prove missing risk.** Empty, partial, denied, blocked or skipped results are coverage gaps, not "all clear".
+- **Current snapshot.** Inventory reflects the time of the query, not a historical series.
+- **Portal grid ≠ full environment.** Each Plan grid shows up to 1,000 rows per source, ordered by reading and native signal (Defender by severity, Advisor by impact; RBAC and Configuration by the export criterion). The Plan summary shows each source's total. For every row, use the exporter with `-Full`. Ordering is not prioritizing.
+- Some ARM panels read only the first response page. Management-group cost is not queried by default.
 
 ## Optional: PowerShell exporter
 
@@ -50,83 +89,106 @@ Run the commands below from the repository root (the folder that contains `scrip
 Connect-AzAccount -Tenant '<tenant-id>'
 
 # Offline self-test (mock transport, no Azure calls)
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language en-us
 
 # Offline plan: inventory and predicted states, no Azure calls
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
 
-# Read-only export to one private ZIP
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+# Complete read-only export to one private ZIP
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
   -OutputDirectory '<new-private-folder>'
 ```
 
-Scope and defaults:
+Scope, volume and limits:
 
 - `-TenantId` must match the current context; subscriptions (1–50) must belong to it and sit under `-ManagementGroupId`. The management group never widens the subscription list.
 - `-WorkspaceResourceId` is one full resource ID per run; without it, Logs panels are skipped.
-- Defaults: `-MaxRows 1000`, `-MaxRequests 1500`, `-TimeoutSec 120`, `-SampleRows 0`, `-SelectionVariants 0`.
-- `-Full` removes the exporter's own row, page and metrics caps (not combinable with `-MaxRows`/`-SampleRows`); query limits in the template and service limits stay.
+- **`-Full` returns the complete output.** It removes the exporter's own caps (rows, pages and metrics) and the workbook grid display cap: the final `| take 1000` of Resource Graph and Logs queries is not sent, and Resource Graph returns every row through paging (`$skipToken`). Each entry's notes in `manifest.json` record the removal. Other row operators (for example `top N by` in charts and tiles) keep their original meaning. Not combinable with `-MaxRows`/`-SampleRows`.
+- **Service limits still apply.** Resource Graph returns up to 1,000 rows per page (the exporter pages to the end). Logs have no paging in this API: the result goes up to the service limit (500,000 rows or the maximum response size); if reached, the entry is `partial`.
+- **429 handling.** Subscriptions go together in the same Resource Graph query (not one query per subscription). The exporter honors the Resource Graph quota headers (`x-ms-user-quota-remaining` and `x-ms-user-quota-resets-after`) and retries HTTP 429/503 up to 5 times, honoring `Retry-After` (up to 60 seconds per wait). If the error persists, the entry is `error-throttled` or `partial`, never empty.
+- Defaults: `-MaxRows 1000`, `-MaxRequests 1500` (5000 with `-Full`), `-TimeoutSec 120`, `-SampleRows 0`, `-SelectionVariants 0`. If the request budget runs out, the remaining entries are `skipped-budget`.
 - Panels that need a selection stay blocked unless you pass `-Override` or `-SelectionVariants`. `-IncludeOnDemand` also runs on-demand panels. Management-group cost runs only with `-AllowManagementGroupScope`.
 - Output stays local; UNC, OneDrive and Cloud Shell clouddrive paths are refused (Cloud Shell needs `-AcknowledgeCloudShellStorage`). Check `status.json`, `manifest.json` and `summary.csv`: states such as `empty`, `partial`, `denied`, `blocked-*` and `skipped-*` are reported separately.
-- To compare with the portal, use the same language, subscriptions, workspace, period and selections.
+- To compare with the portal, use the same language, subscriptions, workspace, period and selections. With `-Full`, the export has more rows than the portal grid.
 
 ## Optional: prepare Excel offline
 
 Runs without Azure sign-in or network and only reads the ZIP. Validate first on any OS; creating the `.xlsx` requires Windows with desktop Excel.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.0.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
-The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), has two text-only sheets: `Origem_Execucao` (every `summary.csv` row) and `Origem_Evidencias` (every row of the nine Plan sources, with `ArquivoOrigem`). Existing files are never overwritten.
+The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), has three text-only sheets:
 
-## Optional workflow: action plan with Copilot
+- `Origem_Execucao`: every `summary.csv` row;
+- `Origem_Evidencias`: every row of the nine Plan sources, with `ArquivoOrigem`;
+- `Origem_Resumo`: each Plan source's total rows in the environment, to check that the evidence is complete.
 
-Attach `workbook-export-origens.xlsx` to Microsoft 365 Copilot (or open it in Excel with Copilot) and use the prompt below. Review the result before sharing it.
+Existing files are never overwritten. ZIPs from exporter 1.0.0 are still accepted, but in those runs Defender, Advisor, Policy and Configuration may have stopped at 1,000 rows; `Origem_Resumo` shows the gap.
+
+## Optional workflow: verification plan with Copilot
+
+Open `workbook-export-origens.xlsx` in Excel with Copilot (or attach it to Microsoft 365 Copilot) and use the prompt below. No manual import is needed: everything comes from the three source sheets. Review the result before sharing it.
 
 ````text
-Goal: build one Excel action-plan workbook from the attached file workbook-export-origens.xlsx, a read-only export of the "Azure — Security Posture and Exposure" workbook v1.0.0. Use only the data in this file.
+Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Keep the sheet names above so the plan matches the Portuguese guide.
 
-1. Source checks (do first)
-- Confirm the sheets Origem_Execucao and Origem_Evidencias exist and report their row counts.
-- In Origem_Execucao, count rows by state. For the nine Plan units (dados_configuracao, dados_rede, dados_defender, dados_planos, dados_rbac, dados_policy, dados_isencoes, dados_advisor, dados_guardrails) report state, rowsReturned, rowsWritten, sourceTruncated and clippedAfterFetch.
-- "empty" means the query succeeded with zero rows; it is not proof of absence. partial, denied, error-*, blocked-*, skipped-* and needs-selection are coverage gaps, not empty results.
-- If a required sheet or column is missing, stop and report it. Do not infer missing data.
+The result is a verification checklist, not an assessment: it does not prove an incident, exploitation, impact, compliance or remediation. Do not create a score, a common scale, waves, deadlines or priority across sources. Each source keeps its own native signal: Defender severity, Advisor impact (not severity), Policy state and effect.
 
-2. Native signals
-- Keep SinalFonte and the source values exactly as exported (Defender severity, Advisor impact, Policy compliance state and effect, Plans pricing tier).
-- Do not create scores, priority tiers, waves or deadlines, and do not rank across sources. Sort within each Fonte by its native signal, then by Subscription and Recurso.
+1. Completeness (do first and show it at the top of Comece_Aqui)
+- Count Origem_Evidencias rows by Fonte and compare with Origem_Resumo.Linhas. Mapping: Configuration=Configuração, Network=Rede, Defender=Defender, Plans=Planos, RBAC=RBAC, Policy=Policy, Exemptions=Isenções, Advisor=Advisor, Guardrails=Guardrails.
+- If a source has fewer evidence rows than its total, write "Sample: X of Y rows" for that source and do not use it to say what matters most in the environment; say a new export with -Full (exporter 1.0.1 or later) is needed. If Origem_Resumo is empty, write "Completeness cannot be verified".
+- In Origem_Execucao, count by state. "empty" means success with zero rows and does not prove absence; partial, denied, error-*, blocked-*, skipped-* and needs-selection are coverage gaps. State how many Logs queries did not run for lack of a workspace.
+- The event window is not in the evidence; ConsultaUTC is the collection time.
 
-3. ID reconciliation
-- Key: IdItem. Keep duplicates: count occurrences (Ocorrencias), keep the first row and list every ArquivoOrigem.
-- Group by Recurso normalized (lowercase, trimmed, no trailing "/") to show resources reported by more than one source, without merging their signals.
-- Rows without IdItem go to a separate list. Never invent IDs.
+2. Plano (one row per IdItem)
+- One row per IdItem in Origem_Evidencias, with every source column, plus: Front, Routing, Check, Where to confirm, Official reference, Evidence to return, Status ("To validate"), Owner, Decision, Agreed date, Validation evidence (the last four empty).
+- Do not add columns that would be identical in every row (for example parent group or workload with no data in the export).
 
-4. Team routes
-- Use EquipeSugerida as exported and show OwnerPelaTag next to it when present. Leave blanks blank and mark them "to confirm". Never invent owners, names or email addresses.
+3. Routing (fixed rules, the same for every subscription; no quantity limit)
+- Review first:
+  - RBAC with SinalFonte "Assigned role: Owner", "Assigned role: User Access Administrator" or "Assigned role: Role Based Access Control Administrator", at any scope. If there is no Owner, do not write Owner.
+  - Network with Criterio containing "management or data port" and an associated NSG.
+  - Defender with SinalFonte "Native Defender severity: Critical" or "Native Defender severity: High".
+- Review in batch:
+  - RBAC with other roles (for example Contributor).
+  - Network with a port open to the internet that is not a management or data port; NSG without association (confirm it is still unused).
+  - Defender Medium and Low; Policy NonCompliant; Configuration (every criterion: tags and security settings, no native signal); Advisor of any impact and any category other than Security.
+- See in Defender: Advisor with Leitura "Ver Defender" (Security category; it may repeat a Defender recommendation).
+- Evidence missing to decide: remaining rows with Leitura "Conferir" (includes Plans with pricingTier=Free, Guardrails and Configuration).
+- Precedence: the specific rules above apply before the Leitura "Conferir" rule; therefore an NSG without association stays in Review in batch.
+- Port 443/HTTPS is not a management port. Audit (audit/auditIfNotExists) blocks nothing. Do not infer workload, criticality or environment from resource names.
 
-5. Evidence examples (conditional)
-- Only if rows about minimum TLS exist (Criterio, Evidencia or Acao mentions TLS), show up to 3 examples with IdItem, Recurso and Evidencia copied exactly; otherwise write "No TLS rows in this export".
-- Only if dados_rbac has rows, show up to 3 examples the same way; otherwise write "No RBAC rows in this export".
-- Never create example values, resource names or counts.
+4. Comece_Aqui (checklist by subscription)
+- A table with a filter on Assinatura. One row per Subscription + Front + Routing + group, in this front order: Identity, Network, Defender, Policy, Configuration, Advisor, Defender plans, Guardrails.
+- Group Defender by recommendation (the Acao text before ":"), with the native severity and the number of resources. Group RBAC by role and scope (subscription, resource group or resource). Group Network by NSG.
+- Within each front, order: Identity by role (Owner, User Access Administrator, Role Based Access Control Administrator, then others) and by scope breadth (subscription, resource group, resource); Defender by severity (Critical, High, Medium, Low), then by number of resources; Advisor by impact (High, Medium, Low); Policy by policy name, then by number of resources; other fronts by name. Never sort signal values alphabetically. The number of resources is a count, not risk.
+- Columns: Subscription, Scope, Front, Routing, Item or group, Evidence in Plano, Native signal, Why open it now, Where to confirm, Official reference, Evidence to return, If confirmed, next step to evaluate, How to find it in Plano.
+- Compute each row's text from that row's own evidence (counts, roles, ports, names). Never copy text from another row.
+- Where to confirm: the portal path (IAM at the scope; NSG › inbound rules › effective security rules on the NIC or subnet; Defender for Cloud › Recommendations; Policy › Compliance; Advisor › Recommendations).
+- Official reference: a named link from ComoCorrigir. If confirmed, next step to evaluate: use the Acao text (for Defender, the remediation guidance after ":") and ComoCorrigir. Write "no guidance in the export" only when both Acao and ComoCorrigir are empty.
+- Defender contextual risk is not in the export: write "Confirm at the source".
 
-6. Coverage
-- Every conclusion is limited to the subscriptions, workspace and period present in the export. If they are not visible in the file, say so instead of assuming them.
+5. Cobertura
+- One row per Origem_Execucao query with state, reason, rows returned and written, sourceTruncated and clippedAfterFetch, plus the completeness comparison from step 1. Totals by state.
 
-7. Output (single deliverable, no duplication)
-- One new workbook with exactly three sheets:
-  Coverage: one row per Plan unit (unit, state, rows, truncation flags, note) plus totals by state.
-  Plan: one row per distinct IdItem with IdItem, Fonte, SinalFonte, Leitura, Criterio, Acao, Recurso, Subscription, ResourceGroup, Servico, EquipeSugerida, OwnerPelaTag, ComoCorrigir, Ocorrencias, ArquivoOrigem, ConsultaUTC, Status, Responsavel, DataConclusao (keep the last three empty for tracking).
-  Reconciliation: resources reported by several sources, rows without IdItem and coverage gaps that affect interpretation.
-- Do not copy the source sheets again; reference rows through ArquivoOrigem.
-- Do not send email, create tickets or tasks, post messages, or change Azure or any other system.
+6. Reconciliacao
+- Exact IdItem check in both directions (source → Plano and Plano → source): empty, duplicated, without destination, outside the source. Also show evidence by Front in Comece_Aqui × rows in Plano and the completeness from step 1. A reconciled file does not mean a covered environment.
 
-8. In the chat, summarize in up to 10 lines: counts, coverage gaps and what this plan does not prove.
+7. Determinism
+- Same input, same output: use only the rules above and always sort by Subscription, the fixed Front order, Routing (Review first, See in Defender, Review in batch, Evidence missing to decide) and the orders in step 4; break ties by name.
+
+8. Limits
+- Do not send email, create tickets or tasks, or change Azure or any other system.
+- In chat, in up to 8 lines: completeness by source, how many items per routing, main gaps and what the plan does not prove.
 ````
+
+**Next round:** after fixes, export again with the same scope and `-Full` and run the same prompt. Compare by `IdItem`. A missing item indicates a fix only when both runs are complete (`Origem_Resumo` equals the evidence), with the same subscriptions and no new coverage gaps; otherwise, confirm at the source.
 
 ## Disclaimer
 
