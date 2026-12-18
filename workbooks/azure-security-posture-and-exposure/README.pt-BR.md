@@ -1,4 +1,4 @@
-# Azure — Postura de segurança e exposição (v1.0.1)
+# Azure — Postura de segurança e exposição (v1.0.2)
 
 Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e exposição nas subscriptions selecionadas e, opcionalmente, em um workspace do Log Analytics. Um exportador PowerShell opcional coleta os mesmos dados localmente e pode preparar um arquivo Excel só com texto. English: [README.md](README.md).
 
@@ -6,44 +6,19 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 
 **O workbook é:** consolidador de dados · apoio à priorização da análise · roteiro de verificação · base de um programa de melhoria contínua. **Não é:** recomendação nem avaliação formal (ver [Como interpretar os resultados](#como-interpretar-os-resultados)).
 
-[![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json)
+[![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.2-pt-br-azuredeploy.json)
 
 > Este botão abre o portal do Azure. A implantação é opcional. Confirmá-la cria ou atualiza o recurso de workbook e exige permissão de gravação. As consultas do workbook são somente leitura, e a [configuração manual](#usar-o-template-no-portal-do-azure) continua disponível.
-
-## Telas e vídeo (ilustrativos)
-
-> Ilustrações com dados fictícios, não capturas de um ambiente real.
-
-**Visão geral** — escopo no topo e o que o workbook é e não substitui.
-
-![Visão geral do workbook com os seletores de escopo e o posicionamento](media/asp-01-visao-geral-pt-br.png)
-
-**Plano** — cada fonte ordenada pelo sinal nativo; o resumo mostra o total acima do limite de 1.000 linhas da grade.
-
-![Plano com a fonte Defender ordenada por severidade nativa](media/asp-02-plano-pt-br.png)
-
-**Exportação completa (opcional)** — `-Full` traz todas as linhas; o Excel tem três abas de origem e a completude confere fonte a fonte.
-
-![Exportação PowerShell e Excel com Origem_Resumo](media/asp-03-export-excel-pt-br.png)
-
-**Roteiro com o Copilot no Excel** — `Comece_Aqui` com os encaminhamentos; a equipe confirma na fonte.
-
-![Comece_Aqui gerado pelo Copilot no Excel](media/asp-04-comece-aqui-pt-br.png)
-
-[![Vídeo de demonstração (56 s, legendas em português)](media/demonstracao-workbook-azure-v1.0.1-pt-br-poster.png)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
-
-[Assistir ao vídeo de demonstração (56 s, legendas em português)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
 
 ## Pacote
 
 | Arquivo | Finalidade |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json) | Template do workbook, português (Brasil) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
-| [`azure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.1-pt-br-azuredeploy.json) | Template ARM usado pelo botão **Implantar no Azure** (contém o JSON PT-BR sem alteração) |
-| [`Export-AzureWorkbookData-v1.0.1.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.1.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
+| [`azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json) | Template do workbook, português (Brasil) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
+| [`azure-security-posture-and-exposure-v1.0.2-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.2-pt-br-azuredeploy.json) | Template ARM usado pelo botão **Implantar no Azure** (contém o JSON PT-BR sem alteração) |
+| [`Export-AzureWorkbookData-v1.0.2.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.2.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
 | `README.md`, `README.pt-BR.md`, `CHANGELOG.md` | Este guia e o histórico de versões |
-| [`media/`](media/) | Telas ilustrativas e vídeo de demonstração, com dados fictícios |
 
 ## O que o workbook mostra
 
@@ -51,6 +26,7 @@ Workbook do Azure Monitor, somente leitura, para revisar postura de segurança e
 - **Dois escopos independentes:** inventário e postura (Azure Resource Graph) usam as subscriptions selecionadas; Logs usam só o workspace e o Período selecionados e não herdam o filtro de subscriptions. O workspace pode estar em outra subscription.
 - **Abas:** Visão geral, Governança, Telemetria, Identidade, Rede, Dados e segredos, Workloads, IA, DevSecOps, SecOps e, por último, **Plano**.
 - **Orientações** é o único controle global (Off por padrão). Mostra ou oculta textos explicativos e não altera dados.
+- **Abas e seções** seguem o estilo de abas do portal. Com Orientações Off, cada aba mostra uma frase; com On aparecem o posicionamento, a tabela de perguntas e as notas de cada painel. O workbook segue o tema do portal; para o tema escuro, use **Configurações do portal → Aparência → Escuro**.
 - **Plano** oferece nove fontes de evidência: Configuração, Rede, Defender, Planos, RBAC, Policy, Isenções, Advisor e Guardrails.
 - O sinal nativo de cada fonte aparece sem conversão: severidade do Defender, impacto do Advisor, estado de conformidade e efeito do Policy. O workbook não cria escala de prioridade nem equipara sinais de fontes diferentes.
 
@@ -89,13 +65,13 @@ Execute os comandos abaixo a partir da raiz do repositório (a pasta que contém
 Connect-AzAccount -Tenant '<id-do-tenant>'
 
 # Autoteste offline (transporte simulado, sem chamadas ao Azure)
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -SelfTest -Language pt-br
 
 # Planejamento offline: inventário e estados previstos, sem chamadas ao Azure
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language pt-br -SubscriptionId '<id-da-subscription>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Language pt-br -SubscriptionId '<id-da-subscription>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
 
 # Exportação somente leitura e completa para um único ZIP privado
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-tenant>' -ManagementGroupId '<id-do-management-group>' `
   -SubscriptionId '<id-da-subscription-1>','<id-da-subscription-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
@@ -119,8 +95,8 @@ Escopo, volume e limites:
 Roda sem login no Azure e sem rede, e só lê o ZIP. Valide antes em qualquer sistema; criar o `.xlsx` exige Windows com Excel desktop.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
 ```
 
 O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), tem três planilhas só com texto:
@@ -129,7 +105,7 @@ O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), te
 - `Origem_Evidencias`: todas as linhas das nove fontes do Plano, com `ArquivoOrigem`;
 - `Origem_Resumo`: total de linhas de cada fonte do Plano no ambiente, para conferir se as evidências estão completas.
 
-Arquivos existentes nunca são sobrescritos. ZIPs do exportador 1.0.0 continuam aceitos, mas nessas coletas Defender, Advisor, Policy e Configuração podem ter parado em 1.000 linhas; `Origem_Resumo` mostra a diferença.
+Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0 e 1.0.1 continuam aceitos. Nas coletas da 1.0.0, Defender, Advisor, Policy e Configuração podem ter parado em 1.000 linhas; `Origem_Resumo` mostra a diferença.
 
 ## Fluxo opcional: plano de verificação com o Copilot
 

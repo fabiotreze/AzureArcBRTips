@@ -1,4 +1,4 @@
-# Azure — Security Posture and Exposure (v1.0.1)
+# Azure — Security Posture and Exposure (v1.0.2)
 
 Read-only Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. An optional PowerShell exporter collects the same data locally and can prepare a text-only Excel file. Portuguese: [README.pt-BR.md](README.pt-BR.md).
 
@@ -6,44 +6,19 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 
 **The workbook is:** a data consolidator · support for prioritizing analysis · a verification checklist · the basis of a continuous improvement program. **It is not:** a recommendation or a formal assessment (see [How to interpret the results](#how-to-interpret-the-results)).
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.2-en-us-azuredeploy.json)
 
 > This button opens the Azure portal. Deployment is optional. Confirming it creates or updates the workbook resource and requires write access. Workbook queries are read-only, and [manual setup](#use-the-template-in-the-azure-portal) remains available.
-
-## Screens and video (illustrative)
-
-> Illustrations with fictitious data, not captures of a real environment.
-
-**Overview** — scope at the top and what the workbook is and does not replace.
-
-![Workbook overview with scope selectors and positioning](media/asp-01-overview-en-us.png)
-
-**Plan** — each source ordered by its native signal; the summary shows the total above the 1,000-row grid cap.
-
-![Plan with the Defender source ordered by native severity](media/asp-02-plan-en-us.png)
-
-**Complete export (optional)** — `-Full` returns every row; the Excel file has three source sheets and completeness matches source by source.
-
-![PowerShell export and Excel with Origem_Resumo](media/asp-03-export-excel-en-us.png)
-
-**Checklist with Copilot in Excel** — `Comece_Aqui` with the routing; the team confirms at the source.
-
-![Comece_Aqui created by Copilot in Excel](media/asp-04-start-here-en-us.png)
-
-[![Demo video (56 s, Portuguese captions)](media/demonstracao-workbook-azure-v1.0.1-pt-br-poster.png)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
-
-[Watch the demo video (56 s, Portuguese captions)](media/demonstracao-workbook-azure-v1.0.1-pt-br.mp4)
 
 ## Package
 
 | File | Purpose |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-en-us.json) | Workbook template, English (US) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.1-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
-| [`azure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.1-en-us-azuredeploy.json) | ARM template used by the **Deploy to Azure** button (embeds the EN-US JSON unchanged) |
-| [`Export-AzureWorkbookData-v1.0.1.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.1.ps1) | Optional read-only exporter and offline Excel preparation |
+| [`azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json) | Workbook template, English (US) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
+| [`azure-security-posture-and-exposure-v1.0.2-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.2-en-us-azuredeploy.json) | ARM template used by the **Deploy to Azure** button (embeds the EN-US JSON unchanged) |
+| [`Export-AzureWorkbookData-v1.0.2.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.2.ps1) | Optional read-only exporter and offline Excel preparation |
 | `README.md`, `README.pt-BR.md`, `CHANGELOG.md` | This guide and the version history |
-| [`media/`](media/) | Illustrative screens and demo video, with fictitious data |
 
 ## What the workbook shows
 
@@ -51,6 +26,7 @@ Read-only Azure Monitor workbook for reviewing security posture and exposure acr
 - **Two independent scopes:** inventory and posture (Azure Resource Graph) use the selected subscriptions; Logs use only the selected workspace and Period and do not inherit the subscription filter. The workspace can live in another subscription.
 - **Tabs:** Overview, Governance, Telemetry, Identity, Network, Data and secrets, Workloads, AI, DevSecOps, SecOps and, last, **Plan**.
 - **Guidance** is the only global toggle (Off by default). It shows or hides explanatory text and does not change data.
+- **Tabs and sections** use the portal tab style. With Guidance Off, each tab shows one sentence; with On, the positioning, the questions table and each panel's notes appear. The workbook follows the portal theme; for the dark theme, use **Portal settings → Appearance → Dark**.
 - **Plan** offers nine evidence sources: Configuration, Network, Defender, Plans, RBAC, Policy, Exemptions, Advisor and Guardrails.
 - Each source's native signal is shown unchanged: Defender severity, Advisor impact, Policy compliance state and effect. The workbook creates no priority scale and does not equate signals from different sources.
 
@@ -89,13 +65,13 @@ Run the commands below from the repository root (the folder that contains `scrip
 Connect-AzAccount -Tenant '<tenant-id>'
 
 # Offline self-test (mock transport, no Azure calls)
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -SelfTest -Language en-us
 
 # Offline plan: inventory and predicted states, no Azure calls
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
 
 # Complete read-only export to one private ZIP
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
@@ -119,8 +95,8 @@ Scope, volume and limits:
 Runs without Azure sign-in or network and only reads the ZIP. Validate first on any OS; creating the `.xlsx` requires Windows with desktop Excel.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.1.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
 The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), has three text-only sheets:
@@ -129,7 +105,7 @@ The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), ha
 - `Origem_Evidencias`: every row of the nine Plan sources, with `ArquivoOrigem`;
 - `Origem_Resumo`: each Plan source's total rows in the environment, to check that the evidence is complete.
 
-Existing files are never overwritten. ZIPs from exporter 1.0.0 are still accepted, but in those runs Defender, Advisor, Policy and Configuration may have stopped at 1,000 rows; `Origem_Resumo` shows the gap.
+Existing files are never overwritten. ZIPs from exporters 1.0.0 and 1.0.1 are still accepted. In 1.0.0 runs, Defender, Advisor, Policy and Configuration may have stopped at 1,000 rows; `Origem_Resumo` shows the gap.
 
 ## Optional workflow: verification plan with Copilot
 
