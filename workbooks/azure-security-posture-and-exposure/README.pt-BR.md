@@ -117,7 +117,7 @@ Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0 e 1.0.1
 
 ## Fluxo opcional: plano de verificação com o Copilot
 
-Abra `workbook-export-origens.xlsx` no Excel com o Copilot (ou anexe ao Microsoft 365 Copilot) e use o prompt abaixo. O prompt não pede importação manual: tudo vem das três planilhas de origem. Revise o resultado antes de compartilhar.
+Abra `workbook-export-origens.xlsx` no Excel com o Copilot (ou anexe ao Microsoft 365 Copilot) e use o prompt abaixo. O prompt não pede importação manual: tudo vem das três planilhas de origem. Revise o resultado antes de compartilhar. Se o Copilot não concluir (por exemplo, fica em "Thinking" sem criar as planilhas), pare, abra um chat novo e envie o prompt em duas mensagens: primeiro até o passo 3, acrescentando "Faça agora só os passos 1 a 3"; depois, "Agora faça os passos 4 a 8 com as mesmas regras".
 
 ````text
 Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High"). Leitura vem como "Observado", "Conferir" ou "Ver Defender".
