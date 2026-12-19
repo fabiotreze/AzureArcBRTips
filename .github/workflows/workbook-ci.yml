@@ -1,0 +1,33 @@
+name: Workbook CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    name: Offline workbook tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test workbook queries and invariants
+        run: .\scripts\Test-ArcWorkbookQueries.Tests.ps1
+
+      - name: Test workbook contracts
+        run: .\scripts\Test-ArcWorkbookContract.Tests.ps1
+
+      - name: Test SQL PAYG snapshots
+        run: .\scripts\Test-ArcSqlPaygSnapshot.Tests.ps1
