@@ -1,4 +1,5 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
   Contract check: compares what the workbook queries use against Microsoft public metadata.
@@ -26,6 +27,18 @@
 
   Exit code 1 on FAIL or an unsuccessful or incomplete live query. WARN/UNVERIFIED do not fail.
   The report prints spec versions and the run date. Use a fresh -CacheDir to refresh public metadata.
+
+.NOTES
+  Personal and independent project without institutional endorsement by Microsoft.
+  GitHub Copilot in VS Code assisted with authoring. Review results against official sources and keep environment data private.
+  Projeto pessoal e independente, sem endosso institucional da Microsoft.
+  O GitHub Copilot no VS Code auxiliou na autoria. Confira os resultados nas fontes oficiais e mantenha privados os dados do ambiente.
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/DISCLAIMER.md
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 
 .EXAMPLE
   ./Test-ArcWorkbookContract.ps1

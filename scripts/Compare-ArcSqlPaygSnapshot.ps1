@@ -1,8 +1,9 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
-  Compares two snapshots made by Export-ArcSqlPaygSnapshot.ps1 (BEFORE and AFTER a PAYG change). Offline; reads two CSV files only.
-  Compara dois snapshots do Export-ArcSqlPaygSnapshot.ps1 (ANTES e DEPOIS de uma mudanca PAYG). Offline; le apenas dois CSV.
+  Compares before/after PAYG snapshots offline and writes a local CSV.
+  Compara snapshots antes e depois do PAYG e grava um CSV local, sem acessar o Azure.
 
 .DESCRIPTION
   Works for any path to PAYG: direct PAYG or physical core license (unlimited virtualization).
@@ -15,6 +16,18 @@
   Timing note: the ARG state can lag behind the change; run the AFTER snapshot after the change has propagated
   (how long it takes is not verified).
   Cores are estimates, not billing. This script does not prove billing, entitlement or compliance.
+
+.NOTES
+  Personal and independent project without institutional endorsement by Microsoft.
+  GitHub Copilot in VS Code assisted with authoring. Review results against official sources and keep environment data private.
+  Projeto pessoal e independente, sem endosso institucional da Microsoft.
+  O GitHub Copilot no VS Code auxiliou na autoria. Confira os resultados nas fontes oficiais e mantenha privados os dados do ambiente.
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/DISCLAIMER.md
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 
 .EXAMPLE
   ./Compare-ArcSqlPaygSnapshot.ps1 -Before .\arc-payg-snapshots\snapshot_Before_*.csv -After .\arc-payg-snapshots\snapshot_After_*.csv

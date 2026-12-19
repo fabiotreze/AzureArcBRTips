@@ -1,8 +1,12 @@
 # Azure Arc Connected Machine Agent version comparison
 
-> **Personal, independent project.** This workbook is not official Microsoft software or documentation. Version comparison does not determine support. Validate release dates, OS and architecture against official sources. See the [disclaimer](../../DISCLAIMER.md).
+> **Personal, independent project.** This workbook is not official Microsoft software or documentation and carries no institutional endorsement. See the [disclaimer](../../DISCLAIMER.md) and [security policy](../../SECURITY.md).
+>
+> **AI assistance and human review.** GitHub Copilot in VS Code assisted with authoring. This workbook runs predefined queries without generative AI. Check the results against official sources and test outside production. Keep environment data, exports and diagnostics private.
+>
+> **Scope:** Version comparison does not determine support. Validate release dates, OS and architecture against official sources.
 
-**Current version: 5.3.2** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource, without upgrading agents or changing the inventoried servers.
+**Current version: 5.3.3** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource, without upgrading agents or changing the inventoried servers.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
@@ -188,9 +192,5 @@ The rules are not a universal health parser. The issue summary shortens diagnost
 ## Maintenance
 
 After each agent release, check [release notes](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes), update or clear `LatestOverride`, and reverify the dated OS reference tables against the article. The workbook does not maintain a complete release-date catalog.
-
-## Related projects
-
-- [Arc Posture Review](https://github.com/fabiotreze/arc-posture-review) – point-in-time security assessment; this workbook is the continuous view of the agent/extension part.
 
 See [CHANGELOG](CHANGELOG.md).

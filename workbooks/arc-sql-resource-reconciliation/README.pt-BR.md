@@ -1,8 +1,12 @@
 # Azure Arc SQL - Workbook de reconciliação de recursos
 
-> **Projeto pessoal e independente.** Este workbook não é uma ferramenta oficial da Microsoft. Achados são candidatos a investigação. Confira os relacionamentos com consultas diretas aos provedores de recursos antes de tirar conclusões. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
+> **Projeto pessoal e independente.** Este workbook não é produto nem documentação oficial da Microsoft e não tem endosso institucional. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
+>
+> **Apoio de IA e revisão humana.** O GitHub Copilot no VS Code auxiliou na elaboração. O workbook executa consultas predefinidas sem IA generativa. Confira os resultados nas fontes oficiais e teste fora de produção. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
+>
+> **Escopo:** os achados são candidatos a investigação. Confira os relacionamentos com consultas diretas aos provedores de recursos antes de tirar conclusões.
 
-**Versão atual: 1.2.11** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; não altera servidores SQL ou licenças.
+**Versão atual: 1.2.12** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar servidores SQL ou licenças.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../arc-sql-resource-reconciliation-workbook.json)
 

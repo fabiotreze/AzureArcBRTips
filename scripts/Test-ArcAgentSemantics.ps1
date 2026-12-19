@@ -1,4 +1,5 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
   Executes anonymous agent-workbook regression fixtures in Azure Resource Graph (read-only).
@@ -8,6 +9,18 @@
   Usa contexto Az.Accounts existente; nunca inicia autenticacao interativa.
   Requires at least one resource in the selected subscription to seed fixtures.
   Requer pelo menos um recurso na assinatura selecionada para iniciar os casos.
+
+.NOTES
+  Personal and independent project without institutional endorsement by Microsoft.
+  GitHub Copilot in VS Code assisted with authoring. Review results against official sources and keep environment data private.
+  Projeto pessoal e independente, sem endosso institucional da Microsoft.
+  O GitHub Copilot no VS Code auxiliou na autoria. Confira os resultados nas fontes oficiais e mantenha privados os dados do ambiente.
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/DISCLAIMER.md
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 #>
 [CmdletBinding()]
 param(

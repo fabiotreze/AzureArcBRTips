@@ -1,11 +1,13 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
   Read-only snapshot of SQL Server enabled by Azure Arc, to compare BEFORE and AFTER a PAYG change.
   Snapshot somente leitura do SQL Server habilitado pelo Azure Arc, para comparar ANTES e DEPOIS de uma mudanca PAYG.
 
 .DESCRIPTION
-  Reads Azure Resource Graph only (machines, SQL extension, SQL instances, SQLServerLicense). Changes nothing.
+  Reads Azure Resource Graph (machines, SQL extension, SQL instances, SQLServerLicense) and writes a local CSV.
+  No Azure resource or licensing changes are made.
   One row per host ID that has SQL instance resources, with:
     Scenario  DirectPAYG           extension LicenseType = PAYG and no physical core license applied
               PhysicalCoreLicense  UsePhysicalCoreLicense applied (physical core license / unlimited virtualization)
@@ -19,6 +21,18 @@
 
   Run it once BEFORE the change (-Label Before) and once AFTER (-Label After), then use Compare-ArcSqlPaygSnapshot.ps1.
   The CSV can contain subscription IDs and host names: keep it out of the repository (it is git-ignored by default path).
+
+.NOTES
+  Personal and independent project without institutional endorsement by Microsoft.
+  GitHub Copilot in VS Code assisted with authoring. Review results against official sources and keep environment data private.
+  Projeto pessoal e independente, sem endosso institucional da Microsoft.
+  O GitHub Copilot no VS Code auxiliou na autoria. Confira os resultados nas fontes oficiais e mantenha privados os dados do ambiente.
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/DISCLAIMER.md
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 
 .EXAMPLE
   ./Export-ArcSqlPaygSnapshot.ps1 -Label Before -Subscriptions <subscription-id>
