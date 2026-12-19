@@ -29,6 +29,11 @@ if ($Worker) {
   function Get-AzAccessToken { throw 'Azure token requests are disabled in tests' }
   function Invoke-WebRequest { throw 'HTTP requests are disabled in tests' }
   function Invoke-RestMethod { throw 'HTTP requests are disabled in tests' }
+  function Start-Sleep {
+    param([int]$Seconds)
+    [Console]::WriteLine("WAIT_SECONDS=$Seconds")
+  }
+  $script:retriedPage = $false
   function Search-AzGraph {
     param($Query, $First, $Subscription, $SkipToken, $ErrorAction)
     if ($Query -eq 'fail-whitespace') { throw ('Mock error:' + (' ' * 500) + 'details') }
@@ -60,11 +65,25 @@ if ($Worker) {
       $total = $data.Count; $truncated = $false; $skip = $null
       switch ($query) {
         'paged' {
-          $data = if ($request.options.'$skipToken') { @(@{ value = 'third' }) } else { @(@{ value = 'first' }, @{ value = 'second' }) }
+          $data = @(if ($request.options.'$skipToken') { @{ value = 'third' } } else { @{ value = 'first' }; @{ value = 'second' } })
           $total = 3
           if (-not $request.options.'$skipToken') { $skip = 'page2'; $truncated = $true }
         }
         'incomplete' { $total = 1001; $truncated = $true }
+        'retry-page' {
+          if ($request.options.'$skipToken') {
+            [Console]::WriteLine('ARG_PAGE=second')
+            if (-not $script:retriedPage) {
+              $script:retriedPage = $true
+              return [pscustomobject]@{ StatusCode = 429; Content = '{"error":{"code":"TooManyRequests"}}'; Headers = @{ 'Retry-After' = @('7') } }
+            }
+            $data = @(@{ value = 'second' })
+          } else {
+            [Console]::WriteLine('ARG_PAGE=first')
+            $data = @(@{ value = 'first' }); $skip = 'page2'; $truncated = $true
+          }
+          $total = 2
+        }
         'exact-cap' {
           $offset = [int]$request.options.'$skipToken'
           $data = @(1..1000 | ForEach-Object { @{ value = $offset + $_ } }); $total = 10000
@@ -73,6 +92,7 @@ if ($Worker) {
         'repeated-token' { $total = 10000; $skip = 'repeat'; $truncated = $true }
       }
       $body = @{ count = $data.Count; totalRecords = $total; data = $data; resultTruncated = $truncated }
+      if ($query -eq 'missing-count') { $body.Remove('count') }
       if ($skip) { $body.'$skipToken' = $skip }
       return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 20) }
     }
@@ -116,7 +136,9 @@ if ($Worker) {
     'success' { $items = @(New-Query 'ok') }
     'empty-success' { $items = @(New-Query 'empty') }
     'arg-paged' { $items = @(New-Query 'paged') }
+    'arg-retry-page' { $items = @(New-Query 'retry-page'); $arguments.MaxRetries = 1 }
     'arg-incomplete' { $items = @(New-Query 'incomplete') }
+    'arg-missing-count' { $items = @(New-Query 'missing-count') }
     'arg-exact-cap' { $items = @(New-Query 'exact-cap') }
     'arg-repeated-token' { $items = @(New-Query 'repeated-token') }
     'arg-parameter-incomplete' { $parameters = @(New-Parameter 'Incomplete' 'incomplete') }
@@ -165,7 +187,18 @@ if ($Worker) {
     'unresolved-dry' { $items = @(New-Query '{Missing}'); $arguments.DryRun = $true }
     'unresolved-live' { $items = @(New-Query '{Missing}') }
     'operator-limit-dry' { $items = @(New-Query ('T | join (A) on k | join (B) on k | join (C) on k | join (D) on k')); $arguments.DryRun = $true }
-    'operator-limit-ok' { $items = @(New-Query ("T | where x == '| join | join | join | join' | join (A) on k | mv-expand y")); $arguments.DryRun = $true }
+    { $_ -in 'combined-limit-dry', 'combined-limit-burst', 'combined-limit-parameter' } {
+      $text = 'union A, B | join (C) on k | union (D) | join (E) on k'
+      if ($Case -eq 'combined-limit-parameter') { $parameters = @(New-Parameter 'OverLimit' $text) }
+      else { $items = @(New-Query $text) }
+      $arguments.DryRun = $Case -eq 'combined-limit-dry'
+      $arguments.Burst = $Case -eq 'combined-limit-burst'
+    }
+    'operator-limit-ok' {
+      $text = ('T | where x == "{0}" // | union (B)' -f '| join | union | join | join') + "`n| join (A) on k | union (B) | union (C) | mv-expand y"
+      $items = @(New-Query $text)
+      $arguments.DryRun = $true
+    }
     'unresolved-burst' { $items = @(New-Query '{Missing}'); $arguments.Burst = $true }
     'override-dependent' {
       $parameters = @(
@@ -300,7 +333,9 @@ $cases = @(
   @{ Name = 'success'; Exit = 0 },
   @{ Name = 'empty-success'; Exit = 0 },
   @{ Name = 'arg-paged'; Exit = 0; Rows = 3 },
+  @{ Name = 'arg-retry-page'; Exit = 0; Status = 'OK_AFTER_429'; Rows = 2; N429 = 1; Required = 'ARG_PAGE=first'; RequiredCount = 1; RequiredWait = 'WAIT_SECONDS=7' },
   @{ Name = 'arg-incomplete'; Exit = 1; Status = 'INCOMPLETE' },
+  @{ Name = 'arg-missing-count'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arg-exact-cap'; Exit = 0; Rows = 10000 },
   @{ Name = 'arg-repeated-token'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arg-parameter-incomplete'; Exit = 1; Parameter = 'Incomplete' },
@@ -319,6 +354,9 @@ $cases = @(
   @{ Name = 'unresolved-dry'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'unresolved-live'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'operator-limit-dry'; Exit = 1; Status = 'FAILED' },
+  @{ Name = 'combined-limit-dry'; Exit = 1; Status = 'FAILED' },
+  @{ Name = 'combined-limit-burst'; Exit = 1; Status = 'FAILED'; Forbidden = 'token requests are disabled' },
+  @{ Name = 'combined-limit-parameter'; Exit = 1; Parameter = 'OverLimit'; Forbidden = 'ARG_CALL=' },
   @{ Name = 'operator-limit-ok'; Exit = 0; Status = 'DryRunOK' },
   @{ Name = 'unresolved-burst'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'override-dependent'; Exit = 0; Observed = '1.70' },
@@ -375,6 +413,7 @@ try {
       if ($process.ExitCode -ne $test.Exit) { $problems += "exit=$($process.ExitCode), expected=$($test.Exit)" }
       if ($test.Status -and -not @($rows | Where-Object Status -eq $test.Status).Count) { $problems += "missing $($test.Status) record" }
       if ($test.Rows -and -not @($rows | Where-Object { [int]$_.Rows -eq $test.Rows }).Count) { $problems += "missing row count $($test.Rows)" }
+      if ($test.N429 -and [int]$rows[0].N429 -ne $test.N429) { $problems += "expected $($test.N429) HTTP 429 responses" }
       if ($test.QueryCount -and $rows.Count -ne $test.QueryCount) { $problems += "queries=$($rows.Count), expected=$($test.QueryCount)" }
       if ($test.CacheHits -and @($rows | Where-Object CacheHit -eq 'True').Count -ne $test.CacheHits) { $problems += 'incorrect cache hit count' }
       if ($test.Observed -and $output -notmatch "(?m)^OBSERVED=$([regex]::Escape($test.Observed))\r?$") {
@@ -383,8 +422,9 @@ try {
       }
       if ($test.Forbidden -and $output.Contains($test.Forbidden)) { $problems += "unexpected output: $($test.Forbidden)" }
       if ($test.Required -and -not $output.Contains($test.Required)) { $problems += "missing output: $($test.Required)" }
+      if ($test.RequiredWait -and -not $output.Contains($test.RequiredWait)) { $problems += "missing retry delay: $($test.RequiredWait)" }
       if ($test.RequiredCount -and [regex]::Matches($output, [regex]::Escape($test.Required)).Count -ne $test.RequiredCount) {
-        $problems += "expected $($test.RequiredCount) selected parameter requests"
+        $problems += "expected $($test.RequiredCount) occurrences of $($test.Required)"
       }
       if ($test.Skipped) {
         $skipped = @($rows | Where-Object { $_.Kind -eq 'Parameter' -and $_.Status -eq 'Skipped (aguarda seleção)' })
@@ -429,8 +469,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
   $raw = [IO.File]::ReadAllText($path)
   $workbook = $raw | ConvertFrom-Json -Depth 100
   $template = Get-Content -LiteralPath $templatePath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
-  $embedded = $template.resources[0].properties.serializedData | ConvertFrom-Json -Depth 100
-  if (($embedded | ConvertTo-Json -Depth 100 -Compress) -cne ($workbook | ConvertTo-Json -Depth 100 -Compress)) {
+  if ($template.resources[0].properties.serializedData.Replace("`r`n", "`n") -cne $raw.Replace("`r`n", "`n")) {
     throw "Embedded workbook mismatch: $project"
   }
   foreach ($file in $path,$templatePath) {
@@ -524,7 +563,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     foreach ($filter in 'OsFilter','StatusFilter','AutoUpgradeFilter') {
       if (-not $availableQuery.Contains("{$filter}")) { throw "Missing extension count filter: $filter" }
     }
-    foreach ($name in 'ext-detail','ext-issues') {
+    $diagnosticBlocks = foreach ($name in 'ext-detail','ext-issues') {
       $query = ($items | Where-Object name -eq $name).content.query
       foreach ($required in '_payload.SystemErrors','_payload.InstancesStatus',"'Not assessed'","'Diagnostic review'") {
         if (-not $query.Contains($required)) { throw "Missing extension diagnostic handling in ${name}: $required" }
@@ -532,7 +571,11 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       if ($query.Contains("'OK'") -or $query.Contains('No longer offered by Azure')) {
         throw "Unsupported extension conclusion in $name"
       }
+      $block = [regex]::Match($query, '(?ms)^\| extend _jsonText =.*?^\| extend Issue = replace_regex[^\n]+')
+      if (-not $block.Success) { throw "Missing shared extension classifier: $name" }
+      $block.Value
     }
+    if ($diagnosticBlocks[0] -cne $diagnosticBlocks[1]) { throw 'Extension diagnostic classifiers have diverged.' }
     $pathQuery = ($items | Where-Object name -eq 'upgrade-paths').content.query
     if ($pathQuery.Contains('Auto-upgrade will handle it') -or -not $pathQuery.Contains('FailedAttempts = countif')) {
       throw 'Agent upgrade paths must inspect blockers without guaranteeing rollout.'

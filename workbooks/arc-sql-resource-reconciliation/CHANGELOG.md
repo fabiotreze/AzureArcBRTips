@@ -2,6 +2,11 @@
 
 Personal, independent project; see [DISCLAIMER](../../DISCLAIMER.md). Projeto pessoal e independente; veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
 
+## 1.2.11 - 2026-12-19
+
+- Database host findings distinguish a missing agent status and `AwaitingConnection` from an explicit disconnection. Existing SQL relationship and extension checks remain in place.
+- **Português:** os achados de host do banco distinguem status ausente e `AwaitingConnection` de desconexão explícita. As verificações de relacionamentos e extensões SQL foram mantidas.
+
 ## 1.2.10 - 2026-11-13
 
 - **Text:** documentation sources re-verified on 2026-11-13 (disconnect SQL Server from Azure Arc, FCI view, SQL license API); the FCI tab now notes the documented instance naming (network name) as a possible reason for not-matched declared hosts. No query or logic change; the ARG strategy source keeps its 2026-11-06 date.

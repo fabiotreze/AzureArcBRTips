@@ -1,8 +1,8 @@
 # Azure Arc SQL - Workbook de reconciliação de recursos
 
-> Projeto pessoal e independente, não é ferramenta oficial da Microsoft. Veja [DISCLAIMER](../../DISCLAIMER.md#aviso-legal). Achados são candidatos para investigação, não órfãos confirmados ou irregularidades de licenciamento.
+> **Projeto pessoal e independente.** Este workbook não é uma ferramenta oficial da Microsoft. Achados são candidatos a investigação. Confira os relacionamentos com consultas diretas aos provedores de recursos antes de tirar conclusões. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
 
-**Versão atual: 1.2.10** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; não altera servidores SQL ou licenças.
+**Versão atual: 1.2.11** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; não altera servidores SQL ou licenças.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -30,7 +30,7 @@ Somente exceções técnicas e evidências inconclusivas são exibidas. Contêin
 
 | Aba | Consultas de exceções |
 |---|---|
-| Relacionamentos | Contêiner SQL, pai de banco/AG (inclui dependentes de instância cuja máquina Arc não existe mais), pai da extensão SQL, bancos em host desconectado ou sem extensão SQL Succeeded (uma linha por instância SQL) |
+| Relacionamentos | Contêiner SQL, pai de banco/AG (inclui dependentes de instância cuja máquina Arc não existe mais), pai da extensão SQL, bancos sem conexão do host Arc confirmada ou sem extensão SQL Succeeded (uma linha por instância SQL) |
 | Conectividade | Status da instância diferente de Connected, erros de saúde/upload da extensão SQL, instâncias cujo host não tem extensão SQL |
 | FCI | Projeção incompleta, hosts declarados sem correspondência, instâncias referenciadas ausentes, resumo divergente, hosts declarados sem projeção de nó, projeções de nó não declaradas pelo cluster |
 | Grupos de disponibilidade | Correlação/saúde/provisionamento ausentes, estados não saudáveis, projeções conflitantes |
@@ -83,7 +83,7 @@ Só o escopo servidor Arc mais extensão SQL é modelado: instância gerenciada 
 | Instância para contêiner | Contêiner ausente, desconhecido ou fora do ARG | Relacionamentos |
 | Banco/AG para instância | Instância pai ausente, instância sem contêiner ou cuja máquina Arc não existe (órfão transitivo) | Relacionamentos |
 | Extensão para máquina | Máquina Arc pai ausente do ARG | Relacionamentos |
-| Host dos bancos | Host fora de Connected ou extensão SQL ausente/não Succeeded | Relacionamentos |
+| Host dos bancos | Conexão do host não confirmada ou extensão SQL ausente/fora de Succeeded. Status ausente e `AwaitingConnection` aparecem como achados distintos | Relacionamentos |
 | Status da instância | Status diferente de Connected em máquina Arc existente (horário do inventário só como contexto) | Conectividade |
 | Instância sem extensão | A instância permanece, mas a máquina Arc existente não tem extensão SQL | Conectividade |
 | Saúde da extensão | Provisionamento diferente de Succeeded, sem `SQL Server Extension Agent: Healthy`, sem `uploadStatus : OK`, ou `timestampUTC` fora dos últimos 3 dias ou ausente (status de plugin dentro de mensagem Healthy não é julgado) | Conectividade |
@@ -174,6 +174,7 @@ Checklist de aceitação no portal:
 Verificada em 2026-11-06 (estratégia ARG, API de instância SQL, linguagem ARG) e 2026-11-13 (FCI, API de licença SQL):
 
 - [Estratégia ARG e validação direta no provedor](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy)
+- [Diferenças entre as APIs GET/LIST e o serviço de consultas ARG](https://learn.microsoft.com/pt-br/azure/governance/resource-graph/concepts/get-list-query-service-differences)
 - [Inventário FCI no SQL Arc e limitações](https://learn.microsoft.com/sql/sql-server/azure-arc/support-for-fci)
 - [API de recursos de instância SQL](https://learn.microsoft.com/rest/api/arcdata/sql-server-instances/get)
 - [API de recursos de licença SQL](https://learn.microsoft.com/rest/api/arcdata/sql-server-licenses/get)
@@ -186,4 +187,5 @@ Verificada em 2026-11-06 (estratégia ARG, API de instância SQL, linguagem ARG)
 - Correlação AG não comprova descoberta de todas as réplicas. Não há limite arbitrário de idade do inventário ou quantidade esperada de réplicas.
 - Metadados de licença SQL ausentes são sinal de revisão. Licenças ESU só são sinalizadas quando `activationState` não é Active (valores documentados: Inactive, Active, Terminated); o estado de provisionamento não é usado porque não consta nos specs da API de licenças (verificado em 2026-11-10 com `scripts/Test-ArcWorkbookContract.ps1`). Direitos ESU, intenção de ativação e cobrança não são inferidos. Uma linha ESU ativa pode não gerar achados mesmo quando exige revisão de licenciamento; use o [guia de prontidão PAYG](../arc-sql-payg-readiness/README.pt-BR.md).
 - Cada grade tem limite de 1.000 linhas. Resumos e referências expandidas podem não oferecer tokens de continuação ARG; portal sem erro não comprova exportação exaustiva.
+- Mantenha as evidências de validação de pai e filho e relatórios em armazenamento privado aprovado. Use exemplos sem dados sensíveis em relatos públicos e descarte arquivos gerados após a revisão, salvo exigência de retenção.
 - Não há comandos de exclusão/alteração, botões de correção ou inventário saudável completo.

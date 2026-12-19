@@ -1,5 +1,17 @@
 # Changelog – SQL Server enabled by Azure Arc – PAYG Readiness Workbook
 
+## 2.5.2 (2026-12-19)
+
+- Separates a missing or awaiting Arc agent status from an explicit disconnection. SQL evidence and readiness criteria remain the same. Time in an Arc state no longer produces a billing conclusion.
+- **Português:** distingue status ausente ou aguardando conexão de uma desconexão explícita. As evidências SQL e os critérios de prontidão foram mantidos. O tempo em um estado do Arc não gera mais conclusão de cobrança.
+
+## 2.5.1 (2026-12-19)
+
+- pCore plan matching uses only `Activated` core licenses. The workbook flags approximate matches for separate scope validation. Clarified ARM enum values, limitations of ARG change history and consent guidance.
+- The optional exporter rejects incomplete ARG results before writing a CSV and aligns Standard core estimates with the workbook for physical and mixed-edition hosts.
+- **Português:** o alinhamento de pCore compara planos apenas de licenças de núcleos em `Activated`. A correspondência ainda exige validação de escopo. Foram esclarecidos os valores do ARM, as limitações do histórico ARG e as orientações sobre consentimento.
+- O exportador opcional reprova resultados incompletos antes de gravar o CSV e alinha as estimativas Standard ao workbook para hosts físicos e de edições mistas.
+
 ## 2.5.0 – 2026-11-13
 - **Query integrity:** the *Hosts by LicenseType* chart now counts distinct hosts with SQL instances on the same base as the summary (it counted SQL extensions, including hosts without instances, so totals differed); the review, first-wave and full-inventory queries were shortened below the 12,000-character guidance with identical output on the test tenant (not measured on a large fleet); SQL Server 2012 is now identified and flagged as out of support (Lifecycle, verified on 2026-11-13; the Learn Arc ESU article covers only 2014 and 2016); the free-edition text no longer claims a 0 USD meter (Learn points to LicenseOnly and the metering rules); the Standard core cap (24, or 32 for SQL Server 2025) is no longer applied to physical machines, because Learn says a physical host without VMs is billed for all its physical cores based on the highest edition installed (verified on 2026-11-13). Socket limits are not evaluated. Core estimates for Standard on physical hosts can therefore increase. Not a billing figure.
 - **Português:** Integridade das consultas: o gráfico *Hosts por LicenseType* agora conta hosts distintos com instâncias SQL na mesma base do resumo (contava extensões SQL, inclusive de hosts sem instâncias, então os totais divergiam); as consultas de revisão, primeira onda e inventário completo foram encurtadas abaixo da orientação de 12.000 caracteres com saída idêntica no tenant de teste (não medido em uma frota grande); o SQL Server 2012 agora é identificado e sinalizado como fora de suporte (Lifecycle, verificado em 2026-11-13; o artigo da Learn sobre ESU no Arc cobre só 2014 e 2016); o texto de edição gratuita não afirma mais medidor de 0 USD (a Learn indica LicenseOnly e as regras de medição); o teto de núcleos do Standard (24, ou 32 no SQL Server 2025) não é mais aplicado a máquinas físicas, pois a Learn diz que um host físico sem VMs é cobrado por todos os núcleos físicos com base na maior edição instalada (verificado em 2026-11-13). Limites de sockets não são avaliados. As estimativas de núcleos de Standard em hosts físicos podem, portanto, aumentar. Não é valor de cobrança.

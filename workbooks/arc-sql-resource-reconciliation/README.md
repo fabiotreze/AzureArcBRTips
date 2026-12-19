@@ -1,8 +1,8 @@
 # Azure Arc SQL - Resource Reconciliation Workbook
 
-> Personal, independent project, not an official Microsoft tool. See [DISCLAIMER](../../DISCLAIMER.md). Findings are candidates for investigation, not confirmed orphan resources or licensing noncompliance.
+> **Personal, independent project.** This workbook is not an official Microsoft tool. Findings are candidates for investigation. Verify actual relationships through direct resource provider reads before drawing conclusions. See the [disclaimer](../../DISCLAIMER.md).
 
-**Current version: 1.2.10** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; it does not modify SQL servers or licenses.
+**Current version: 1.2.11** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; it does not modify SQL servers or licenses.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -30,7 +30,7 @@ Only technical exceptions and inconclusive evidence are displayed. Known Azure V
 
 | Tab | Exception queries |
 |---|---|
-| Relationships | SQL container, database/AG parent (including dependents of an instance whose Arc machine is gone), SQL extension parent, databases on a disconnected host or without a Succeeded SQL extension (one row per SQL instance) |
+| Relationships | SQL container, database/AG parent (including dependents of an instance whose Arc machine is gone), SQL extension parent, databases without a confirmed Arc host connection or a Succeeded SQL extension (one row per SQL instance) |
 | Connectivity | Instance status other than Connected, SQL extension health/upload errors, instances whose host has no SQL extension |
 | FCI | Incomplete projection metadata, unmatched declared hosts, missing referenced instances, inconsistent projection summary, declared hosts without node projection, node projections not declared by the cluster |
 | Availability Groups | Missing correlation/health/provisioning metadata, unhealthy states, conflicting projections |
@@ -83,7 +83,7 @@ Only the Arc machine plus SQL extension scope is modeled: SQL managed instance, 
 | Instance to container | Missing, unknown or absent container | Relationships |
 | Database/AG to instance | Parent instance absent, instance without container, or instance whose Arc machine is absent (transitive orphan) | Relationships |
 | Extension to machine | Parent Arc machine absent from ARG | Relationships |
-| Database host | Host not Connected or SQL extension absent/not Succeeded | Relationships |
+| Database host | Host connection not confirmed or SQL extension absent/not Succeeded. Missing status and `AwaitingConnection` have distinct findings | Relationships |
 | Instance status | Status other than Connected on an existing Arc machine (inventory timestamp shown for context only) | Connectivity |
 | Instance without extension | Instance remains but its existing Arc machine has no SQL extension | Connectivity |
 | Extension health | Provisioning not Succeeded, no `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or last `timestampUTC` outside the last 3 days or absent (plugin-level statuses inside a Healthy message are not judged) | Connectivity |
@@ -174,6 +174,7 @@ Portal acceptance checklist:
 Verified on 2026-11-06 (ARG strategy, SQL instance API, ARG language) and 2026-11-13 (FCI, SQL license API):
 
 - [ARG query strategy and direct provider validation](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy)
+- [ARG GET/LIST and query service differences](https://learn.microsoft.com/azure/governance/resource-graph/concepts/get-list-query-service-differences)
 - [SQL Arc FCI inventory and limitations](https://learn.microsoft.com/sql/sql-server/azure-arc/support-for-fci)
 - [SQL instance resource API](https://learn.microsoft.com/rest/api/arcdata/sql-server-instances/get)
 - [SQL license resource API](https://learn.microsoft.com/rest/api/arcdata/sql-server-licenses/get)
@@ -186,4 +187,5 @@ Verified on 2026-11-06 (ARG strategy, SQL instance API, ARG language) and 2026-1
 - AG correlation does not establish replica completeness. No arbitrary inventory-age threshold or expected replica count is imposed.
 - Missing SQL license metadata is a review signal. ESU licenses are flagged only when `activationState` is not Active (documented values: Inactive, Active, Terminated); provisioning state is not used because it is not in the license API specs (verified on 2026-11-10 with `scripts/Test-ArcWorkbookContract.ps1`). ESU entitlement, intended activation and billing are not inferred. An active ESU row may return no findings even when further licensing review is needed; use the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
 - Each grid is limited to 1,000 rows. Summaries and expanded references may not support ARG continuation tokens; a successful portal view is not proof of exhaustive export.
+- Keep evidence of parent/child checks and validation reports in approved private storage. Use sanitized examples for public reports and discard generated files after review unless retention is required.
 - No delete/update commands, remediation buttons or full healthy inventory are included.
