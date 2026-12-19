@@ -21,7 +21,7 @@
   The CSV can contain subscription IDs and host names: keep it out of the repository (it is git-ignored by default path).
 
 .EXAMPLE
-  ./Export-ArcSqlPaygSnapshot.ps1 -Label Before
+  ./Export-ArcSqlPaygSnapshot.ps1 -Label Before -Subscriptions <subscription-id>
   ./Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions <subscription-id>
 #>
 [CmdletBinding()]
@@ -32,61 +32,41 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArcQuerySupport.ps1')
 
 $script:Queries = [ordered]@{
   Instances = @"
 resources
 | where type =~ 'microsoft.azurearcdata/sqlserverinstances'
-| project HostId=tolower(tostring(properties.containerResourceId)), Edition=tostring(properties.edition), Version=tostring(properties.version), InstanceLicenseType=tostring(properties.licenseType), LastInstanceInventory=tostring(properties.lastInventoryUploadTime)
+| project id, HostId=tolower(tostring(properties.containerResourceId)), Edition=tostring(properties.edition), Version=tostring(properties.version), InstanceLicenseType=tostring(properties.licenseType), LastInstanceInventory=tostring(properties.lastInventoryUploadTime)
+| order by id asc
 "@
   Machines = @"
 resources
 | where type =~ 'microsoft.hybridcompute/machines'
-| project HostId=tolower(id), MachineName=name, SubscriptionId=subscriptionId, ResourceGroup=resourceGroup, ArcStatus=tostring(properties.status), OsType=tostring(properties.osType), SqlDiscovered=tostring(properties.detectedProperties.mssqldiscovered), LogicalCores=toint(properties.detectedProperties.logicalCoreCount), PhysicalCores=toint(properties.detectedProperties.coreCount), Manufacturer=tostring(properties.detectedProperties.manufacturer), Model=tostring(properties.detectedProperties.model)
+| project id, HostId=tolower(id), MachineName=name, SubscriptionId=subscriptionId, ResourceGroup=resourceGroup, ArcStatus=tostring(properties.status), OsType=tostring(properties.osType), SqlDiscovered=tostring(properties.detectedProperties.mssqldiscovered), LogicalCores=toint(properties.detectedProperties.logicalCoreCount), PhysicalCores=toint(properties.detectedProperties.coreCount), Manufacturer=tostring(properties.detectedProperties.manufacturer), Model=tostring(properties.detectedProperties.model)
+| order by id asc
 "@
   Extensions = @"
 resources
 | where type =~ 'microsoft.hybridcompute/machines/extensions'
 | where tostring(properties.publisher) =~ 'Microsoft.AzureData'
 | where tostring(properties.type) in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')
-| project HostId=tolower(substring(id, 0, indexof(tolower(id), '/extensions'))), ExtensionState=tostring(properties.provisioningState), ExtensionVersion=tostring(properties.typeHandlerVersion), LicenseType=tostring(properties.settings.LicenseType), UsePcore=tostring(properties.settings.UsePhysicalCoreLicense.IsApplied), EnableESU=tostring(properties.settings.enableExtendedSecurityUpdates), Consent=tostring(properties.settings.ConsentToRecurringPAYG.Consented)
+| project id, HostId=tolower(substring(id, 0, indexof(tolower(id), '/extensions'))), ExtensionState=tostring(properties.provisioningState), ExtensionVersion=tostring(properties.typeHandlerVersion), LicenseType=tostring(properties.settings.LicenseType), UsePcore=tostring(properties.settings.UsePhysicalCoreLicense.IsApplied), EnableESU=tostring(properties.settings.enableExtendedSecurityUpdates), Consent=tostring(properties.settings.ConsentToRecurringPAYG.Consented)
+| order by id asc
 "@
   Licenses = @"
 resources
 | where type =~ 'microsoft.azurearcdata/sqlserverlicenses'
-| project LicenseSubscriptionId=subscriptionId, BillingPlan=tostring(properties.billingPlan), ActivationState=tostring(properties.activationState), ScopeType=tostring(properties.scopeType), LicenseCores=toint(properties.physicalCores)
+| project id, LicenseSubscriptionId=subscriptionId, BillingPlan=tostring(properties.billingPlan), ActivationState=tostring(properties.activationState), ScopeType=tostring(properties.scopeType), LicenseCores=toint(properties.physicalCores)
+| order by id asc
 "@
-}
-
-function Invoke-ArgPaged {
-  param([string]$Query, [string[]]$Subs)
-  $all = [System.Collections.Generic.List[object]]::new(); $skip = $null; $seen = @{}
-  do {
-    $options = @{ '$top' = 1000; resultFormat = 'objectArray' }
-    if ($skip) { $options.'$skipToken' = $skip }
-    $request = @{ query = $Query; options = $options; subscriptions = @($Subs) }
-    $attempt = 0
-    while ($true) {
-      $response = Invoke-AzRestMethod -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' -Payload ($request | ConvertTo-Json -Depth 10) -ErrorAction Stop
-      if ($response.StatusCode -eq 429 -and $attempt -lt 5) { $attempt++; Start-Sleep -Seconds ([math]::Min(30, [math]::Pow(2, $attempt))); continue }
-      break
-    }
-    if ($response.StatusCode -ne 200) { throw "ARG HTTP $($response.StatusCode): $($response.Content)" }
-    $r = $response.Content | ConvertFrom-Json -Depth 100
-    if ($null -eq $r.data) { throw 'ARG response has no data.' }
-    foreach ($row in @($r.data)) { $all.Add($row) }
-    $skip = [string]$r.'$skipToken'
-    if ($skip) {
-      if ($seen.ContainsKey($skip)) { throw 'ARG returned a repeated continuation token.' }
-      $seen[$skip] = $true
-    }
-  } while ($skip)
-  , @($all)
 }
 
 function ConvertTo-VersionMajor {
   param([string]$Version)
   switch -Regex ($Version) {
+    'SQL Server 2012|^11\.' { 'SQL Server 2012'; break }
     'SQL Server 2014|^12\.' { 'SQL Server 2014'; break }
     'SQL Server 2016|^13\.' { 'SQL Server 2016'; break }
     'SQL Server 2017|^14\.' { 'SQL Server 2017'; break }
@@ -137,15 +117,18 @@ function New-HostRecords {
     $physical = if ($m -and $null -ne $m.PhysicalCores) { [int]$m.PhysicalCores } else { $null }
     $raw = if ($physicalForm) { if ($null -ne $physical) { $physical } else { $logical } } else { if ($null -ne $logical) { $logical } else { $physical } }
     $hostIsLinux = $m -and ([string]$m.OsType) -eq 'linux'
-    $stdLimit = if ($topEdition -eq 'Standard') { if ($versions -contains 'SQL Server 2025') { 32 } else { 24 } } else { 0 }
     $cores = $null
     if ($topEdition -in 'Express', 'Developer', 'Evaluation' -or ($active -eq 0 -and -not $hostIsLinux)) { $cores = 0 }
     elseif ($topEdition -eq 'Not identified' -or $null -eq $raw -or $raw -le 0) { $cores = $null }
-    elseif ($topEdition -eq 'Standard') { $cores = [math]::Max(4, [math]::Min($raw, $stdLimit)) }
+    elseif ($topEdition -eq 'Standard' -and -not $physicalForm) {
+      $standard2025 = $g.Group | Where-Object { $_.Edition -match 'Standard' -and (ConvertTo-VersionMajor $_.Version) -eq 'SQL Server 2025' } | Select-Object -First 1
+      $stdLimit = if ($standard2025) { 32 } else { 24 }
+      $cores = [math]::Max(4, [math]::Min($raw, $stdLimit))
+    }
     else { $cores = [math]::Max(4, $raw) }
 
     # Physical core license candidates: same subscription, or tenant scope.
-    $cand = @($Licenses | Where-Object { ([string]$_.ActivationState) -in 'Active', 'Activated' -and (([string]$_.LicenseSubscriptionId) -eq $hostSub -or ([string]$_.ScopeType) -eq 'Tenant') })
+    $cand = @($Licenses | Where-Object { ([string]$_.ActivationState) -eq 'Activated' -and (([string]$_.LicenseSubscriptionId) -eq $hostSub -or ([string]$_.ScopeType) -eq 'Tenant') })
     $plans = @($cand | ForEach-Object { [string]$_.BillingPlan } | Sort-Object -Unique)
 
     $scenario = if (-not $m -or -not $x) { 'Unknown' }
@@ -206,7 +189,9 @@ function Invoke-SnapshotMain {
 
   $data = @{}
   foreach ($k in $script:Queries.Keys) {
-    $data[$k] = Invoke-ArgPaged -Query $script:Queries[$k] -Subs $subs
+    $result = Invoke-ArcGraphQuery -Query $script:Queries[$k] -Subs $subs
+    if ($result.Truncated) { throw "Incomplete ARG result for $k. No snapshot was written." }
+    $data[$k] = $result.Rows
     Write-Host ("  {0,-11} {1} rows" -f $k, $data[$k].Count)
   }
 
