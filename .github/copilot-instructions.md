@@ -56,6 +56,10 @@ Current projects: `arc-agent-support` (Connected Machine agent compliance), `arc
 4. Version, changelogs, READMEs (EN/PT), template and catalog updated (rules 2, 4, 5).
 5. Commit message: imperative, English, mentions project and version, e.g. `Update SQL PAYG readiness workbook to v2.3.0 (...)`.
 
+## GitHub CI
+
+The [workbook CI workflow](workflows/workbook-ci.yml) runs the offline query, contract and SQL PAYG snapshot suites on pull requests to `main` and on pushes to `main`. The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
+
 ## How to answer in this repo
 - Reply in the language of the file or of the user's message (Portuguese for pt-BR files).
 - Be concise and structured: what changed, why, how it was validated, what remains unverified.
