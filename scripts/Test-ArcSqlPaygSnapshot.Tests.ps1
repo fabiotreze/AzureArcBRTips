@@ -54,6 +54,9 @@ $rows2 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions
 Assert-Equal (($rows2 | Where-Object { $_.HostId -eq (Hid 'pcoremismatch') }).Findings -like '*PCORE_PLAN_MISMATCH*') 'True' 'pcore plan mismatch when license is Paid'
 $rows3 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses @() -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal (($rows3 | Where-Object { $_.HostId -eq (Hid 'pcoreok') }).Findings -like '*PCORE_NO_LICENSE_VISIBLE*') 'True' 'pcore without visible license'
+$legacyState = [pscustomobject]@{ LicenseSubscriptionId = $sub; BillingPlan = 'PAYG'; ActivationState = 'Active'; ScopeType = 'Subscription' }
+$rows4 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses @($legacyState) -SnapshotLabel 'T' -CapturedAt 'x')
+Assert-Equal (($rows4 | Where-Object { $_.HostId -eq (Hid 'pcoreok') }).Findings -like '*PCORE_NO_LICENSE_VISIBLE*') 'True' 'undocumented Active is not an activated SQLServerLicense'
 
 Assert-Equal (Row 'paid2016').Scenario 'NotPAYG' 'paid is NotPAYG'
 Assert-Equal ((Row 'paid2016').Findings -like '*ESU_MISSING*') 'True' 'ESU missing for 2016'
@@ -63,6 +66,15 @@ Assert-Equal ((Row 'nomachine').Findings -like 'NO_MACHINE*') 'True' 'no machine
 Assert-Equal (Row 'free').CoreEstimateNotBilling 0 'free edition cores 0'
 Assert-Equal ((Row 'free').Findings -like '*FREE_EDITIONS_ONLY*') 'True' 'free editions info'
 Assert-Equal (Row 'std').CoreEstimateNotBilling 24 'standard cores capped at 24'
+
+$physical = Mach 'std' 'Connected' 128
+$physical.Manufacturer = 'Example Manufacturer'
+$physical.Model = 'Bare metal'
+$physical.PhysicalCores = 64
+$physicalRows = @(New-HostRecords -Instances @((Inst 'std' 'Standard Edition' 'SQL Server 2019')) -Machines @($physical) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
+Assert-Equal $physicalRows[0].CoreEstimateNotBilling 64 'physical Standard uses physical cores without a VM capacity cap'
+$mixedRows = @(New-HostRecords -Instances @((Inst 'std' 'Standard Edition' 'SQL Server 2019'), (Inst 'std' 'Express Edition' 'SQL Server 2025')) -Machines @((Mach 'std' 'Connected' 64)) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
+Assert-Equal $mixedRows[0].CoreEstimateNotBilling 24 'Express 2025 does not increase the Standard capacity estimate'
 
 # Compare: host moves from NotPAYG to DirectPAYG; one planned host stays.
 $snapBefore = @(New-HostRecords -Instances $instances -Machines $machines -Extensions @((Ext 'direct' 'Paid'), (Ext 'paid2016' 'Paid'), (Ext 'std' 'Paid'), (Ext 'free' 'Paid'), (Ext 'pcoreok' 'Paid'), (Ext 'pcoremismatch' 'Paid')) -Licenses $lic -SnapshotLabel 'Before' -CapturedAt 'b')
@@ -87,6 +99,26 @@ try {
   Assert-Equal $back.Count 7 'csv round trip rows'
   Assert-Equal (@([IO.File]::ReadAllBytes($tmp) | Select-Object -First 3) -join ',') (@(0x22, 0x53, 0x6e) -join ',') 'csv has no BOM'
 } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
+
+function Get-AzContext { [pscustomobject]@{ Mock = $true } }
+function Invoke-AzRestMethod {
+  param($Method, $Path, $Payload, $ErrorAction)
+  $request = $Payload | ConvertFrom-Json
+  if ($Method -ne 'POST' -or $Path -notlike '/providers/Microsoft.ResourceGraph/resources?*' -or
+      $request.subscriptions.Count -ne 1 -or $request.subscriptions[0] -ne $sub) { throw 'Unexpected snapshot request' }
+  $page = @{ data = @($instances[0]); count = 1; totalRecords = 1001; resultTruncated = 'true' }
+  [pscustomobject]@{ StatusCode = 200; Content = ($page | ConvertTo-Json -Depth 10) }
+}
+$snapshotDir = Join-Path ([IO.Path]::GetTempPath()) "arc-snapshot-incomplete-$([guid]::NewGuid().ToString('N'))"
+try {
+  $failure = $null
+  try { $null = & (Join-Path $PSScriptRoot 'Export-ArcSqlPaygSnapshot.ps1') -Subscriptions $sub -OutDir $snapshotDir 6>$null }
+  catch { $failure = $_ }
+  Assert-Equal ($failure.Exception.Message -match 'incomplete') $true 'snapshot reports incomplete data without continuation'
+  Assert-Equal (Test-Path -LiteralPath $snapshotDir) $false 'snapshot publishes no output for incomplete data'
+} finally {
+  if (Test-Path -LiteralPath $snapshotDir) { Remove-Item -LiteralPath $snapshotDir -Recurse -Force }
+}
 
 Write-Host "$script:pass passed, $script:fail failed."
 if ($script:fail -gt 0) { exit 1 }
