@@ -1,8 +1,12 @@
 # Azure Arc: comparação de versões do Connected Machine Agent
 
-> **Projeto pessoal e independente.** Este workbook não é produto nem documentação oficial da Microsoft. A comparação de versões não determina suporte. Confira datas de lançamento, SO e arquitetura nas fontes oficiais. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
+> **Projeto pessoal e independente.** Este workbook não é produto nem documentação oficial da Microsoft e não tem endosso institucional. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
+>
+> **Apoio de IA e revisão humana.** O GitHub Copilot no VS Code auxiliou na elaboração. O workbook executa consultas predefinidas sem IA generativa. Confira os resultados nas fontes oficiais e teste fora de produção. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
+>
+> **Escopo:** a comparação de versões não determina suporte. Confira datas de lançamento, SO e arquitetura nas fontes oficiais.
 
-**Versão atual: 5.3.2** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem atualizar agents ou alterar os servidores inventariados.
+**Versão atual: 5.3.3** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem atualizar agents ou alterar os servidores inventariados.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
@@ -188,9 +192,5 @@ As regras não interpretam todos os formatos de mensagem. O resumo encurta os di
 ## Manutenção
 
 Após cada release do agent, confira as [release notes](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes), atualize ou limpe `LatestOverride` e reverifique as tabelas datadas de SO no artigo. O workbook não mantém catálogo completo de datas de releases.
-
-## Projetos relacionados
-
-- [Arc Posture Review](https://github.com/fabiotreze/arc-posture-review) – avaliação de segurança pontual; este workbook é a visão contínua da parte de agent/extensões.
 
 Veja o [CHANGELOG](CHANGELOG.md).

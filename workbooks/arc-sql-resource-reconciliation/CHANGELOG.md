@@ -2,6 +2,11 @@
 
 Personal, independent project; see [DISCLAIMER](../../DISCLAIMER.md). Projeto pessoal e independente; veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
 
+## 1.2.12 (2026-12-19)
+
+- Standardizes the bilingual notice about AI assistance, human review and data protection. No query or analysis rule change.
+- **Português:** padroniza o aviso bilíngue sobre apoio de IA, revisão humana e proteção de dados. Sem mudanças nas consultas ou nas regras de análise.
+
 ## 1.2.11 - 2026-12-19
 
 - Database host findings distinguish a missing agent status and `AwaitingConnection` from an explicit disconnection. Existing SQL relationship and extension checks remain in place.

@@ -18,7 +18,7 @@ Report vulnerabilities in Microsoft products or services to the [Microsoft Secur
 
 This policy covers all projects and artifacts in this repository, including workbooks, scripts and deployment templates. Reproduce issues on the latest content from `main` when possible and identify the affected project. This personal repository has no guaranteed response or remediation timeline.
 
-Review artifacts before use, apply least privilege and keep exports and validation reports confidential. Do not send sensitive environment data through personal accounts or unapproved tools, including AI services. A configured security floor is an analysis rule and does not guarantee that an agent version is secure. See the [disclaimer](DISCLAIMER.md) for scope and data protection.
+Review artifacts before use, apply least privilege and keep exports and validation reports confidential. Before processing environment data with AI, confirm authorization and use only organizational accounts and services approved for that data. Do not share credentials with AI tools or send corporate or customer data through personal accounts, public repositories or unapproved services. A configured security floor is an analysis rule and does not guarantee that an agent version is secure. See the [disclaimer](DISCLAIMER.md) for scope and data protection.
 
 ## Política de segurança
 
@@ -36,4 +36,4 @@ Relate vulnerabilidades de produtos ou serviços Microsoft ao [MSRC](https://msr
 
 Esta política abrange todos os projetos e artefatos do repositório, incluindo workbooks, scripts e templates de implantação. Quando possível, reproduza o problema no conteúdo mais recente de `main` e identifique o projeto afetado. Este repositório pessoal não oferece prazo garantido de resposta ou correção.
 
-Revise os artefatos, use menor privilégio e mantenha exportações e relatórios confidenciais. Não envie dados sensíveis do ambiente por contas pessoais ou ferramentas não aprovadas, incluindo serviços de IA. O piso de segurança é uma regra de análise e não garante a segurança de uma versão do agent. Consulte o [aviso legal](DISCLAIMER.md#aviso-legal) para conhecer o escopo e as orientações de proteção de dados.
+Revise os artefatos, use menor privilégio e mantenha exportações e relatórios confidenciais. Antes de processar dados do ambiente com IA, confirme a autorização e use somente contas e serviços organizacionais aprovados para aqueles dados. Não compartilhe credenciais com ferramentas de IA nem envie dados corporativos ou de clientes por contas pessoais, repositórios públicos ou serviços não aprovados. O piso de segurança é uma regra de análise e não garante a segurança de uma versão do agent. Consulte o [aviso legal](DISCLAIMER.md#aviso-legal) para conhecer o escopo e as orientações de proteção de dados.
