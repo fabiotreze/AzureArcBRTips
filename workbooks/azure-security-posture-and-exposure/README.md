@@ -1,17 +1,20 @@
-# Azure — Security Posture and Exposure (v1.0.3)
+# Azure — Security Posture and Exposure
 
-Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. The workbook runs predefined, read-only queries. An optional PowerShell exporter collects the same data into local files, prepares a text-only Excel file offline and supports an optional verification plan drafted with Copilot in Excel. Portuguese: [README.pt-BR.md](README.pt-BR.md).
+> **Personal, independent project.** This workbook is not an official Microsoft product or documentation and has no institutional endorsement. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
+>
+> **AI assistance and human review.** AI tools assisted the authoring. The workbook runs predefined queries without generative AI. The optional Copilot in Excel step is a separate use of AI, on your own export, and produces a draft that requires human review and confirmation at official sources (see [Notice, AI use and attributions](#notice-ai-use-and-attributions)). Keep environment data, exports and diagnostics private.
+>
+> **Scope:** findings are evidence to check at the source; no data does not prove no exposure, and the results do not certify security or compliance.
+
+**Current version: 1.0.3** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource without changing the assessed resources ([permissions](#requirements-and-permissions)).
+
+[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json)
+
+Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. The workbook runs predefined, read-only queries. An optional PowerShell exporter collects the same data into local files, prepares a text-only Excel file offline and supports an optional verification plan drafted with Copilot in Excel.
 
 **Method:** evidence-based posture review following the posture sustainment cycle of the [Cloud Adoption Framework Secure methodology](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/secure/overview) (accessed 2026-12-19): recurring assessment, evidence-based reporting and remediation prioritized by the owners. It does not compute risk or certify compliance.
-
-> **Notice.** Personal, independent project. It is not official Microsoft software or documentation and has no institutional endorsement from Microsoft or the author's employer. AI tools assisted the authoring of this project; the optional Copilot in Excel step is a separate use of AI that you run on your own export (see [Notice, AI use and attributions](#notice-ai-use-and-attributions)). Results are evidence to check at the source, not a certification of security or compliance. Read the repository [disclaimer](../../DISCLAIMER.md).
-
-**Deploy (optional).** Each button opens the Azure portal with the ARM template of one language. Confirming the deployment creates or updates a workbook resource and requires write access; see [Requirements and permissions](#requirements-and-permissions). Opening the JSON without saving ([Import](#import)) needs no write access.
-
-| Language | Deploy |
-|---|---|
-| English (US) | [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json) |
-| Portuguese (Brazil) | [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json) |
 
 ## Package
 
@@ -53,7 +56,7 @@ Earlier versions remain in the Git history and in the [changelog](CHANGELOG.md).
 **In the portal (read-only):**
 
 1. Check [Requirements and permissions](#requirements-and-permissions) and get authorization from the organization responsible for the environment.
-2. [Import](#import) the JSON of your language and close without saving, or deploy with a button above if a saved workbook resource is wanted.
+2. [Import](#import) the JSON of your language and close without saving, or deploy with the button above if a saved workbook resource is wanted.
 3. Select management group, subscriptions, period and, if needed, the workspace. Turn **Guidance** On when you need the notes.
 4. Read **Overview**, then the tabs, then **Plan**, following [Interpretation](#interpretation).
 5. Confirm each finding at its source before any change ([Validation](#validation)).

@@ -1,17 +1,20 @@
-# Azure — Postura de segurança e exposição (v1.0.3)
+# Azure — Postura de segurança e exposição
 
-Workbook do Azure Monitor para revisar a postura de segurança e a exposição nas assinaturas selecionadas e, opcionalmente, em um workspace do Log Analytics. O workbook executa consultas predefinidas, somente leitura. Um exportador PowerShell opcional coleta os mesmos dados em arquivos locais, prepara offline um arquivo Excel só com texto e apoia um roteiro de verificação opcional rascunhado com o Copilot no Excel. English: [README.md](README.md).
+> **Projeto pessoal e independente.** Este workbook não é produto nem documentação oficial da Microsoft e não tem endosso institucional. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
+>
+> **Apoio de IA e revisão humana.** Ferramentas de IA auxiliaram na elaboração. O workbook executa consultas predefinidas sem IA generativa. A etapa opcional do Copilot no Excel é um uso separado de IA, sobre a sua própria exportação, e gera um rascunho que exige revisão humana e confirmação nas fontes oficiais (veja [Aviso, uso de IA e atribuições](#aviso-uso-de-ia-e-atribuições)). Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
+>
+> **Escopo:** os achados são evidências para conferir na fonte; ausência de dados não prova ausência de exposição, e os resultados não certificam segurança nem conformidade.
+
+**Versão atual: 1.0.3** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar os recursos avaliados ([permissões](#requisitos-e-permissões)).
+
+[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json)
+
+Workbook do Azure Monitor para revisar a postura de segurança e a exposição nas assinaturas selecionadas e, opcionalmente, em um workspace do Log Analytics. O workbook executa consultas predefinidas, somente leitura. Um exportador PowerShell opcional coleta os mesmos dados em arquivos locais, prepara offline um arquivo Excel só com texto e apoia um roteiro de verificação opcional rascunhado com o Copilot no Excel.
 
 **Método:** revisão de postura baseada em evidências, no ciclo de sustentação de postura da [metodologia Secure do Cloud Adoption Framework](https://learn.microsoft.com/pt-br/azure/cloud-adoption-framework/secure/overview) (acessado em 19/12/2026): avaliação recorrente, relatório baseado em evidências e remediação priorizada pelos responsáveis. Não calcula risco nem certifica conformidade.
-
-> **Aviso.** Projeto pessoal e independente. Não é produto nem documentação oficial da Microsoft e não tem endosso institucional da Microsoft nem do empregador do autor. Ferramentas de IA apoiaram a elaboração deste projeto; a etapa opcional do Copilot no Excel é um uso separado de IA que você executa sobre a sua própria exportação (veja [Aviso, uso de IA e atribuições](#aviso-uso-de-ia-e-atribuições)). Os resultados são evidências a confirmar na fonte, não certificação de segurança nem de conformidade. Leia o [aviso legal](../../DISCLAIMER.md#aviso-legal) do repositório.
-
-**Implantar (opcional).** Cada botão abre o portal do Azure com o template ARM de um idioma. Confirmar a implantação cria ou atualiza um recurso de workbook e exige permissão de gravação; veja [Requisitos e permissões](#requisitos-e-permissões). Abrir o JSON sem salvar ([Importação](#importação)) não exige gravação.
-
-| Idioma | Implantar |
-|---|---|
-| Português (Brasil) | [![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json) |
-| Inglês (EUA) | [![Implantar no Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json) |
 
 ## Pacote
 
@@ -53,7 +56,7 @@ As versões anteriores continuam no histórico do Git e no [changelog](CHANGELOG
 **No portal (somente leitura):**
 
 1. Confira [Requisitos e permissões](#requisitos-e-permissões) e obtenha autorização da organização responsável pelo ambiente.
-2. Faça a [Importação](#importação) do JSON do seu idioma e feche sem salvar, ou implante com um botão acima se quiser um recurso de workbook salvo.
+2. Faça a [Importação](#importação) do JSON do seu idioma e feche sem salvar, ou implante com o botão acima se quiser um recurso de workbook salvo.
 3. Selecione grupo de gerenciamento, assinaturas, período e, se necessário, o workspace. Ligue **Orientações** quando precisar das notas.
 4. Leia a **Visão geral**, depois as abas e depois o **Plano**, seguindo a [Interpretação](#interpretação).
 5. Confirme cada achado na fonte antes de qualquer mudança ([Validação](#validação)).
