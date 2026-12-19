@@ -5,7 +5,7 @@
 
 [English](README.md) · **Português**
 
-**Projetos e orientações práticas sobre Azure Arc.** O catálogo atual reúne workbooks do Azure Monitor. Outros temas podem entrar como guias ou automações independentes. Cada projeto explica seu objetivo, pré-requisitos, uso e limites.
+Uma coleção de workbooks, scripts, templates de implantação e guias práticos para Azure e Azure Arc.
 
 > Projeto pessoal e independente de Fabio Rodrigues Vieira Costa. Não representa a Microsoft nem o empregador do autor e não tem endosso institucional. Não é produto nem documentação oficial da Microsoft. Leia o [aviso legal](DISCLAIMER.md#aviso-legal) antes de usar.
 
@@ -19,14 +19,14 @@ O GitHub Copilot no VS Code auxiliou na elaboração de código PowerShell, cons
 
 ## Catálogo de projetos
 
-| Projeto | Versão atual | Finalidade | Documentação |
-|---|---|---|---|
-| Arc Agent Support Workbook | 5.3.3 | Comparação de versões do agent, evidências de upgrade automático, Advisor, Policy e diagnósticos de extensões. Distingue inventário do Configuration Manager de telemetria de agente | [English](workbooks/arc-agent-support/README.md) · [Português](workbooks/arc-agent-support/README.pt-BR.md) · [Changelog](workbooks/arc-agent-support/CHANGELOG.md) |
-| Workbook de prontidão PAYG – SQL Server habilitado pelo Azure Arc | 2.5.3 | Prontidão para PAYG, tipo de licença, ESU, consentimento CSP e conectividade do SQL Server habilitado pelo Azure Arc | [English](workbooks/arc-sql-payg-readiness/README.md) · [Português](workbooks/arc-sql-payg-readiness/README.pt-BR.md) · [Changelog](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
-| Workbook de reconciliação de recursos SQL no Azure Arc | 1.2.12 | Exceções técnicas de relacionamentos SQL, conectividade Arc e saúde da extensão SQL, projeções FCI/AG e metadados de licenças; candidatos exigem validação direta no provedor | [English](workbooks/arc-sql-resource-reconciliation/README.md) · [Português](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) · [Changelog](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
-| Azure — Postura de segurança e exposição | 1.0.3 | Revise inventário, postura de segurança, sinais de exposição e cobertura de telemetria nas assinaturas selecionadas. Exportação PowerShell e plano de verificação no Copilot do Excel opcionais. | [English](workbooks/azure-security-posture-and-exposure/README.md) · [Português](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) · [Changelog](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
+Projetos ordenados pela última versão ou atualização, da mais recente para a mais antiga. A versão e a data levam ao changelog de cada projeto.
 
-As versões do catálogo se referem a cada projeto. Consulte o changelog para ver o que mudou.
+| Recurso | O que ajuda a revisar | Observação |
+|---|---|---|
+| [Postura de segurança e exposição](workbooks/azure-security-posture-and-exposure/README.pt-BR.md)<br>[v1.0.3 (2026-12-19)](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) · [English](workbooks/azure-security-posture-and-exposure/README.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. |
+| [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md)<br>[v5.3.3 (2026-12-19)](workbooks/arc-agent-support/CHANGELOG.md) · [English](workbooks/arc-agent-support/README.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. |
+| [Prontidão PAYG do SQL Server habilitado pelo Azure Arc](workbooks/arc-sql-payg-readiness/README.pt-BR.md)<br>[v2.5.3 (2026-12-19)](workbooks/arc-sql-payg-readiness/CHANGELOG.md) · [English](workbooks/arc-sql-payg-readiness/README.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. |
+| [Reconciliação de recursos SQL no Azure Arc](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md)<br>[v1.2.12 (2026-12-19)](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) · [English](workbooks/arc-sql-resource-reconciliation/README.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. |
 
 ## Primeiros passos
 
