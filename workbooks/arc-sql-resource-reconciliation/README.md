@@ -1,8 +1,12 @@
 # Azure Arc SQL - Resource Reconciliation Workbook
 
-> **Personal, independent project.** This workbook is not an official Microsoft tool. Findings are candidates for investigation. Verify actual relationships through direct resource provider reads before drawing conclusions. See the [disclaimer](../../DISCLAIMER.md).
+> **Personal, independent project.** This workbook is not official Microsoft software or documentation and carries no institutional endorsement. See the [disclaimer](../../DISCLAIMER.md) and [security policy](../../SECURITY.md).
+>
+> **AI assistance and human review.** GitHub Copilot in VS Code assisted with authoring. This workbook runs predefined queries without generative AI. Check the results against official sources and test outside production. Keep environment data, exports and diagnostics private.
+>
+> **Scope:** Findings are candidates for investigation. Verify actual relationships through direct resource provider reads before drawing conclusions.
 
-**Current version: 1.2.11** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; it does not modify SQL servers or licenses.
+**Current version: 1.2.12** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource without modifying SQL servers or licenses.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 

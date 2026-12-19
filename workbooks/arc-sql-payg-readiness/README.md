@@ -2,9 +2,13 @@
 
 Azure Workbook that shows, in one place, how ready your **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go (PAYG)** licensing, and what to check before and after a transition.
 
-> **Personal, independent project.** This workbook is not an official Microsoft licensing tool. Core counts are estimates. Confirm entitlement through your licensing process and charges in Cost Management. See the [disclaimer](../../DISCLAIMER.md).
+> **Personal, independent project.** This workbook is not official Microsoft software or documentation and carries no institutional endorsement. See the [disclaimer](../../DISCLAIMER.md) and [security policy](../../SECURITY.md).
+>
+> **AI assistance and human review.** GitHub Copilot in VS Code assisted with authoring. This workbook runs predefined queries without generative AI. Check the results against official sources and test outside production. Keep environment data, exports and diagnostics private.
+>
+> **Scope:** Core counts are estimates. Confirm entitlement through your licensing process and charges in Cost Management.
 
-**Version:** 2.5.2 · **Languages:** English / Português (switch with the *Language* parameter) · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource, without changing the inventoried servers or their licensing.
+**Version:** 2.5.3 · **Languages:** English / Português (switch with the *Language* parameter) · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource, without changing the inventoried servers or their licensing.
 
 [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 

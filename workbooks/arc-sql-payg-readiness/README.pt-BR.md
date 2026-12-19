@@ -2,9 +2,13 @@
 
 Azure Workbook que mostra, em um só lugar, o quão prontas estão as suas **instâncias SQL Server habilitadas pelo Azure Arc** para o licenciamento **pay-as-you-go (PAYG)** e o que verificar antes e depois da transição.
 
-> **Projeto pessoal e independente.** Este workbook não é uma ferramenta oficial de licenciamento da Microsoft. Os números de núcleos são estimativas. Confirme os direitos pelo seu processo de licenciamento e os valores no Cost Management. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
+> **Projeto pessoal e independente.** Este workbook não é produto nem documentação oficial da Microsoft e não tem endosso institucional. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
+>
+> **Apoio de IA e revisão humana.** O GitHub Copilot no VS Code auxiliou na elaboração. O workbook executa consultas predefinidas sem IA generativa. Confira os resultados nas fontes oficiais e teste fora de produção. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
+>
+> **Escopo:** os números de núcleos são estimativas. Confirme os direitos pelo seu processo de licenciamento e os valores no Cost Management.
 
-**Versão:** 2.5.2 · **Idiomas:** English / Português (troque no parâmetro *Language*) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar os servidores inventariados ou seu licenciamento.
+**Versão:** 2.5.3 · **Idiomas:** English / Português (troque no parâmetro *Language*) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar os servidores inventariados ou seu licenciamento.
 
 [English](README.md) · [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 

@@ -1,5 +1,10 @@
 # Changelog – SQL Server enabled by Azure Arc – PAYG Readiness Workbook
 
+## 2.5.3 (2026-12-19)
+
+- Standardizes the bilingual notice about AI assistance, human review and data protection. No query or analysis rule change.
+- **Português:** padroniza o aviso bilíngue sobre apoio de IA, revisão humana e proteção de dados. Sem mudanças nas consultas ou nas regras de análise.
+
 ## 2.5.2 (2026-12-19)
 
 - Separates a missing or awaiting Arc agent status from an explicit disconnection. SQL evidence and readiness criteria remain the same. Time in an Arc state no longer produces a billing conclusion.

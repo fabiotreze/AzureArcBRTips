@@ -30,6 +30,18 @@
   Drill-down parameter resolution remains strict after simulated selection.
   Saida: 1 para falhas de consulta/parametro, resultados incompletos ou tokens nao resolvidos; caso contrario 0.
 
+.NOTES
+  Personal and independent project without institutional endorsement by Microsoft.
+  GitHub Copilot in VS Code assisted with authoring. Review results against official sources and keep environment data private.
+  Projeto pessoal e independente, sem endosso institucional da Microsoft.
+  O GitHub Copilot no VS Code auxiliou na autoria. Confira os resultados nas fontes oficiais e mantenha privados os dados do ambiente.
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/DISCLAIMER.md
+
+.LINK
+  https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
+
 .EXAMPLE
   Connect-AzAccount -Tenant <tenant-id>
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook.json -Language PT -Burst
