@@ -4,34 +4,36 @@
 
 ## Reporting a vulnerability
 
-For a suspected vulnerability in this repository, **do not open a public issue** or post exploit details in a pull request.
+Use coordinated disclosure for suspected vulnerabilities in this repository. Do not disclose technical details in public issues, comments or pull requests.
 
-Use GitHub's [private vulnerability report form](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), also available under **Security → Advisories → Report a vulnerability**. Private vulnerability reporting was verified as enabled on 2026-11-06. See [GitHub's configuration guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository).
+Use GitHub's [private vulnerability report form](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), also available under **Security > Advisories > Report a vulnerability**. Private reporting was verified as enabled on 2026-12-19.
 
 If the form is unavailable, do not move the report to a public issue or pull request. Arrange disclosure only through a trusted private channel already known to you; otherwise, withhold sensitive details until a private channel is available.
 
 Provide the affected project, file and version or commit, impact, and sanitized reproduction steps privately. Never include access tokens, credentials, tenant data or environment reports.
 
-Vulnerabilities in Microsoft products or services should be reported to the [Microsoft Security Response Center](https://msrc.microsoft.com/create-report), not to this repository.
+Report vulnerabilities in Microsoft products or services to the [Microsoft Security Response Center](https://msrc.microsoft.com/create-report). For other upstream projects, follow the affected project's security policy. Use [public issues](https://github.com/fabiotreze/AzureArcBRTips/issues) for sanitized non-security bugs and suggestions only.
 
 ## Scope and maintenance
 
 This policy covers all projects and artifacts in this repository, including workbooks, scripts and deployment templates. Reproduce issues on the latest content from `main` when possible and identify the affected project. This personal repository has no guaranteed response or remediation timeline.
 
-Review artifacts before use, apply least privilege and keep exports and validation reports confidential. A configured security floor is an analysis rule, not a guarantee that a particular agent version is secure.
+Review artifacts before use, apply least privilege and keep exports and validation reports confidential. Do not send sensitive environment data through personal accounts or unapproved tools, including AI services. A configured security floor is an analysis rule and does not guarantee that an agent version is secure. See the [disclaimer](DISCLAIMER.md) for scope and data protection.
 
 ## Política de segurança
 
-Para suspeitas de vulnerabilidade neste repositório, **não abra issue pública** nem publique detalhes de exploração em pull requests.
+Adote a divulgação coordenada para suspeitas de vulnerabilidade neste repositório. Não publique detalhes técnicos em issues, comentários nem pull requests públicos.
 
-Use o [formulário privado de reporte de vulnerabilidades do GitHub](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), também disponível em **Security → Advisories → Report a vulnerability**. O recurso foi verificado como habilitado em 2026-11-06. Consulte o [guia de configuração do GitHub](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository).
+Use o [formulário privado de reporte de vulnerabilidades do GitHub](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), também disponível em **Security > Advisories > Report a vulnerability**. O reporte privado foi verificado como habilitado em 2026-12-19.
 
 Se o formulário estiver indisponível, não transfira o relato para uma issue ou pull request pública. Combine a divulgação somente por um canal privado de confiança que você já conheça; caso contrário, aguarde um canal privado disponível antes de compartilhar detalhes sensíveis.
 
 Envie em privado o projeto, arquivo e versão ou commit afetados, o impacto e os passos de reprodução sem dados sensíveis. Nunca inclua tokens, credenciais, dados do tenant ou relatórios do ambiente.
 
-Vulnerabilidades de produtos ou serviços Microsoft devem ser reportadas ao [MSRC](https://msrc.microsoft.com/create-report).
+Relate vulnerabilidades de produtos ou serviços Microsoft ao [MSRC](https://msrc.microsoft.com/create-report). Para outros projetos de origem, siga a política de segurança do projeto afetado. Use [issues públicas](https://github.com/fabiotreze/AzureArcBRTips/issues) apenas para erros não relacionados à segurança e sugestões sem dados sensíveis.
+
+### Escopo e manutenção
 
 Esta política abrange todos os projetos e artefatos do repositório, incluindo workbooks, scripts e templates de implantação. Quando possível, reproduza o problema no conteúdo mais recente de `main` e identifique o projeto afetado. Este repositório pessoal não oferece prazo garantido de resposta ou correção.
 
-Revise os artefatos, use menor privilégio e mantenha exportações e relatórios confidenciais. O piso de segurança é uma regra de análise, não uma garantia de segurança de uma versão do agent.
+Revise os artefatos, use menor privilégio e mantenha exportações e relatórios confidenciais. Não envie dados sensíveis do ambiente por contas pessoais ou ferramentas não aprovadas, incluindo serviços de IA. O piso de segurança é uma regra de análise e não garante a segurança de uma versão do agent. Consulte o [aviso legal](DISCLAIMER.md#aviso-legal) para conhecer o escopo e as orientações de proteção de dados.
