@@ -6,7 +6,7 @@
 >
 > **Escopo:** a comparação de versões não determina suporte. Confira datas de lançamento, SO e arquitetura nas fontes oficiais.
 
-**Versão atual: 5.3.3** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem atualizar agents ou alterar os servidores inventariados.
+**Versão atual: 5.3.4** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem atualizar agents ou alterar os servidores inventariados.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 

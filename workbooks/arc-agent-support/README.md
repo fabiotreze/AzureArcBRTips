@@ -6,7 +6,7 @@
 >
 > **Scope:** Version comparison does not determine support. Validate release dates, OS and architecture against official sources.
 
-**Current version: 5.3.3** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource, without upgrading agents or changing the inventoried servers.
+**Current version: 5.3.4** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource, without upgrading agents or changing the inventoried servers.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
