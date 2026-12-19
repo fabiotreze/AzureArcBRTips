@@ -12,7 +12,7 @@ workbooks/<project>/README.pt-BR.md          # Portuguese (Brazil) guide
 workbooks/<project>/CHANGELOG.md             # per-project versions (independent of the repo)
 templates/<project>-azuredeploy.json         # ARM template embedding the workbook ("Deploy to Azure" button)
 scripts/                                      # shared tooling (Test-ArcWorkbookQueries.ps1 and its offline mock tests Test-ArcWorkbookQueries.Tests.ps1, which must pass after any change to the harness; Test-ArcWorkbookContract.ps1 checks queries against public Microsoft metadata, with offline tests Test-ArcWorkbookContract.Tests.ps1)
-README.md / README.pt-BR.md                  # root: "Project catalog" table, one row per project
+README.md / README.en-US.md                  # root catalog in pt-BR (landing page) and English
 ```
 Current projects: `arc-agent-support` (Connected Machine agent compliance), `arc-sql-payg-readiness` (SQL Server enabled by Azure Arc – PAYG readiness) and `arc-sql-resource-reconciliation` (SQL resource relationship and metadata exceptions).
 
@@ -21,7 +21,7 @@ Current projects: `arc-agent-support` (Connected Machine agent compliance), `arc
 2. **Independent versions.** A project version is not a repo version. Update, together: the workbook's editorial changelog (inside the JSON), `workbooks/<project>/CHANGELOG.md`, the "Current version" line in both project READMEs, and the ARM template.
 3. **Do not hand-edit workbook JSON** (150–370 KB). Change it with a script or ask for the change to be generated; never let a tool reformat or truncate it. Always validate it parses as JSON afterwards.
 4. **The ARM template is generated from the workbook.** After any workbook change, regenerate `templates/<project>-azuredeploy.json` (clone the existing template, replace `serializedData`; set contentVersion to the project version; workbookId stays [newGuid()]) and commit both together.
-5. **Catalog.** A new or renamed project needs one row in the root `README.md` ("Project catalog" table, not a loose section) and one in `README.pt-BR.md`, with English · Português · Changelog links.
+5. **Catalog.** Keep one row per project in the root `README.md` (pt-BR) and `README.en-US.md` (English), with links to both guides and the changelog.
 6. **Files:** UTF-8 without BOM; Markdown tables start after a blank line; relative links only; no secrets, subscription IDs, tenant IDs or tokens anywhere (examples use placeholders).
 7. **Facts need a source.** Licensing, support and API statements must be checked against Microsoft Learn (or the cited script/CVE record) and linked. If something could not be verified, write "not verified" instead of asserting it. Do not copy Microsoft documentation text; summarize and link.
 8. **Read-only by design.** Workbooks only read (Azure Resource Graph / ARM GET). Never add actions that change customer resources.

@@ -1,72 +1,88 @@
 # AzureArcBRTips
 
-[![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Código: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Docs: CC BY 4.0](https://img.shields.io/badge/docs-CC%20BY%204.0-EF9421.svg)](LICENSE-DOCS)
 
-**English** · [Português](README.pt-BR.md)
+**Português (Brasil)** · [English](README.en-US.md)
 
-A collection of Azure and Azure Arc workbooks, scripts, deployment templates and practical guides.
+Uma coleção de workbooks, scripts, templates de implantação e guias práticos para Azure e Azure Arc.
 
-> Personal, independent project by Fabio Rodrigues Vieira Costa. It does not represent Microsoft or the author's employer and has no institutional endorsement. It is not official Microsoft software or documentation. Read the [disclaimer](DISCLAIMER.md) before use.
+> Projeto pessoal e independente de Fabio Rodrigues Vieira Costa. Não representa a Microsoft nem o empregador do autor e não tem endosso institucional. Não é produto nem documentação oficial da Microsoft. Leia o [aviso legal](DISCLAIMER.md#aviso-legal) antes de usar.
 
-## Responsible use of AI
+<a name="responsible-use-of-ai"></a>
 
-GitHub Copilot in VS Code assisted with PowerShell, KQL, tests and documentation. Any optional use of AI when running a project is described in its guide.
+## Uso responsável de IA
 
-- **Maintainers** are responsible for reviewing changes before publication. Automated checks do not replace human review.
-- **Users** are responsible for checking results against official sources and testing outside production before acting on them.
-- **Data protection:** Keep exports, reports and screenshots with environment data private. Before processing that data with AI, confirm authorization and use only organizational accounts and services approved for that data. Do not share credentials with AI tools or send corporate or customer data through personal accounts, public repositories or unapproved services.
+O GitHub Copilot no VS Code auxiliou na elaboração de código PowerShell, consultas KQL, testes e documentação. Qualquer uso opcional de IA durante a execução de um projeto é descrito no guia dele.
 
-## Project catalog
+- **Mantenedores** são responsáveis por revisar as alterações antes da publicação. Testes automatizados não substituem a revisão humana.
+- **Usuários** são responsáveis por conferir os resultados nas fontes oficiais e testar fora de produção antes de agir com base neles.
+- **Proteção de dados:** mantenha privadas as exportações, os relatórios e as capturas de tela com dados do ambiente. Antes de processar esses dados com IA, confirme a autorização e use somente contas e serviços organizacionais aprovados para aqueles dados. Não compartilhe credenciais com ferramentas de IA nem envie dados corporativos ou de clientes por contas pessoais, repositórios públicos ou serviços não aprovados.
 
-Projects are listed by latest release or update, newest first. The version and date link to each project's changelog.
+<a name="project-catalog"></a>
 
-| Resource | What it helps review | Note |
+## Catálogo de projetos
+
+Projetos ordenados pela última versão ou atualização, da mais recente para a mais antiga. A versão e a data levam ao changelog de cada projeto.
+
+| Recurso | O que ajuda a revisar | Observação |
 |---|---|---|
-| [Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.md)<br>[v1.0.3 (2026-12-19)](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) · [Português](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) | Inventory, posture and exposure signals, and telemetry coverage | Optional PowerShell export and Copilot in Excel workflow to prepare a verification plan. |
-| [Arc Agent Support Workbook](workbooks/arc-agent-support/README.md)<br>[v5.3.3 (2026-12-19)](workbooks/arc-agent-support/CHANGELOG.md) · [Português](workbooks/arc-agent-support/README.pt-BR.md) | Agent versions, automatic upgrades, Azure Advisor, Azure Policy and extensions | Version comparisons do not determine support. Configuration Manager inventory is separate from agent telemetry. |
-| [SQL Server enabled by Azure Arc PAYG Readiness](workbooks/arc-sql-payg-readiness/README.md)<br>[v2.5.3 (2026-12-19)](workbooks/arc-sql-payg-readiness/CHANGELOG.md) · [Português](workbooks/arc-sql-payg-readiness/README.pt-BR.md) | Licensing, ESU, CSP consent and connectivity | Does not determine license entitlement or billing. |
-| [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md)<br>[v1.2.12 (2026-12-19)](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) · [Português](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. |
+| [Postura de segurança e exposição](workbooks/azure-security-posture-and-exposure/README.pt-BR.md)<br>[v1.0.3 (2026-12-19)](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) · [English](workbooks/azure-security-posture-and-exposure/README.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. |
+| [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md)<br>[v5.3.3 (2026-12-19)](workbooks/arc-agent-support/CHANGELOG.md) · [English](workbooks/arc-agent-support/README.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. |
+| [Prontidão PAYG do SQL Server habilitado pelo Azure Arc](workbooks/arc-sql-payg-readiness/README.pt-BR.md)<br>[v2.5.3 (2026-12-19)](workbooks/arc-sql-payg-readiness/CHANGELOG.md) · [English](workbooks/arc-sql-payg-readiness/README.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. |
+| [Reconciliação de recursos SQL no Azure Arc](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md)<br>[v1.2.12 (2026-12-19)](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) · [English](workbooks/arc-sql-resource-reconciliation/README.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. |
 
-## Get started
+<a name="get-started"></a>
 
-1. Choose a project from the catalog.
-2. Read its guide for prerequisites, permissions, read/write effects, limitations and validation steps.
-3. Review any code or deployment templates before use.
-4. Test outside production and assess Azure costs and organizational policies.
+## Primeiros passos
 
-Workbook queries read Azure data. Saving or deploying a workbook creates or updates a workbook resource. Check each project guide for import options and what its scripts and other artifacts read or write.
+1. Escolha um projeto no catálogo.
+2. Leia seu guia para conhecer pré-requisitos, permissões, efeitos de leitura e gravação, limitações e validação.
+3. Revise o código e os templates de implantação, quando houver, antes de usar.
+4. Teste fora de produção e avalie custos do Azure e políticas da organização.
 
-## Repository
+As consultas dos workbooks leem dados do Azure. Salvar ou implantar um workbook cria ou atualiza um recurso de workbook. Consulte o guia de cada projeto para saber como importar e o que seus scripts e demais artefatos leem ou gravam.
 
-| Path | Purpose |
+<a name="repository"></a>
+
+## Estrutura
+
+| Caminho | Finalidade |
 |---|---|
-| [workbooks/](workbooks/) | Azure Monitor workbook JSON and project-specific guides and changelogs |
-| [scripts/](scripts/) | Scripts for validation, automation or other project tasks |
-| [templates/](templates/) | Azure resource deployment templates |
-| Root documentation | Repository overview, licenses, disclaimer and security policy |
+| [workbooks/](workbooks/) | JSONs de workbooks do Azure Monitor e guias e changelogs de cada projeto |
+| [scripts/](scripts/) | Scripts de validação, automação ou outras tarefas dos projetos |
+| [templates/](templates/) | Templates de implantação de recursos do Azure |
+| Documentação da raiz | Apresentação do repositório, licenças, aviso legal e política de segurança |
 
-Directories group files by artifact type. Start at the project guide in the catalog to find its files, permissions and limitations. Earlier versions remain in Git history and the project changelog.
+Os diretórios agrupam os arquivos por tipo de artefato. Use o catálogo para encontrar o guia de cada projeto, com seus arquivos, permissões e limitações. Versões anteriores ficam no histórico do Git e no changelog do projeto.
 
-### Validation and optional snapshots
+<a name="validation-and-optional-snapshots"></a>
 
-- The [query harness](scripts/Test-ArcWorkbookQueries.ps1) tests workbook execution. The [contract checker](scripts/Test-ArcWorkbookContract.ps1) verifies public metadata, and the [semantic fixtures](scripts/Test-ArcAgentSemantics.ps1) test the agent workbook's KQL behavior. They cover different failure modes. The PowerShell mock suites run without access to Azure.
-- The [snapshot exporter](scripts/Export-ArcSqlPaygSnapshot.ps1) and [offline comparator](scripts/Compare-ArcSqlPaygSnapshot.ps1) are optional for PAYG before/after comparisons. Workbooks do not depend on these scripts or their generated files.
+### Validação e snapshots opcionais
 
-## Privacy and safe use
+- O [validador de consultas](scripts/Test-ArcWorkbookQueries.ps1) testa a execução dos workbooks. A [checagem de contrato](scripts/Test-ArcWorkbookContract.ps1) verifica metadados públicos, e os [casos semânticos](scripts/Test-ArcAgentSemantics.ps1) testam o comportamento KQL do workbook de agentes. Cada um cobre um tipo de falha. As suítes PowerShell com mocks rodam sem acesso ao Azure.
+- O [exportador de snapshots](scripts/Export-ArcSqlPaygSnapshot.ps1) e o [comparador offline](scripts/Compare-ArcSqlPaygSnapshot.ps1) são opcionais para análises PAYG antes/depois. Os workbooks não dependem desses scripts nem dos arquivos gerados por eles.
 
-Exports, snapshots and test reports can contain machine names, resource IDs and other operational data. Keep them in approved private storage. The default generated output locations are excluded by [.gitignore](.gitignore). Review any custom output path and discard generated files after use unless approved audit or retention requirements apply.
+<a name="privacy-and-safe-use"></a>
 
-Use least privilege and get authorization from the organization responsible for any corporate or customer environment. Validate recommendations against current official documentation. Analysis results are not a guarantee of support, security or compliance.
+## Privacidade e uso seguro
 
-## Feedback and security
+Exportações, snapshots e relatórios de teste podem conter nomes de máquinas, IDs de recursos e outros dados operacionais. Mantenha-os em armazenamento privado aprovado. Os locais de saída padrão estão no [.gitignore](.gitignore). Confira locais de saída personalizados e descarte os arquivos gerados após o uso, salvo quando houver exigência de auditoria ou retenção aprovada.
 
-For bugs and suggestions, [open an issue](https://github.com/fabiotreze/AzureArcBRTips/issues) with sanitized reproduction steps. Include the project name, version or commit, execution/deployment method and error message, but no credentials or environment data.
+Use menor privilégio e obtenha autorização da organização responsável por qualquer ambiente corporativo ou de cliente. Confira as recomendações na documentação oficial atual. Resultados de análise não garantem suporte, segurança ou conformidade.
 
-For vulnerabilities, follow the [security policy](SECURITY.md); do not disclose them in public issues.
+<a name="feedback-and-security"></a>
 
-## Licenses
+## Feedback e segurança
 
-- **Code, scripts, workbook JSON and deployment templates:** [MIT](LICENSE).
-- **Original standalone documentation:** [CC BY 4.0](LICENSE-DOCS). Text embedded in workbook JSON or templates follows the code license.
-- Third-party materials and trademarks remain subject to their own terms. Repository licenses do not grant rights to them.
+Para bugs e sugestões, [abra uma issue](https://github.com/fabiotreze/AzureArcBRTips/issues) com passos de reprodução sem dados sensíveis. Informe o nome do projeto, versão ou commit, método de execução/implantação e mensagem de erro, sem credenciais ou dados do ambiente.
+
+Para vulnerabilidades, siga a [política de segurança](SECURITY.md); não divulgue detalhes em issues públicas.
+
+<a name="licenses"></a>
+
+## Licenças
+
+- **Código, scripts, JSONs de workbooks e templates de implantação:** [MIT](LICENSE).
+- **Documentação original em arquivos separados:** [CC BY 4.0](LICENSE-DOCS). O texto incorporado aos JSONs de workbooks ou templates segue a licença do código.
+- Materiais de terceiros e marcas seguem seus próprios termos. As licenças deste repositório não concedem direitos sobre eles.
