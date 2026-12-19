@@ -2,9 +2,9 @@
 
 Azure Workbook that shows, in one place, how ready your **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go (PAYG)** licensing, and what to check before and after a transition.
 
-> **Personal, unofficial project.** It is not a Microsoft product and not an official licensing tool. Core numbers are estimates, not meters. Confirm entitlement with your licensing process and charges in Cost Management. See [DISCLAIMER](../../DISCLAIMER.md).
+> **Personal, independent project.** This workbook is not an official Microsoft licensing tool. Core counts are estimates. Confirm entitlement through your licensing process and charges in Cost Management. See the [disclaimer](../../DISCLAIMER.md).
 
-**Version:** 2.5.0 · **Languages:** English / Português (switch with the *Language* parameter) · **Mode:** read-only queries (Azure Resource Graph); deploying or saving creates or updates a workbook resource, without changing the inventoried servers or their licensing.
+**Version:** 2.5.2 · **Languages:** English / Português (switch with the *Language* parameter) · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource, without changing the inventoried servers or their licensing.
 
 [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -14,15 +14,17 @@ For publication, follow the [revision tracking workflow](CHANGELOG.md#azure-revi
 
 ## What it answers
 - Which Arc-enabled SQL Server instances are already PAYG, which are not, and which license types are in use (LicenseOnly, Paid, PAYG).
-- What the official `manage-payg-transition.ps1` script **would** convert, and which hosts need attention first (🔴 🟠 🟢 priority).
-- What is missing before a safe transition: SQL extension, ESU gap (SQL Server 2014/2016), **CSP consent for recurring PAYG billing**, connectivity (check-in older than 30 days), pCore versus billing plan alignment, auto-deploy tags.
+- Which hosts the pinned Microsoft `manage-payg-transition.ps1` sample might select and which hosts need review first.
+- Which signals need verification before transition: SQL extension, ESU for SQL Server 2014/2016, **CSP consent for recurring PAYG billing**, connectivity, pCore billing-plan alignment and auto-deploy tags.
 - A per-host core-capacity approximation (minimum 4; Standard 24 through SQL Server 2022 and 32 for 2025 on VMs and unknown form factors, all physical cores on physical machines; free editions 0), with unknown values preserved, and VM versus physical signals. This is not a licensing requirement or billing meter.
 
 The Standard limits describe [engine compute capacity](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server), not a universal billing cap. Mixed hosts use the limit of their Standard instances, not a Developer instance's version. Reconcile physical-host and VM licensing separately using [Microsoft Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing) and Cost Management. On physical machines the cap is not applied: Learn says a physical host without VMs is billed for all its physical cores based on the highest edition installed (verified on 2026-11-13). Sockets are not evaluated. Verified on 2026-11-06.
 
+**Connection evidence:** A machine resource can exist as [Configuration Manager connected inventory](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) without agent telemetry on the device. A missing status or `AwaitingConnection` calls for validation, not a disconnection finding. The workbook keeps actual SQL instances and extensions as its evidence. Days in an Arc state do not establish the billing interval. Check usage and charges separately using the [Microsoft billing FAQ](https://learn.microsoft.com/sql/sql-server/azure-arc/faq#pay-as-you-go-billing).
+
 ## Guided path (8 steps)
 1. **Scope**: select the subscriptions.
-2. **Baseline** (Summary): hosts with SQL instances versus hosts with an Arc machine in ARG, Arc not connected, license mix, 🔴 hosts.
+2. **Baseline** (Summary): compare hosts with SQL instances and hosts with an Arc machine in ARG. Review unconfirmed Arc connections, the license mix and high-priority hosts.
 3. **Fix the base** (Inventory, Validation): hosts without an Arc machine, disconnected agents, missing extension.
 4. **Triage** (PAYG review): 🔴 then 🟠; decide which hosts to exclude.
 5. **Cores** (Architecture): VM versus physical, core estimate, pCore.
@@ -34,31 +36,33 @@ The *How to use* tab explains each step (where to look, what to do, when it is d
 
 ## Before/after snapshot scripts (optional, outside the workbook)
 
-The workbook shows only the current state and keeps no history. Two read-only PowerShell 7 scripts (module `Az.Accounts`, ARG reads only) let you record the state before and after a PAYG change and compare them. They work for any path: direct PAYG or PAYG with physical core license (unlimited virtualization).
+The workbook queries recent control-plane changes using `resourcechanges`. [Microsoft Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes) documents 14 days of searchable history (checked on 2026-12-19). Entries or values may be missing or truncated. No results does not prove that no changes occurred or establish billed usage.
+
+Use the optional [exporter](../../scripts/Export-ArcSqlPaygSnapshot.ps1) when you need before/after state for direct PAYG or a physical core license. It uses PowerShell 7 and Az.Accounts with an existing context, reads ARG and writes local CSVs. The [comparator](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) works offline. Run from the repository root with the same explicit subscription scope each time:
 
 ```powershell
-Connect-AzAccount
-.\scripts\Export-ArcSqlPaygSnapshot.ps1 -Label Before      # CSV in .\arc-payg-snapshots
-# ... apply the change (for example the official script, with -WaitForCompletion) ...
-.\scripts\Export-ArcSqlPaygSnapshot.ps1 -Label After
-.\scripts\Compare-ArcSqlPaygSnapshot.ps1 -Before <before.csv> -After <after.csv> [-PlannedHostsCsv planned.csv]
+$subscriptionId = '<subscription-id>'
+$before = .\scripts\Export-ArcSqlPaygSnapshot.ps1 -Label Before -Subscriptions $subscriptionId
+# After a separately authorized change, wait for the intended state to appear in ARG.
+$after = .\scripts\Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $subscriptionId
+.\scripts\Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
 ```
 
 - One row per host. `Scenario`: `DirectPAYG` (LicenseType PAYG), `PhysicalCoreLicense` (UsePhysicalCoreLicense applied), `NotPAYG`, `Unknown` (no Arc machine or no extension).
-- `Check` is `OK`, `INFO` or `ATTENTION`. Findings include NO_MACHINE, ARC_NOT_CONNECTED, EXT_MISSING, EXT_NOT_SUCCEEDED, ESU_MISSING, PCORE_NO_LICENSE_VISIBLE and PCORE_PLAN_MISMATCH.
+- `Check` is `OK` or `ATTENTION`. The `Findings` column also carries informational codes such as `CONSENT_NOT_REPORTED`, which do not by themselves change `Check`.
 - Compare lists scenario transitions, changed fields per host, and, with `-PlannedHostsCsv` (column `MachineName` or `HostId`), whether each planned host is `CONVERTED`, `CONVERTED_WITH_ATTENTION`, `NOT_CONVERTED` or `NOT_FOUND_AFTER`.
-- Cores are estimates, not billing. How long ARG takes to reflect a change is not verified; take the After snapshot once the change has propagated. The CSVs contain subscription IDs and host names: they are git-ignored, keep them private.
-- Offline tests: `scripts\Test-ArcSqlPaygSnapshot.Tests.ps1`.
+- The exporter follows available continuation tokens and does not publish a partial snapshot. ARG results can lag and the four reads do not form an atomic point-in-time view. Use the same exporter version for both captures to avoid reporting changes in the estimate as changes to a host.
+- CSV files can contain host names and subscription IDs. Keep them out of Git and discard them after comparison unless an approved retention requirement applies. See the [offline tests](../../scripts/Test-ArcSqlPaygSnapshot.Tests.ps1).
 
 ## Tabs
 | Tab | Use it for |
 |---|---|
 | How to use | Purpose, 8-step guided path with direct links, limits |
-| Summary | Tiles (hosts with SQL instances, hosts with an Arc machine in ARG, instances without an Arc machine (possibly stale), Arc not connected, license mix), versions, support status |
+| Summary | Hosts with SQL instances, hosts with an Arc machine in ARG, instances without a visible machine, unconfirmed Arc connections, license mix, versions and support status |
 | PAYG review / exports | Per-host priority, what the script would convert, next action, reconciliation backlog |
-| Complete inventory / export | Full evidence, exportable (grids up to 10,000 rows, with search) |
+| Complete inventory / export | Per-host evidence with search and an export option. The grid setting is 10,000 rows and does not guarantee complete results |
 | Architecture / sizing | VM versus physical signal, core estimate, pCore and unlimited virtualization options |
-| SQL on Azure VMs | `Microsoft.SqlVirtualMachine` (Azure VMs, not Arc): license type PAYG / AHUB / DR by edition, paid-edition review list. Software Assurance and vCores are not visible; DR is the free HA/DR replica; `NotSet` and `Unknown` returned by the API are shown as Not reported. Sources: [license model](https://learn.microsoft.com/azure/azure-sql/virtual-machines/windows/licensing-model-azure-hybrid-benefit-ahb-change) and the 2023-10-01 API spec (verified on 2026-11-10); portal rendering not verified |
+| SQL on Azure VMs | `Microsoft.SqlVirtualMachine` (Azure VMs, not Arc): PAYG / AHUB / DR by edition and a paid-edition review list. Missing values and defensive `NotSet` and `Unknown` comparisons are shown as Not reported. These two literals are not in the [2023-10-01 API enums](https://learn.microsoft.com/azure/templates/microsoft.sqlvirtualmachine/2023-10-01/sqlvirtualmachines) |
 | Validation | ESU, CSP consent, connectivity, pCore, auto-deploy tags, missing extension, PAYG change history (ARG `resourcechanges`) |
 | References | Official documentation used |
 
@@ -81,8 +85,7 @@ az deployment group create --resource-group <resource-group> --template-file tem
 The default `newGuid()` creates a new workbook when omitted; see [ARM behavior](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) (verified on 2026-11-06). Back up the current resource before updating. For reproducibility with remote templates, replace `main` with the reviewed commit SHA. Retain the previous template and the same GUID for rollback.
 
 ## Validation performed
-- 18 Azure Resource Graph queries run against a test tenant in Portuguese and English: **18/18 OK, 0 failures**.
-- Throttling: each tab runs at most 8 queries (Azure Resource Graph allows about 15 per 5 seconds per user). A stress test that switched tabs back to back produced a few HTTP 429 responses that recovered on retry.
+- The Validation tab contains up to 10 queries. Limit parallel requests, especially when testing multiple tabs. The harness retries the request that received HTTP 429, using the response's retry or quota headers when provided. See [ARG throttling guidance](https://learn.microsoft.com/azure/governance/resource-graph/concepts/guidance-for-throttled-requests).
 - Test scripts: [`scripts/Test-ArcWorkbookQueries.ps1`](../../scripts/Test-ArcWorkbookQueries.ps1).
 - The validator applies `-SetParam` before resolving dependent parameters and exits **1** for query failures, unresolved tokens or parameter failures; otherwise **0**. Parameter failures appear in the CSV and the red final summary. Offline mock regression tests: `pwsh -NoProfile -File .\scripts\Test-ArcWorkbookQueries.Tests.ps1` (from the repository root).
 - Parameters awaiting only query row-selection exports are reported as **Skipped (aguarda seleção)** without failing normal execution; export names are discovered from query metadata. Drill-down validation remains strict, and unresolved non-selection tokens still fail.
@@ -101,7 +104,9 @@ Run `-DryRun`, normal mode and `-Burst` in both languages with an explicit `-Sub
 - [`manage-payg-transition.ps1` (sql-server-samples)](https://github.com/microsoft/sql-server-samples/blob/e1163bff690ef8b3109d83dd139ffdf1a40219da/samples/manage/manage-payg-transition/manage-payg-transition.ps1)
 
 ## Known limits
-- The "would the script convert?" column is an approximation of a pinned version of the script (commit `e1163bf`). Re-read the script before running it.
+- The "would the script convert?" column approximates selection by the pinned sample (commit `e1163bf`). It neither runs the sample nor predicts the result of a transition. The current Microsoft sample documents a separate [recurring billing consent workflow](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent). Review the applicable workflow and obtain approval before making changes.
 - The workbook cannot see entitlement (Software Assurance), billing or CSP agreements.
 - ESU hints in the grid carry no dates. Per the Microsoft Learn lifecycle pages (verified on 2026-11-10), extended support ended for [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) on 2024-07-09 and for [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) on 2026-07-14; ESU year boundaries were not verified here.
-- The extension `settings` keys `enableExtendedSecurityUpdates`, `UsePhysicalCoreLicense.IsApplied` and `ConsentToRecurringPAYG.Consented`/`ConsentTimestamp` are free-form in the ARM spec, so the contract check cannot validate them. Their names and casing match the [official `modify-arc-sql-license-type.ps1`](https://github.com/microsoft/sql-server-samples/blob/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type/modify-arc-sql-license-type.ps1) (verified on 2026-11-10). In the author's lab none of the three was populated, so the columns show "not reported" there and were not observed with real values.- Azure Resource Graph returns at most 1,000 records per call by default ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data)); whether the Workbooks grid pages beyond that with the 10,000-row limit is not verified. Confirm in large estates.
+- Microsoft documents the free-form SQL extension settings `LicenseType`, `UsePhysicalCoreLicense.IsApplied` and `enableExtendedSecurityUpdates` in [configuration examples](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration). The [consent guidance and linked sample](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) cover `ConsentToRecurringPAYG.Consented` (checked on 2026-12-19). The shared validator reports them as `DOCUMENTED`, including when matched as history keys. That does not make them typed ARM properties or guarantee that ARG returns them. It reports `Unknown` and `NotSet` as `DEFENSIVE` rather than enum values.
+- For pCore, the workbook compares plans of `Activated` [SQLServerLicense resources](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) visible in the same subscription. Verify actual coverage and scope separately. A matching plan does not establish that the license covers the host.
+- Azure Resource Graph returns at most 1,000 records per request. Whether the Workbooks grid pages to its configured 10,000-row limit remains unverified. Confirm completeness in large environments before relying on an export.

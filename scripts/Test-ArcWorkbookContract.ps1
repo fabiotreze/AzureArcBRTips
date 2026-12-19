@@ -10,21 +10,22 @@
     (Azure/azure-rest-api-specs) of the resource type the query reads:
       Microsoft.HybridCompute  (machines, machines/extensions)
       Microsoft.AzureArcData   (sqlServerInstances, databases, availabilityGroups, sqlServerLicenses, sqlServerEsuLicenses)
-    Free-form objects (for example extension settings) are reported as FREEFORM, not as errors.
-    String literals compared with a property are checked against the spec enum (heuristic, WARN only).
+    Free-form paths are FREEFORM unless supported by a separate first-party source (DOCUMENTED, not a typed schema).
+    String literals compared with a property are checked against the spec enum (heuristic).
+    Known missing-value sentinels are DEFENSIVE, not API enum values. Other mismatches are WARN.
   Layer 2 - Azure Resource Graph contract
     The ARG table and every resource type literal must be listed in the Learn page "Resource Graph supported tables and resource types"
     (MicrosoftDocs/azure-docs, supported-tables-resources.md).
   Layer 3 - ARM calls
     Paths of ARM-backed queries (queryType 12) must exist as GET operations in the spec of the api-version the workbook uses.
   Live (optional, -Live; read-only ARG)
-    Counts how many resources of your tenant populate each property and compares the distinct values with the spec enum.
+    Counts non-null property values per resource type in the selected scope.
 
   What this proves: that the workbook reads documented properties of documented resources and tables.
   What it does not prove: that heuristics (supported, on track, needs action) match Microsoft policy.
 
-  Exit code 1 when a path, type, table or ARM operation is not found in the metadata (FAIL). WARN/UNVERIFIED do not fail.
-  Facts verified against the sources above at run time; the report prints the spec versions and the run date.
+  Exit code 1 on FAIL or an unsuccessful or incomplete live query. WARN/UNVERIFIED do not fail.
+  The report prints spec versions and the run date. Use a fresh -CacheDir to refresh public metadata.
 
 .EXAMPLE
   ./Test-ArcWorkbookContract.ps1
@@ -43,6 +44,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArcQuerySupport.ps1')
 
 $script:SpecRoot = @{
   hybridcompute = 'specification/hybridcompute/resource-manager/Microsoft.HybridCompute/HybridCompute'
@@ -54,7 +56,6 @@ $script:ArgDocUrl = 'https://raw.githubusercontent.com/MicrosoftDocs/azure-docs/
 $script:DefensiveLiterals = @(
   'properties.sqlImageSku=Unknown'
   'properties.sqlServerLicenseType=NotSet'
-  'properties.activationState=Active'
 )
 
 # Properties outside the compared REST specs whose existence is documented by Microsoft (verified 2026-11-12). Reported as DOCUMENTED, never as OK.
@@ -69,21 +70,11 @@ $script:DocumentedSources = @(
      Paths = @('properties.hardwareProfile.vmSize') }
   @{ Type = 'resourcechanges'; Source = 'Learn "Get resource changes" (Resource Graph change history)'
      Paths = @('properties.targetResourceId', 'properties.targetResourceType', 'properties.changeType', 'properties.changes', 'properties.changeAttributes.changedBy', 'properties.changeAttributes.clientType', 'properties.changeAttributes.timestamp') }
+  @{ Type = 'microsoft.hybridcompute/machines/extensions'; Source = 'Free-form SQL extension setting shown in https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration'
+     Paths = @('properties.settings.LicenseType', 'properties.settings.UsePhysicalCoreLicense.IsApplied', 'properties.settings.enableExtendedSecurityUpdates') }
+  @{ Type = 'microsoft.hybridcompute/machines/extensions'; Source = 'Free-form SQL extension setting in the first-party sample linked from https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent'
+     Paths = @('properties.settings.ConsentToRecurringPAYG.Consented') }
 )
-
-# Free-form extension settings: no REST spec. Observations come from read-only ARG counts (2026-11-12, 1310 SQL extensions in 2 scopes) and a third-party public script; they never become OK.
-$script:ObservedNotes = @{
-  'properties.settings.LicenseType'                          = 'free-form setting; observed in 1081 of 1310 SQL extensions (values Paid or absent); the third-party script lists Paid, PAYG, LicenseOnly'
-  'properties.settings.UsePhysicalCoreLicense.IsApplied'     = 'free-form setting; observed in 2 of 1310 SQL extensions as {IsApplied:false, LastUpdatedTimestamp}'
-  'properties.settings.enableExtendedSecurityUpdates'        = 'free-form setting; 0 of 1310 SQL extensions populate it; path read by a third-party public script, not by a Microsoft source'
-  'properties.settings.ConsentToRecurringPAYG.Consented'     = 'free-form setting; 0 of 1310 SQL extensions populate it; path read and written by a third-party public script, not by a Microsoft source'
-}
-
-$script:ObservedLiteralNotes = @{
-  'properties.sqlImageSku=Unknown'          = 'not observed in 18 SQL virtual machines in 2 scopes (2026-11-12; values seen: Developer, Enterprise)'
-  'properties.sqlServerLicenseType=NotSet'  = 'not observed in 18 SQL virtual machines in 2 scopes (2026-11-12; values seen: PAYG, AHUB)'
-  'properties.activationState=Active'       = 'not observed; the only license seen in 2 scopes was Deactivated (2026-11-12); the spec value is Activated'
-}
 
 function Get-SourceNote {
   param([string]$PathText, [string[]]$Types)
@@ -112,7 +103,7 @@ function Get-HttpText {
   $file = Join-Path $CacheDir "$sha.txt"
   if (Test-Path $file) { return Get-Content -Raw -Encoding utf8 $file }
   $headers = @{ 'User-Agent' = 'AzureArcBRTips-contract-check' }
-  if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+  if ($env:GITHUB_TOKEN -and ([uri]$Url).Authority -eq 'api.github.com') { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
   $text = (Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing).Content
   if ($text -is [byte[]]) { $text = [Text.Encoding]::UTF8.GetString($text) }
   [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
@@ -127,7 +118,11 @@ function Get-SpecSet {
   $result = $null
   foreach ($track in 'stable', 'preview') {
     $dir = "$($script:SpecRoot[$Service])/$track/$Version"
-    try { $listing = Get-HttpText "https://api.github.com/repos/Azure/azure-rest-api-specs/contents/$dir" | ConvertFrom-Json } catch { continue }
+    try { $listing = Get-HttpText "https://api.github.com/repos/Azure/azure-rest-api-specs/contents/$dir" | ConvertFrom-Json }
+    catch [Microsoft.PowerShell.Commands.HttpResponseException] {
+      if ([int]$_.Exception.Response.StatusCode -eq 404) { continue }
+      throw
+    }
     $files = [Collections.Hashtable]::new()
     foreach ($entry in @($listing | Where-Object { $_.type -eq 'file' -and $_.name -like '*.json' })) {
       $files[$entry.name] = Get-HttpText $entry.download_url | ConvertFrom-Json -AsHashtable -Depth 100
@@ -274,6 +269,18 @@ function Get-QueryTypes {
   @([regex]::Matches($Query, "'(microsoft\.[a-z0-9\.]+/[a-z0-9/]+)'", 'IgnoreCase') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Select-Object -Unique)
 }
 
+function Get-ChangeMapKeyLiterals {
+  param([string]$Query)
+  foreach ($column in [regex]::Matches($Query, '(?i)\|\s*mv-expand\s+(\w+)\s*=\s*bag_keys\(\s*properties\.changes\s*\)')) {
+    $name = $column.Groups[1].Value
+    foreach ($comparison in [regex]::Matches($Query, "(?i)\b$name\s*(?:==|=~|in~?)\s*(\([^)]*\)|'[^']*')")) {
+      foreach ($key in [regex]::Matches($comparison.Groups[1].Value, "'(properties\.settings\.[\w.]+)'")) {
+        $key.Groups[1].Value
+      }
+    }
+  }
+}
+
 function Get-QueryEnumChecks {
   # Heuristic: literals compared directly with a property (or with an alias assigned from it).
   param([string]$Query)
@@ -331,10 +338,14 @@ function Get-AllSpecs {
   $hc = Get-SpecSet -Service hybridcompute -Version $HybridComputeVersion
   if (-not $hc) { throw "HybridCompute spec $HybridComputeVersion not found." }
   $specs['hybridcompute'] = @($hc)
-  $specs['azurearcdata'] = @($ArcDataVersions | ForEach-Object { Get-SpecSet -Service azurearcdata -Version $_ } | Where-Object { $_ })
-  if (-not $specs['azurearcdata']) { throw 'No Arc data spec found.' }
+  $specs['azurearcdata'] = @(foreach ($version in $ArcDataVersions) {
+    $arcData = Get-SpecSet -Service azurearcdata -Version $version
+    if (-not $arcData) { throw "Arc data spec $version not found." }
+    $arcData
+  })
   $sqlvm = Get-SpecSet -Service sqlvirtualmachine -Version $SqlVirtualMachineVersion
-  $specs['sqlvirtualmachine'] = @(@($sqlvm) | Where-Object { $_ })
+  if (-not $sqlvm) { throw "SQL VM spec $SqlVirtualMachineVersion not found." }
+  $specs['sqlvirtualmachine'] = @($sqlvm)
   $specs
 }
 
@@ -395,13 +406,15 @@ function Invoke-ContractCheck {
           if ($listed) { & $add 'ARG-type' $wbName "$($q.Name): $t" 'OK' "target type, listed under: $($listed -join ', ')" }
           else { & $add 'ARG-type' $wbName "$($q.Name): $t" 'FAIL' 'target type is not listed under any Learn table' }
         }
+        $changeKeys = @(Get-ChangeMapKeyLiterals $text)
         foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique)) {
           $src = Get-SourceNote -PathText $pth.Text -Types @('resourcechanges')
-          if ($src) { & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'DOCUMENTED' $src }
-          else {
-            $obs = $script:ObservedNotes[$pth.Text]
-            & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' ("not in the REST specs or Learn change-record fields" + $(if ($obs) { "; $obs" } else { '' }))
+          if (-not $src -and $pth.Text -in $changeKeys) {
+            $settingSource = Get-SourceNote -PathText $pth.Text -Types $types
+            if ($settingSource) { $src = "$settingSource. Compared as a change-map key, not guaranteed to appear in history." }
           }
+          if ($src) { & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'DOCUMENTED' $src }
+          else { & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' 'no matching public evidence for this change-record path or key' }
         }
         continue
       }
@@ -429,18 +442,18 @@ function Invoke-ContractCheck {
             }
           }
         }
+        $src = Get-SourceNote -PathText $pth.Text -Types $types
         if ($foundIn.Count) {
-          $st = switch ($best.Status) { 'Found' { 'OK' } 'CaseOnly' { 'WARN' } 'Freeform' { 'FREEFORM' } }
+          $st = switch ($best.Status) { 'Found' { 'OK' } 'CaseOnly' { 'WARN' } 'Freeform' { if ($src) { 'DOCUMENTED' } else { 'FREEFORM' } } }
           $note = if ($best.Status -eq 'CaseOnly') { 'case differs from spec; ' } else { '' }
           $onlyPreview = ($tracks | Select-Object -Unique) -eq 'preview'
           if ($onlyPreview) { $note += 'only in preview spec; ' }
+          if ($st -eq 'DOCUMENTED') { $note += "$src; " }
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" $st ($note + (($foundIn | Select-Object -Unique) -join ', '))
         } elseif ($uncovered -or $other -or -not $covered) {
-          $src = Get-SourceNote -PathText $pth.Text -Types $types
           if ($src) { & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'DOCUMENTED' $src }
           else {
-            $obs = $script:ObservedNotes[$pth.Text]
-            & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' ("type(s) not covered by the specs: $((@($uncovered) + @($other)) -join ', ')" + $(if ($obs) { "; $obs" } else { '' }))
+            & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' "type(s) not covered by the specs: $((@($uncovered) + @($other)) -join ', ')"
           }
         } else {
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'FAIL' "not found in spec for $($covered -join ', ')"
@@ -450,22 +463,27 @@ function Invoke-ContractCheck {
       foreach ($chk in (Get-QueryEnumChecks $text | Sort-Object Path, Literal -Unique)) {
         $segs = $chk.Path -split '\.'
         $enum = @()
+        $enumTypes = @()
         foreach ($t in $covered) {
           $svc, $defName = $script:TypeMap[$t]
           foreach ($spec in $specs[$svc]) {
             $def = Find-Definition -Spec $spec -Name $defName
             if (-not $def) { continue }
             $r = Find-SchemaPath -Root $def.Schema -File $def.File -Spec $spec -Segments $segs
-            if ($r.Status -in 'Found', 'CaseOnly') { $enum += Get-EnumValues $r.Leaf }
+            if ($r.Status -in 'Found', 'CaseOnly') {
+              $values = @(Get-EnumValues $r.Leaf)
+              if ($values.Count) { $enum += $values; $enumTypes += $t }
+            }
           }
         }
         $enum = @($enum | Select-Object -Unique)
         if ($enum.Count -and $chk.Literal -notin $enum) {
-          # Sentinels the workbook maps to "Not reported" or tolerates defensively; the spec does not list them, so they are never reported as OK.
+          # Missing-value sentinels are not official enum members.
           if ("$($chk.Path)=$($chk.Literal)" -in $script:DefensiveLiterals) {
-            $lit = "$($chk.Path)=$($chk.Literal)"
-            $obsLit = $script:ObservedLiteralNotes[$lit]
-            & $add 'Value' $wbName "$($q.Name): $($chk.Path) = '$($chk.Literal)'" 'UNVERIFIED' ("defensive literal, not in spec enum: $($enum -join ', ')" + $(if ($obsLit) { "; $obsLit" } else { '' }))
+            & $add 'Value' $wbName "$($q.Name): $($chk.Path) = '$($chk.Literal)'" 'DEFENSIVE' "missing-value sentinel, not in spec enum: $($enum -join ', ')"
+          } elseif ($chk.Path -eq 'properties.status' -and $chk.Literal -eq 'Expired' -and
+                    @($enumTypes | Where-Object { $_ -ne 'microsoft.hybridcompute/machines' }).Count -eq 0) {
+            & $add 'Value' $wbName "$($q.Name): $($chk.Path) = '$($chk.Literal)'" 'DOCUMENTED' 'Arc machine status used in ARG, outside the typed REST enum: https://learn.microsoft.com/azure/azure-arc/servers/resource-graph-samples#list-arc-enabled-servers-not-running-latest-released-agent-version'
           } else {
             & $add 'Value' $wbName "$($q.Name): $($chk.Path) = '$($chk.Literal)'" 'WARN' "not in spec enum (open enum or derived label): $($enum -join ', ')"
           }
@@ -499,19 +517,16 @@ function Invoke-LiveCheck {
     if (-not $segList) { continue }
     $cols = for ($i = 0; $i -lt $segList.Count; $i++) { "c$i=countif(isnotnull($($segList[$i])))" }
     $query = "resources | where type =~ '$t' | summarize total=count(), $($cols -join ', ')"
-    $request = @{ query = $query; options = @{ resultFormat = 'objectArray' } }
-    if ($Subs) { $request.subscriptions = @($Subs) }
-    $resp = Invoke-AzRestMethod -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' -Payload ($request | ConvertTo-Json -Depth 6)
-    if ($resp.StatusCode -ne 200) {
-      $detail = try { $e = ($resp.Content | ConvertFrom-Json).error; "$($e.code): $($e.message) $(@($e.details | ForEach-Object { $_.message }) -join ' | ')" } catch { "$($resp.Content)" }
-      if ($detail.Length -gt 400) { $detail = $detail.Substring(0, 400) }
-      $out.Add([pscustomobject]@{ Type = $t; Path = '*'; Total = 0; Populated = 0; Note = "HTTP $($resp.StatusCode) $detail" }); continue
+    $result = Invoke-ArcGraphQuery -Query $query -Subs $Subs -RowLimit 1
+    if ($result.Truncated -or $result.Rows.Count -ne 1 -or $null -eq $result.Rows[0].total) {
+      throw "Incomplete ARG field-population check for $t."
     }
-    $row = @(($resp.Content | ConvertFrom-Json -Depth 20).data)[0]
+    $row = $result.Rows[0]
     for ($i = 0; $i -lt $segList.Count; $i++) {
-      $n = [int]$row."c$i"
+      $n = $row."c$i"
+      if ($null -eq $n -or $n -lt 0 -or $n -gt $row.total) { throw "Missing or invalid population count for $t / $($segList[$i])." }
       $note = if ($row.total -gt 0 -and $n -eq 0) { 'never populated in this tenant' } else { '' }
-      $out.Add([pscustomobject]@{ Type = $t; Path = $segList[$i]; Total = [int]$row.total; Populated = $n; Note = $note })
+      $out.Add([pscustomobject]@{ Type = $t; Path = $segList[$i]; Total = $row.total; Populated = $n; Note = $note })
     }
     Start-Sleep -Milliseconds 500
   }
@@ -544,6 +559,6 @@ if ($MyInvocation.InvocationName -ne '.') {
     Write-Host "Report: $ReportPath"
   }
   $fails = @($findings | Where-Object Status -eq 'FAIL').Count
-  Write-Host ("Contract check: {0} FAIL, {1} WARN, {2} UNVERIFIED, {3} DOCUMENTED, {4} OK/FREEFORM" -f $fails, @($findings | Where-Object Status -eq 'WARN').Count, @($findings | Where-Object Status -eq 'UNVERIFIED').Count, @($findings | Where-Object Status -eq 'DOCUMENTED').Count, @($findings | Where-Object { $_.Status -in 'OK', 'FREEFORM' }).Count)
+  Write-Host ("Contract check: {0} FAIL, {1} WARN, {2} UNVERIFIED, {3} DOCUMENTED, {4} OK/FREEFORM, {5} DEFENSIVE" -f $fails, @($findings | Where-Object Status -eq 'WARN').Count, @($findings | Where-Object Status -eq 'UNVERIFIED').Count, @($findings | Where-Object Status -eq 'DOCUMENTED').Count, @($findings | Where-Object { $_.Status -in 'OK', 'FREEFORM' }).Count, @($findings | Where-Object Status -eq 'DEFENSIVE').Count)
   if ($fails) { exit 1 }
 }

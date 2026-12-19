@@ -15,6 +15,7 @@ param(
   [string]$Subscription
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArcQuerySupport.ps1')
 Import-Module Az.Accounts -ErrorAction Stop
 if (-not $Subscription) { $Subscription = (Get-AzContext -ErrorAction Stop).Subscription.Id }
 if (-not $Subscription) { throw 'An existing Azure context or -Subscription is required; no login is attempted.' }
@@ -34,16 +35,9 @@ function Get-Line([string]$Query, [string]$Prefix) {
   $lines[0]
 }
 function Invoke-Fixture([string]$Name, [string]$Query, [int]$ExpectedCount) {
-  $payload = @{ query = $Query; subscriptions = @($Subscription); options = @{ resultFormat = 'objectArray' } } | ConvertTo-Json -Depth 30
-  for ($attempt = 0; $attempt -lt 6; $attempt++) {
-    $response = Invoke-AzRestMethod -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' -Payload $payload -ErrorAction Stop
-    if ($response.StatusCode -ne 429) { break }
-    Start-Sleep -Seconds (5 * ($attempt + 1))
-  }
-  if ($response.StatusCode -ne 200) { throw "$Name HTTP $($response.StatusCode): $($response.Content)" }
-  $body = $response.Content | ConvertFrom-Json -Depth 100
-  if ($body.resultTruncated -eq $true -or $body.resultTruncated -eq 'true' -or $body.'$skipToken') { throw "$Name returned incomplete results." }
-  $rows = @($body.data)
+  $result = Invoke-ArcGraphQuery -Query $Query -Subs $Subscription
+  if ($result.Truncated) { throw "$Name returned incomplete results." }
+  $rows = $result.Rows
   $failed = @($rows | Where-Object { $_.Passed -ne $true })
   if ($rows.Count -ne $ExpectedCount -or $failed.Count) {
     throw "$Name failed: expected $ExpectedCount rows, got $($rows.Count); $($failed | ConvertTo-Json -Depth 20 -Compress)"
@@ -146,19 +140,10 @@ foreach ($test in @(@{ Name = 'kpi-row0-tiles'; Count = 5 }, @{ Name = 'kpi-row1
   $query = $query.Replace('{SupportWindow}', '12').Replace('{AutoUpgradeTolerance}', '1').Replace('{Language}', 'EN')
   Invoke-Fixture "$($test.Name)-version-and-upgrade-counts" $query $test.Count
 }
-foreach ($test in @(
-  @{ Language = 'EN'; Expected = '7 days in the current state' },
-  @{ Language = 'PT'; Expected = '7 dias no estado atual' }
-)) {
-  $banner = Get-Query 'kpi-banner'
-  $query = @(
-    'resources | take 1 | project Total = 2, Offline = 1, MaxDays = 7'
-    $banner.Substring($banner.IndexOf('| extend Msg ='))
-    "| project Passed = Msg contains '$($test.Expected)'"
-  ) -join "`n"
-  Invoke-Fixture "banner-time-in-state-$($test.Language)" ($query.Replace('{Language}', $test.Language)) 1
-}
-
+$utc = [DateTime]::UtcNow
+$today = $utc.ToString('yyyy/MM/dd', [Globalization.CultureInfo]::InvariantCulture)
+$old = $utc.AddDays(-4).ToString('yyyy/MM/dd', [Globalization.CultureInfo]::InvariantCulture)
+$sqlHealthy = "SQL Server Extension Agent: Healthy; uploadStatus : OK; timestampUTC : $today, 00:00:00"
 $cases = @(
   @{ state = 'Succeeded'; message = '{"SystemErrors":[],"InstancesStatus":[{"Status":"Not Protected","Errors":["Worker failed"]}]}'; expected = 'Health warning' },
   @{ state = 'Succeeded'; message = 'prefix {"SystemErrors":[],"InstancesStatus":[{"Status":"Not Protected","Errors":["Worker failed"]}]} trailing text'; expected = 'Health warning' },
@@ -169,7 +154,13 @@ $cases = @(
   @{ state = 'Succeeded'; message = '{"SystemErrors":['; expected = 'Diagnostic review' },
   @{ state = 'Succeeded'; message = '{"UnknownSchema":true}'; expected = 'Diagnostic review' },
   @{ state = 'Succeeded'; message = '{"SystemErrors":[],"InstancesStatus":[{"Status":"Protected","Errors":[]}]}'; expected = 'Not assessed' },
-  @{ state = 'Succeeded'; message = ''; expected = 'Not assessed' }
+  @{ state = 'Succeeded'; message = ''; expected = 'Not assessed' },
+  @{ state = 'Succeeded'; message = 'Extension Message: Successfully completed'; expected = 'Not assessed' },
+  @{ type = 'WindowsAgent.SqlServer'; state = 'Succeeded'; message = $sqlHealthy; expected = 'Not assessed' },
+  @{ type = 'LinuxAgent.SqlServer'; state = 'Succeeded'; message = $sqlHealthy.Replace('Healthy', 'Unhealthy'); expected = 'Health warning'; reason = 'Extension agent status: Unhealthy' },
+  @{ type = 'WindowsAgent.SqlServer'; state = 'Succeeded'; message = $sqlHealthy.Replace($today, $old); expected = 'Health warning'; reason = 'Last upload:' },
+  @{ type = 'LinuxAgent.SqlServer'; state = 'Succeeded'; message = 'SQL Server Extension Agent: Healthy; uploadStatus : OK'; expected = 'Health warning'; reason = 'no timestamp' },
+  @{ type = 'WindowsAgent.SqlServer'; state = 'Succeeded'; message = $sqlHealthy + ' PurviewPlugin: {"status":"Failed"}'; expected = 'Diagnostic review'; reason = 'plugin reported' }
 )
 foreach ($name in 'ext-detail','ext-issues') {
   $extension = Get-Query $name
@@ -178,9 +169,9 @@ foreach ($name in 'ext-detail','ext-issues') {
   if ($start -lt 0 -or $end -lt 0) { throw "Diagnostic block not found: $name" }
   $query = @(
     Get-Source $cases
-    '| project _state = tostring(c.state), _msg = tostring(c.message), Expected = tostring(c.expected)'
+    '| project Extension = tostring(c.type), _state = tostring(c.state), _msg = tostring(c.message), Expected = tostring(c.expected), Reason = tostring(c.reason)'
     $extension.Substring($start, $end - $start)
-    '| project Expected, Actual = IssueCategory, Passed = Expected == IssueCategory'
+    '| project Expected, Actual = IssueCategory, Passed = Expected == IssueCategory and (isempty(Reason) or Issue contains Reason)'
   ) -join "`n"
   Invoke-Fixture "$name-functional-diagnostics" $query $cases.Count
 }
@@ -218,7 +209,7 @@ $paths = Get-Query 'upgrade-paths'
 $cases = @(
   @{ comparison = 'Ahead of reference'; below = 0; offline = 0; failed = 0; unknown = 0; expected = 'Ahead of reference; do not downgrade' },
   @{ comparison = 'Within configured window'; below = 1; offline = 0; failed = 0; unknown = 0; expected = 'Manual upgrade needed for minimum; verify OS-compatible version' },
-  @{ comparison = 'Within configured window'; below = 0; offline = 1; failed = 0; unknown = 0; expected = 'Restore connectivity; review local upgrade separately' },
+  @{ comparison = 'Within configured window'; below = 0; offline = 1; failed = 0; unknown = 0; expected = 'Verify Arc connection; review local upgrade separately' },
   @{ comparison = 'Within configured window'; below = 0; offline = 0; failed = 1; unknown = 0; expected = 'Investigate failed automatic upgrade' },
   @{ comparison = 'Within configured window'; below = 0; offline = 0; failed = 0; unknown = 1; expected = 'Verify automatic upgrade setting and prerequisites' },
   @{ comparison = 'Within configured window'; below = 0; offline = 0; failed = 0; unknown = 0; expected = 'Auto-upgrade enabled; verify prerequisites and monitor rollout' }
@@ -252,5 +243,41 @@ foreach ($test in @(
     Replace('{OsFilter}', "'$($test.OS)'").Replace('{StatusFilter}', "'$($test.State)'").Replace('{AutoUpgradeFilter}', "'$($test.Auto)'")
   $query += "`n| summarize Total = sum(Machines) | project Passed = Total == $($test.Expected)"
   Invoke-Fixture "extension-count-$($test.Name)" $query 1
+}
+
+$linkedTags = @{ ConnectorType = 'ConfigurationManager'; OnPremisesConnectorResourceId = 'fixture/connector' }
+$fixtures = @(
+  @{ name = 'inventory-awaiting'; tags = $linkedTags; p = @{ osType = 'windows'; status = 'AwaitingConnection'; agentUpgrade = @{ enableAutomaticUpgrade = $false } } },
+  @{ name = 'inventory-blank'; tags = $linkedTags; p = @{ osType = 'windows'; agentUpgrade = @{ enableAutomaticUpgrade = $false } } },
+  @{ name = 'linked-with-agent'; tags = $linkedTags; p = @{ osType = 'windows'; status = 'Connected'; agentVersion = '1.71.0'; agentUpgrade = @{ enableAutomaticUpgrade = $true } } },
+  @{ name = 'site-connector'; kind = 'ConfigManagerConnector'; tags = @{ ConnectorType = 'ConfigurationManager' }; p = @{ osType = 'windows'; status = 'Disconnected'; agentVersion = '1.71.0'; agentUpgrade = @{ enableAutomaticUpgrade = $true } } },
+  @{ name = 'status-unreported'; p = @{ osType = 'windows'; agentVersion = '1.71.0'; agentUpgrade = @{ enableAutomaticUpgrade = $true } } }
+)
+$fixtureSource = (Get-Source $fixtures) + @'
+
+| project id = strcat('fixture/', tostring(c.name)), name = tostring(c.name), properties = c.p, tags = c.tags, ['kind'] = tostring(c['kind']), subscriptionId = 'fixture', resourceGroup = 'fixture', location = 'fixture'
+'@
+$machineSource = [regex]::new("(?i)\Aresources\r?\n\| where type =~ 'microsoft\.hybridcompute/machines'")
+$fixtureParameters = @{
+  Language = 'EN'; FleetRef = 'windows|1071|1071|1071|1071|1071|1|,1071,'; IncludeFleetMax = 'No'
+  AnyOsTarget = '1.71'; LatestOverride = ''; MinAutoUpgradeVersion = '1.67'; SupportWindow = '12'
+  AutoUpgradeTolerance = '1'; SecurityFloorVersion = '1.61'
+  OsFilter = "'All'"; StatusFilter = "'All'"; SupportFilter = "'All'"; AutoUpgradeFilter = "'All'"
+}
+foreach ($test in @(
+  @{ Item = 'kpi-row0-tiles'; Name = 'inventory-only-excluded-from-agent-kpis'; Count = 1; Assertion = '| summarize Total = countif(Order == 1 and Value == 3), Connected = countif(Order == 6 and Value == 1), Offline = countif(Order == 13 and Value == 1) | project Passed = Total == 1 and Connected == 1 and Offline == 1' },
+  @{ Item = 'kpi-banner'; Name = 'inventory-only-reported-separately-en'; Count = 1; Assertion = "| project Passed = Msg contains 'Disconnected or expired: 1' and Msg contains 'Other or unreported status: 1' and Msg contains 'Configuration Manager inventory only: 2'" },
+  @{ Item = 'kpi-banner'; Name = 'inventory-only-reported-separately-pt'; Language = 'PT'; Count = 1; Assertion = "| project Passed = Msg contains 'Desconectados ou expirados: 1' and Msg contains 'Estado diferente ou não reportado: 1' and Msg contains 'Somente inventário do Configuration Manager: 2'" },
+  @{ Item = 'inventory'; Name = 'inventory-only-retained-without-upgrade-verdict'; Count = 5; Assertion = @'
+| project Server, Passed = case(Server startswith 'inventory-', AutoUpgrade == 'N/A' and UpgradeHealth == 'Inventory only' and VersionSource == 'Not reported' and Latest == '-' and ConnectionStatus == iff(Server == 'inventory-awaiting', 'AwaitingConnection', 'Not reported'), Server == 'linked-with-agent', AutoUpgrade == 'Enabled' and ConnectionStatus == 'Connected' and VersionSource == 'Azure Resource Graph', Server == 'site-connector', ConnectionStatus == 'Disconnected' and VersionSource == 'Azure Resource Graph', Server == 'status-unreported', ConnectionStatus == 'Not reported' and VersionSource == 'Azure Resource Graph', false)
+'@ }
+)) {
+  $query = $machineSource.Replace((Get-Query $test.Item), $fixtureSource, 1)
+  foreach ($parameter in $fixtureParameters.Keys) {
+    $value = if ($parameter -eq 'Language' -and $test.Language) { $test.Language } else { $fixtureParameters[$parameter] }
+    $query = $query.Replace("{$parameter}", $value)
+  }
+  if ($query -match '\{[A-Za-z][A-Za-z0-9_]*\}') { throw "Unresolved parameter in $($test.Item) fixture: $($Matches[0])" }
+  Invoke-Fixture $test.Name ($query + "`n" + $test.Assertion) $test.Count
 }
 Write-Host "All $script:caseCount anonymous semantic cases passed. This does not validate portal rendering or official support."

@@ -54,6 +54,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$querySupportPath = Join-Path $PSScriptRoot 'ArcQuerySupport.ps1'
+. $querySupportPath
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $wb = Get-Content -Raw -Path $WorkbookPath -Encoding utf8 | ConvertFrom-Json -Depth 100
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
@@ -102,54 +104,26 @@ function Expand-Tokens {
   })
 }
 
-function Invoke-WithRetry {
-  param([scriptblock]$Action)
-  $n429 = 0; $attempt = 0
-  while ($true) {
-    try { return [pscustomobject]@{ Ok = $true; Value = (& $Action); N429 = $n429; Error = $null } }
-    catch {
-      $msg = $_.Exception.Message
-      $throttled = $msg -match '429|TooManyRequests|throttl|RateLimit'
-      if ($throttled) { $n429++ }
-      $attempt++
-      if ($throttled -and $attempt -le $MaxRetries) {
-        $wait = 0
-        if ($msg -match 'Retry-After\D+(\d+)') { $wait = [int]$Matches[1] }
-        if ($wait -le 0) { $wait = [math]::Min(30, [math]::Pow(2, $attempt)) }
-        Start-Sleep -Seconds $wait
-        continue
-      }
-      return [pscustomobject]@{ Ok = $false; Value = $null; N429 = $n429; Error = $msg }
-    }
+function Get-ArgOperatorLimitError {
+  param([string]$Query)
+  # Mask KQL strings and line comments before counting operators, including leading and nested unions.
+  $nonCode = @'
+(?x) ```[\s\S]*?``` | ~~~[\s\S]*?~~~ | @'(?:''|[^'])*' | @"(?:""|[^"])*"
+    | '(?:\\[\s\S]|[^'\\])*' | "(?:\\[\s\S]|[^"\\])*" | //[^\r\n]*
+'@
+  $bare = [regex]::Replace($Query, $nonCode, {
+    param($match)
+    if ($match.Value.StartsWith('//')) { ' ' } else { '""' }
+  })
+  $joinsAndUnions = [regex]::Matches($bare, '(?i)(?:^|[|(;])\s*(?:join|union)\b').Count
+  $expands = [regex]::Matches($bare, '(?i)\|\s*mv-expand\b').Count
+  if ($joinsAndUnions -gt 3 -or $expands -gt 3) {
+    "ARG operator limit exceeded: join/union=$joinsAndUnions, mv-expand=$expands (max 3 each)."
   }
 }
 
-function Invoke-Arg {
-  param([string]$Query, [string[]]$Subs)
-  $all = @(); $skip = $null; $truncated = $false; $seen = @{}
-  do {
-    $options = @{ '$top' = [math]::Min(1000, 10000 - $all.Count); resultFormat = 'objectArray' }
-    if ($skip) { $options.'$skipToken' = $skip }
-    $request = @{ query = $Query; options = $options }
-    if ($Subs) { $request.subscriptions = @($Subs) }
-    $response = Invoke-AzRestMethod -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' -Payload ($request | ConvertTo-Json -Depth 10) -ErrorAction Stop
-    if ($response.StatusCode -ne 200) { throw "ARG HTTP $($response.StatusCode): $($response.Content)" }
-    $r = $response.Content | ConvertFrom-Json -Depth 100
-    if ($null -eq $r.count -or $null -eq $r.totalRecords -or $null -eq $r.data) { throw 'ARG response is missing count, totalRecords or data.' }
-    $all += @($r.data)
-    $skip = [string]$r.'$skipToken'
-    $more = $r.resultTruncated -eq $true -or $r.resultTruncated -eq 'true' -or [long]$r.totalRecords -gt $all.Count -or [bool]$skip
-    if ($all.Count -ge 10000 -or ($more -and -not $skip)) { $truncated = $more; break }
-    if ($skip) {
-      if ($seen.ContainsKey($skip)) { throw 'ARG returned a repeated continuation token.' }
-      $seen[$skip] = $true
-    }
-  } while ($skip)
-  [pscustomobject]@{ Rows = $all; Truncated = $truncated }
-}
-
 function Invoke-ArmQuery {
-  param([string]$Json)
+  param([string]$Json, [int]$MaxRetries, [ref]$Throttles)
   $q = $Json | ConvertFrom-Json -Depth 50
   if ($q.method -notin @('GET', 'GETARRAY')) { throw "Unsupported read-only ARM method: $($q.method)" }
   $qs = ($q.urlParams | ForEach-Object { "$($_.key)=$($_.value)" }) -join '&'
@@ -158,8 +132,7 @@ function Invoke-ArmQuery {
   do {
     if ($seen.ContainsKey($path)) { throw 'ARM returned a repeated continuation link.' }
     $seen[$path] = $true
-    $resp = Invoke-AzRestMethod -Method GET -Path $path -ErrorAction Stop
-    if ($resp.StatusCode -ne 200) { throw "HTTP $($resp.StatusCode) $($resp.Content)" }
+    $resp = Invoke-ArcReadRequest -Method GET -Path $path -MaxRetries $MaxRetries -Throttles $Throttles
     $body = $resp.Content | ConvertFrom-Json -Depth 100
     $pages += $body
     $next = if ($body.nextLink) { [string]$body.nextLink } else { [string]$body.'@odata.nextLink' }
@@ -201,6 +174,18 @@ function Invoke-ArmQuery {
   @($out)
 }
 
+function Invoke-WorkbookQuery {
+  param([string]$Text, [bool]$IsArm, [string[]]$Subs, [int]$MaxRetries)
+  $n429 = 0
+  try {
+    $value = if ($IsArm) { Invoke-ArmQuery -Json $Text -MaxRetries $MaxRetries -Throttles ([ref]$n429) }
+    else { Invoke-ArcGraphQuery -Query $Text -Subs $Subs -RowLimit 10000 -MaxRetries $MaxRetries -Throttles ([ref]$n429) }
+    [pscustomobject]@{ Ok = $true; Value = $value; N429 = $n429; Error = $null }
+  } catch {
+    [pscustomobject]@{ Ok = $false; Value = $null; N429 = $n429; Error = $_.Exception.Message }
+  }
+}
+
 function Format-ParamValue {
   param($Param, [string[]]$Values)
   $quote = if ($Param.quote) { [string]$Param.quote } else { '' }
@@ -237,14 +222,21 @@ function Invoke-ParameterQuery {
       Error = $(if ($skipped) { '' } else { "Unresolved parameter tokens: $($unresolved -join ' ')" })
     }
   }
+  $isArm = $Param.queryType -eq 12
+  if (-not $isArm) {
+    $limitError = Get-ArgOperatorLimitError $query
+    if ($limitError) { return [pscustomobject]@{ Ok = $false; Value = $null; N429 = 0; Error = $limitError } }
+  }
   $key = "parameter|$($Param.queryType)|$($Subs -join ',')|$query"
   if ($CacheQueries -and $queryCache.ContainsKey($key)) { return $queryCache[$key] }
-  $result = if ($Param.queryType -eq 12) { Invoke-WithRetry { Invoke-ArmQuery -Json $query } }
-  else {
-    Invoke-WithRetry {
-      $r = Invoke-Arg -Query $query -Subs $Subs
-      if ($r.Truncated) { throw "Incomplete ARG parameter result: $($Param.name)" }
-      $r.Rows
+  $result = Invoke-WorkbookQuery -Text $query -IsArm $isArm -Subs $Subs -MaxRetries $MaxRetries
+  if ($result.Ok -and -not $isArm) {
+    if ($result.Value.Truncated) {
+      $result.Ok = $false
+      $result.Error = "Incomplete ARG parameter result: $($Param.name)"
+      $result.Value = $null
+    } else {
+      $result.Value = $result.Value.Rows
     }
   }
   if ($CacheQueries -and $result.Ok) { $queryCache[$key] = $result }
@@ -311,12 +303,9 @@ function Invoke-OneItem {
   $rec = [ordered]@{ Scenario = $Scenario; Tab = $Tab; Item = $name; Kind = $(if ($isArm) { 'ARM' } else { 'ARG' }); QueryChars = $q.Length
                      Status = 'Skipped'; Rows = $null; Truncated = $false; DurationMs = 0; N429 = 0; CacheHit = $false; Unresolved = ($unresolved -join ' '); Error = '' }
   if (-not $isArm) {
-    # ARG allows 3 join and 3 mv-expand operators per query by default (Microsoft Learn: Resource Graph query language limits).
-    $bare = [regex]::Replace($q, "'[^']*'", "''")
-    $joins = ([regex]::Matches($bare, '\|\s*join\b')).Count
-    $expands = ([regex]::Matches($bare, '\|\s*mv-expand\b')).Count
-    if ($joins -gt 3 -or $expands -gt 3) {
-      $rec.Status = 'FAILED'; $rec.Error = "ARG operator limit exceeded: join=$joins, mv-expand=$expands (max 3 each)."
+    $limitError = Get-ArgOperatorLimitError $q
+    if ($limitError) {
+      $rec.Status = 'FAILED'; $rec.Error = $limitError
       $results.Add([pscustomobject]$rec); return
     }
   }
@@ -324,7 +313,7 @@ function Invoke-OneItem {
   $key = "$isArm|$($Subs -join ',')|$q"
   if ($CacheQueries -and $queryCache.ContainsKey($key)) { $res = $queryCache[$key]; $rec.CacheHit = $true }
   else {
-    $res = if ($isArm) { Invoke-WithRetry { Invoke-ArmQuery -Json $q } } else { Invoke-WithRetry { Invoke-Arg -Query $q -Subs $Subs } }
+    $res = Invoke-WorkbookQuery -Text $q -IsArm $isArm -Subs $Subs -MaxRetries $MaxRetries
     if ($CacheQueries -and $res.Ok) { $queryCache[$key] = $res }
   }
   $sw.Stop(); $rec.DurationMs = [int]$sw.ElapsedMilliseconds; $rec.N429 = $res.N429
@@ -360,10 +349,11 @@ function Invoke-Tab {
     $items = @(
       foreach ($q in $queue) {
         $text = Expand-Tokens $q.Item.content.query $P
-        if ($text -match '\{([A-Za-z][A-Za-z0-9_]*)\}') {
+        $isArm = $q.Item.content.queryType -eq 12
+        if ($text -match '\{([A-Za-z][A-Za-z0-9_]*)\}' -or (-not $isArm -and (Get-ArgOperatorLimitError $text))) {
           [void](Invoke-OneItem -Tab $Tab -Item $q.Item -P $P -Subs $Subs -Scenario ($Scenario + '|burst'))
         } else {
-          [pscustomobject]@{ Name = $q.Item.name; IsArm = ($q.Item.content.queryType -eq 12); Text = $text }
+          [pscustomobject]@{ Name = $q.Item.name; IsArm = $isArm; Text = $text }
         }
       }
     )
@@ -371,12 +361,13 @@ function Invoke-Tab {
     $tok = (Get-AzAccessToken -ResourceUrl 'https://management.azure.com').Token
     if ($tok -is [securestring]) { $tok = [System.Net.NetworkCredential]::new('', $tok).Password }
     Write-Host ("  burst on tab {0}: {1} queries at the same time" -f $Tab, $items.Count)
-    $definitions = foreach ($name in 'Invoke-Arg','Invoke-ArmQuery','Invoke-WithRetry') {
+    $definitions = foreach ($name in 'Invoke-ArmQuery','Invoke-WorkbookQuery') {
       "function $name { $((Get-Item "function:$name").Definition) }"
     }
     $definitions = $definitions -join "`n"
     $out = $items | ForEach-Object -ThrottleLimit $ThrottleLimit -Parallel {
       $it = $_; $token = $using:tok; $subs = $using:Subs; $MaxRetries = $using:MaxRetries
+      . $using:querySupportPath
       . ([scriptblock]::Create($using:definitions))
       function Invoke-AzRestMethod {
         param($Method, $Path, $Payload, $ErrorAction)
@@ -387,14 +378,10 @@ function Invoke-Tab {
         }
         if ($Payload) { $arguments.Body = $Payload; $arguments.ContentType = 'application/json' }
         $response = Invoke-WebRequest @arguments
-        if ([int]$response.StatusCode -eq 429) {
-          $retry = [string]($response.Headers['Retry-After'] | Select-Object -First 1)
-          throw "HTTP 429 Retry-After: $retry"
-        }
-        [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = [string]$response.Content }
+        [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = [string]$response.Content; Headers = $response.Headers }
       }
       $sw = [Diagnostics.Stopwatch]::StartNew()
-      $res = if ($it.IsArm) { Invoke-WithRetry { Invoke-ArmQuery $it.Text } } else { Invoke-WithRetry { Invoke-Arg $it.Text $subs } }
+      $res = Invoke-WorkbookQuery -Text $it.Text -IsArm $it.IsArm -Subs $subs -MaxRetries $MaxRetries
       $status = 'FAILED'; $rows = $null; $truncated = $false; $err = $res.Error
       if ($res.Ok) {
         $rows = if ($it.IsArm) { @($res.Value).Count } else { @($res.Value.Rows).Count }
@@ -420,6 +407,18 @@ if (-not $DryRun) {
 } else { if (-not $Subscriptions) { $Subscriptions = @('00000000-0000-0000-0000-000000000000') } }
 
 $flat = @(Get-Flat -Items $wb.items)
+if ($DryRun) {
+  foreach ($parameterItem in ($flat | Where-Object { $_.Item.type -eq 9 })) {
+    foreach ($prm in $parameterItem.Item.content.parameters) {
+      if (-not $prm.query -or $prm.queryType -eq 12 -or $SetParam.ContainsKey($prm.name)) { continue }
+      $limitError = Get-ArgOperatorLimitError $prm.query
+      if ($limitError) {
+        $failure = [pscustomobject]@{ N429 = 0; Error = $limitError }
+        Add-ParameterIssue -Param $prm -Result $failure -Tab $parameterItem.Tab -Scenario 'parameters'
+      }
+    }
+  }
+}
 $selectionParameters = @{}
 foreach ($query in ($flat | Where-Object { $_.Item.type -eq 3 })) {
   $content = $query.Item.content
@@ -472,7 +471,10 @@ if ($FilterCombos -ne 'None') {
 if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
-    $drillResult = Invoke-Arg -Query (Expand-Tokens $extItem.content.query $base.P) -Subs $Subscriptions
+    $drillQuery = Expand-Tokens $extItem.content.query $base.P
+    $limitError = Get-ArgOperatorLimitError $drillQuery
+    if ($limitError) { throw $limitError }
+    $drillResult = Invoke-ArcGraphQuery -Query $drillQuery -Subs $Subscriptions -RowLimit 10000 -MaxRetries $MaxRetries
     if ($drillResult.Truncated) { throw 'Incomplete extension selection list.' }
     $rows = $drillResult.Rows | Select-Object -First $ExtensionDrill
     foreach ($r in $rows) {
@@ -525,6 +527,6 @@ if ($bad.Count) {
   Write-Host ($bad | Select-Object Scenario, Tab, Kind, Item, Status, Unresolved, Error | Format-List | Out-String) -ForegroundColor Red
 } else { Write-Host 'No failed queries or parameter failures.' -ForegroundColor Green }
 $t429 = ($all | Measure-Object N429 -Sum).Sum
-Write-Host "Total 429 responses observed: $t429  (0 expected for -Burst per tab; if > 0 reduce queries per tab or stagger)"
+Write-Host "Total 429 responses in report rows: $t429  (includes any cache hits; reduce concurrency if throttled)"
 if ($bad.Count) { exit 1 }
 exit 0
