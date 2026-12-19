@@ -1,17 +1,18 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.2
-    (compact EN-US and PT-BR templates), plus an offline step that
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.3
+    (compact EN-US and PT-BR templates; the reviewed v1.0.2 templates remain accepted), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.2, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.3 or the historical v1.0.2, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
-    The inventory has 368 query
-    definitions (351 panel + 17 parameter) and 3 metrics items in both languages.
+    The v1.0.3 inventory has 376 query
+    definitions (355 panel + 21 parameter) and 3 metrics items in both languages (v1.0.2: 351 + 17; 3 metrics
+    each).
 
     Omitting -Execute plans offline: no Azure module, network or live data. It writes plan.json + inventory.csv.
     -Execute is opt-in and performs only read requests through one policy gate:
@@ -48,8 +49,43 @@
 
     Outputs stay local and private (directory created with owner-only permissions; UNC, OneDrive and
     Cloud Shell clouddrive paths are refused). Per unit: CSV + JSON; plus manifest.json and summary.csv
-    with explicit states: ok, empty, partial, denied, error-*, blocked-*, skipped-*, needs-selection.
+    with explicit states: ok, empty, partial, denied, error-*, blocked-*, skipped-*, needs-selection,
+    not-applicable-selection, not-applicable-no-candidate.
     "empty" means the request succeeded with zero rows; it is not proof of absence.
+    "not-applicable-selection": an exporter-chosen selection variant is a combination the workbook does not
+    show (for example the subscription-wide live Activity Log for a resource-group row, or the resource-group
+    panel for the "(todos)" row). "not-applicable-no-candidate": the selection source was read completely and
+    has no selectable row (for example no AKS cluster for the AKS detail). Neither is a failure or a zero.
+    Throttling: requests are sequential. HTTP 429/503 are retried at most 3 times per
+    request after waiting for the service headers (Retry-After; Resource Graph x-ms-user-quota-resets-after;
+    Cost Management x-ms-ratelimit-microsoft.costmanagement-*-retry-after and
+    x-ms-ratelimit-microsoft.consumption-retry-after: the largest one) plus a small jitter; 400/401/403/404
+    are never retried; a transport failure (HTTP 599) is retried once after 5 seconds. Each wait is capped at
+    120 seconds and the run has a 900-second retry-wait budget. Resource Graph waits for the quota reset when
+    x-ms-user-quota-remaining reaches 0. Cost Management calls are spaced at least 3 seconds apart, and 20
+    seconds apart for the same scope when the service returns no remaining-quota header; when a
+    x-ms-ratelimit-remaining-microsoft.costmanagement-* header reaches 0 the next call to that scope waits for
+    its retry-after (60 seconds if none). These spacings are exporter heuristics, not Microsoft values (the
+    Query API documents QPU quotas per tenant). Logs stay under 200 requests per 30 seconds and the Activity
+    Log under 50 per 30 seconds (Azure Monitor service limits).
+    Resource Graph scope: a request with more than 1,000 subscriptions is never sent (state
+    blocked-scope-too-large; batching would change summarize/dcount totals), and a response with
+    x-ms-tenant-subscription-limit-hit = true is recorded as partial.
+    Each manifest entry records retries,
+    retryWaitSeconds, paceWaitSeconds and throttleSource (arg, arm, cost, logs, transport); a request still
+    throttled after the retries ends as error-throttled.
+    At the end of an Execute run, rerun-incompletos.txt (private output directory, also inside the ZIP) holds
+    the command that re-runs only the units that ended error-throttled, error-service, error-timeout or
+    partial, with the same scope, period, language and options and -Include; it is also printed.
+    CSV formula neutralization (exporter 1.0.3+): a CSV opened directly in a spreadsheet can evaluate a
+    cell as a formula. Every CSV value (data/*.csv, summary.csv, inventory.csv) whose first character is
+    = + - @ TAB CR (also full-width = + - @) or an apostrophe gets one leading apostrophe. The prefix is
+    reversible (remove exactly one leading apostrophe). data/*.json keep the raw values and are the
+    authoritative evidence. Each manifest entry records csvNeutralizedCells for its CSV, and the manifest
+    has a top-level csvFormulaNeutralization statement with per-file counts. -PrepareExcel removes the
+    prefix (and refuses values that are not in the neutralized form) before writing text-only cells.
+    Logs results are mapped by column name from the PrimaryResult table; rows whose width differs from
+    the column list are an error-response, and a partial error is "partial" even with zero rows.
     "partial" means incomplete source results (e.g. a cap or a failed page); sampling
     is separately marked by clippedAfterFetch. Denied/error/blocked/skipped are not empty.
     To compare in the portal, use the same language, subscriptions, workspace, time
@@ -94,7 +130,11 @@
     Logs return up to the service limits; the entry notes record the removal. That is the
     only query change. Other row operators (top N by, take N for charts and tiles) keep their
     meaning, and metric split limits are unchanged. Logs have no continuation for this query
-    API. No temporal partitioning or selection expansion. Without -MaxRequests, -Full uses a
+    API. No selection expansion. Temporal partitioning only for the change-history panels with the fixed
+    window (HistInicio/HistFim): if Resource Graph reports truncation without a continuation token, the same
+    window is split into UTC days (a day that still truncates into 6-hour windows, once), merged,
+    de-duplicated by full row and compared with the matching *_tot count (numeric Linhas column); equal counts
+    give "ok" with a note, otherwise the entry stays "partial" with the gap. Without -MaxRequests, -Full uses a
     request budget of 5000.
     The request budget, throttling, scope and authorization checks still apply. Large
     result sets can require substantial local memory and disk.
@@ -129,13 +169,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.2 (default and only value). Selects the reviewed v1.0.2 template for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.3 (default) or 1.0.2. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json. A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json (and the historical v1.0.2 pair). A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -165,9 +205,8 @@
     and rowsWritten is what reaches disk. Template-native and service limits remain in place.
 .PARAMETER MaxRequests
     Request budget for the run, excluding bounded retries. Default 1500 (5000 with -Full).
-    Resource Graph requests also respect the x-ms-user-quota-remaining and
-    x-ms-user-quota-resets-after headers; HTTP 429/503 are retried up to 5 times, honoring
-    Retry-After (at most 60 seconds per wait).
+    Throttling waits, pacing and retries are described in DESCRIPTION (at most 3 retries per request,
+    120 seconds per wait, 900 seconds of retry waits per run).
 .PARAMETER Include
     Wildcard filter on unit names (data units only; parameter queries always run).
 .PARAMETER Kind
@@ -178,29 +217,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.2 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.3 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.2 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.3 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.2.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -209,7 +248,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.2')][string]$Release = '1.0.2',
+    [ValidateSet('1.0.3', '1.0.2')][string]$Release = '1.0.3',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -236,16 +275,49 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.2'
+$script:ExporterVersion = '1.0.3'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
-# Reviewed compact templates (file name -> SHA-256).
+# Reviewed compact templates (file name -> approved SHA-256): the released v1.0.3 pair and the published v1.0.2 pair.
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json' = '23c02f2985b3c4740a024e71d8303b78cf0fdf516c57e30343a13903a5734ef1'
-    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json' = '8b901f4a08c3dd662e8ed8fa6332d041d0069a9e1ed235442b0ebc7ecd9abbb3'
+    'azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json' = @('136573c492f8840d1b92d0126cd24b2638792ddeebf55fc1244118f058be15fc')
+    'azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json' = @('d8abf02b3384e870b0d2f708ad484dd8de52a969aa8891ac7a57066a7459cbe1')
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-en-us.json' = @('23c02f2985b3c4740a024e71d8303b78cf0fdf516c57e30343a13903a5734ef1')
+    'azure-security-posture-and-exposure-workbook-v1.0.2-compact-pt-br.json' = @('8b901f4a08c3dd662e8ed8fa6332d041d0069a9e1ed235442b0ebc7ecd9abbb3')
 }
-# Static inventory of the reviewed compact templates (asserted by -SelfTest).
-$script:ExpectedInventory = [ordered]@{ ARG = 271; Logs = 58; ARM = 22; Metrics = 3; ParamQuery = 17 }
+# Static inventory of the reviewed compact templates per release (asserted by -SelfTest).
+$script:ExpectedInventoryByRelease = @{
+    '1.0.2' = [ordered]@{ ARG = 271; Logs = 58; ARM = 22; Metrics = 3; ParamQuery = 17 }
+    '1.0.3' = [ordered]@{ ARG = 272; Logs = 58; ARM = 25; Metrics = 3; ParamQuery = 21 }
+}
+$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.3']
+# Per-SHA inventory overrides for reviewed templates whose inventory differs from their release (none in this release).
+$script:ExpectedInventoryBySha = @{}
+# Informational only (written to manifest.json as exporterRevision; nothing reads it back): the released build of
+# this exporter version. Candidate builds carried r-labels.
+$script:ExporterRevision = '1.0.3'
+# Retry and pacing policy. Microsoft documents Query API throttling by QPU quotas per tenant and the
+# x-ms-ratelimit-microsoft.costmanagement-qpu-* headers (cost-management-billing/costs/manage-automation), but no
+# per-call spacing: CostScopeSpacingSeconds (used when no remaining-quota header is returned), CostAnySpacingSeconds
+# and CostResetSeconds are exporter heuristics, not Microsoft values.
+$script:RetryPolicy = @{ MaxRetries = 3; MaxWaitSeconds = 120; RunWaitBudgetSeconds = 900; TransportRetries = 1; TransportBackoffSeconds = 5
+    CostScopeSpacingSeconds = 20; CostAnySpacingSeconds = 3; CostResetSeconds = 60
+    LogsMaxRequests = 200; LogsWindowSeconds = 30; ActivityLogMaxRequests = 50; ActivityLogWindowSeconds = 30 }
+$script:WaitScaleMs = 1000
+# Fixed change-history window (hidden ARG parameters of the reviewed templates).
+$script:WindowStartParam = 'HistInicio'
+$script:WindowEndParam = 'HistFim'
+# Final states listed in rerun-incompletos.txt (not blocked-scope-widening, not not-applicable-*).
+$script:RerunStates = @('error-throttled', 'error-service', 'error-timeout', 'partial')
+# Logs partial whose only cause is union isfuzzy skipping tables the workspace does not have (not a truncation; a
+# re-run cannot change it, so rerun-incompletos.txt leaves it out).
+$script:LogsMissingTablesPrefix = 'Logs partial result: union isfuzzy skipped tables not present in this workspace: '
+# Logs queries that can reach other workspaces, apps or clusters are blocked (blocked-cross-scope); -SelfTest scans the
+# reviewed templates with the same expression so display text cannot trip it.
+$script:CrossScopeRx = '(?i)\b(workspace|app|adx|arg|cluster|externaldata|external_table)\s*\('
+# CSV formula neutralization: leading characters a spreadsheet can evaluate (OWASP CSV injection: = + - @ TAB CR,
+# plus the full-width forms) and the apostrophe itself, so the one-apostrophe prefix stays reversible.
+$script:CsvRiskyLead = [char[]]@([char]'=', [char]'+', [char]'-', [char]'@', [char]9, [char]13, [char]"'", [char]0xFF1D, [char]0xFF0B, [char]0xFF0D, [char]0xFF20)
 
 $script:GuidRx = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 $script:ArmCharsRx = '^/[A-Za-z0-9/._()\-]+$'
@@ -298,6 +370,25 @@ function ConvertTo-WbScalarString($Value) {
 }
 
 function Get-WbSafeName([string]$Name) { return ($Name -replace '[^A-Za-z0-9_\-]', '_') }
+
+function ConvertTo-WbCsvCell([string]$Value, $Counter) {
+    # One leading apostrophe makes a spreadsheet keep the text; JSON output keeps the raw value.
+    if ([string]::IsNullOrEmpty($Value)) { return $Value }
+    if ([System.Array]::IndexOf($script:CsvRiskyLead, $Value[0]) -ge 0) { $Counter.n++; return "'" + $Value }
+    return $Value
+}
+
+function ConvertTo-WbCompactJson([string]$Text) {
+    # Validate and compact without re-typing values (ISO dates stay byte-identical strings).
+    $doc = [System.Text.Json.JsonDocument]::Parse($Text)
+    $ms = [System.IO.MemoryStream]::new()
+    try {
+        $wr = [System.Text.Json.Utf8JsonWriter]::new($ms, [System.Text.Json.JsonWriterOptions]::new())
+        try { $doc.WriteTo($wr); $wr.Flush() } finally { $wr.Dispose() }
+        return [System.Text.Encoding]::UTF8.GetString($ms.ToArray())
+    }
+    finally { $ms.Dispose(); $doc.Dispose() }
+}
 #endregion
 
 #region ---------- JSONPath subset (workbook ARM transformers) ----------
@@ -408,12 +499,14 @@ function Get-WbTemplate([string]$Path) {
     $bytes = [System.IO.File]::ReadAllBytes($full)
     $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
     $name = [System.IO.Path]::GetFileName($full)
-    $reviewed = $script:ReviewedTemplates.ContainsKey($name) -and $script:ReviewedTemplates[$name] -eq $sha
-    $anyReviewed = $script:ReviewedTemplates.Values -contains $sha
-    $canonical = if ($anyReviewed) { @($script:ReviewedTemplates.Keys | Where-Object { $script:ReviewedTemplates[$_] -eq $sha } | Sort-Object)[0] }
+    $reviewed = $script:ReviewedTemplates.ContainsKey($name) -and (@($script:ReviewedTemplates[$name]) -ccontains $sha)
+    $canonical = $script:ReviewedTemplates.Keys | Where-Object { (@($script:ReviewedTemplates[$_]) -ccontains $sha) } | Sort-Object | Select-Object -First 1
+    $anyReviewed = [bool]$canonical
     if ($anyReviewed -and -not $reviewed) { $name = $canonical + ' (renamed copy)' }
     $json = ConvertFrom-Json -InputObject ([System.Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)) -AsHashtable -Depth 200
     $identity = if ($anyReviewed -and $canonical -match '-workbook-v([0-9]+\.[0-9]+\.[0-9]+)-compact-(en-us|pt-br)\.json$') { @{ Release = $Matches[1]; Language = $Matches[2] } }
+    if ($identity -and $script:ExpectedInventoryByRelease.ContainsKey($identity.Release)) { $script:ExpectedInventory = $script:ExpectedInventoryByRelease[$identity.Release] }
+    if ($script:ExpectedInventoryBySha.ContainsKey($sha)) { $script:ExpectedInventory = $script:ExpectedInventoryBySha[$sha] }
     return @{ Path = $full; Name = $name; Sha256 = $sha; Reviewed = $anyReviewed; Json = $json; Identity = $identity }
 }
 
@@ -428,6 +521,18 @@ function Get-WbTokenNames([string]$Text, $Known) {
         }
     }
     return @{ Names = @($found); Formatted = @($formatted) }
+}
+
+function Add-WbExport($Model, [string]$Param, [string]$Source, [string]$Field, $Default) {
+    # Several grids can export the same parameter (for example the previous-month cost twins, shown one at a
+    # time). The first definition stays canonical; later grids with the same field are alternative row sources.
+    if ($Model.Exports.Contains($Param)) {
+        $ex = $Model.Exports[$Param]
+        if ($ex.Field -ceq $Field) { $ex.Sources.Add($Source) } else { $ex.Conflicts.Add($Source) }
+        return
+    }
+    $src = New-WbList; $src.Add($Source)
+    $Model.Exports[$Param] = @{ Name = $Param; Source = $Source; Sources = $src; Conflicts = (New-WbList); Field = $Field; Default = $Default; Class = 'export' }
 }
 
 function Add-WbNodes {
@@ -461,10 +566,10 @@ function Add-WbNodes {
                 $node.Kind = switch ($qt) { 0 { 'Logs' } 1 { 'ARG' } 12 { 'ARM' } default { 'Unsupported' } }
                 $efn = Get-WbKey $content 'exportFieldName'
                 $epn = Get-WbKey $content 'exportParameterName'
-                if ($efn -and $epn) { $Model.Exports[[string]$epn] = @{ Name = [string]$epn; Source = $name; Field = [string]$efn; Default = (Get-WbKey $content 'exportDefaultValue'); Class = 'export' } }
+                if ($efn -and $epn) { Add-WbExport $Model ([string]$epn) $name ([string]$efn) (Get-WbKey $content 'exportDefaultValue') }
                 foreach ($ep in @(Get-WbKey $content 'exportedParameters')) {
                     if ($null -eq $ep) { continue }
-                    $Model.Exports[[string]$ep['parameterName']] = @{ Name = [string]$ep['parameterName']; Source = $name; Field = [string]$ep['fieldName']; Default = (Get-WbKey $ep 'defaultValue'); Class = 'export' }
+                    Add-WbExport $Model ([string]$ep['parameterName']) $name ([string]$ep['fieldName']) (Get-WbKey $ep 'defaultValue')
                 }
             }
             10 { $node.Kind = 'Metrics' }
@@ -716,18 +821,174 @@ function Get-WbToken([string]$Resource) {
     return $tok
 }
 
-# Resource Graph returns the user quota in every response; wait for the reset instead of drawing a 429.
-function Wait-WbArgQuota($Headers) {
-    try {
-        $left = @($Headers['x-ms-user-quota-remaining'])[0]
-        $reset = @($Headers['x-ms-user-quota-resets-after'])[0]
-        if ($null -eq $left -or [int]$left -gt 1) { return }
-        $wait = 5
-        $ts = [timespan]::Zero
-        if ($reset -and [timespan]::TryParse([string]$reset, [ref]$ts)) { $wait = [math]::Ceiling($ts.TotalSeconds) }
-        Start-Sleep -Seconds ([int][math]::Min(60, [math]::Max(1, $wait)))
+# Retry and pacing. Requests are sequential. Waits honour the service headers; every wait is
+# capped and the run has a retry-wait budget, so a throttled run ends as error-throttled instead of hanging.
+function Get-WbNow { return [datetime]::UtcNow.AddSeconds($script:ClockOffset) }
+
+function Get-WbHeader($Headers, [string]$Name) {
+    if ($null -eq $Headers) { return $null }
+    foreach ($k in @($Headers.Keys)) {
+        if ([string]$k -ieq $Name) { $v = @($Headers[$k]) | Select-Object -First 1; if ($null -ne $v) { return [string]$v } }
     }
-    catch { }
+    return $null
+}
+
+function ConvertTo-WbSeconds([string]$Value) {
+    # Seconds (Retry-After, Cost Management *-retry-after) or hh:mm:ss (Resource Graph x-ms-user-quota-resets-after).
+    if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
+    $v = $Value.Trim(); $d = 0.0
+    if ([double]::TryParse($v, [System.Globalization.NumberStyles]::Float, [cultureinfo]::InvariantCulture, [ref]$d)) { return [math]::Max(0.0, $d) }
+    $ts = [timespan]::Zero
+    if ($v -match '^\d+:\d{2}:\d{2}(\.\d+)?$' -and [timespan]::TryParse($v, [cultureinfo]::InvariantCulture, [ref]$ts)) { return [math]::Max(0.0, $ts.TotalSeconds) }
+    $dt = [datetimeoffset]::MinValue
+    if ([datetimeoffset]::TryParse($v, [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$dt)) { return [math]::Max(0.0, ($dt.UtcDateTime - [datetime]::UtcNow).TotalSeconds) }
+    return $null
+}
+
+function Get-WbThrottleSource([string]$Target) {
+    switch ($Target) { 'arg' { return 'arg' } 'cost' { return 'cost' } 'cost-mg' { return 'cost' } 'logs' { return 'logs' } default { return 'arm' } }
+}
+
+function Get-WbRetryAfter([string]$Source, $Headers) {
+    # Largest wait the service asked for (seconds), or $null when no applicable header is present.
+    $vals = New-WbList
+    $ra = ConvertTo-WbSeconds (Get-WbHeader $Headers 'Retry-After'); if ($null -ne $ra) { $vals.Add($ra) }
+    if ($null -ne $Headers) {
+        foreach ($k in @($Headers.Keys)) {
+            $name = ([string]$k).ToLowerInvariant()
+            $hit = ($Source -eq 'cost' -and $name -match '^x-ms-ratelimit-microsoft\.(costmanagement|consumption)-(.+-)?retry-after$') -or ($Source -eq 'arg' -and $name -eq 'x-ms-user-quota-resets-after')
+            if ($hit) { $s = ConvertTo-WbSeconds (Get-WbHeader $Headers $name); if ($null -ne $s) { $vals.Add($s) } }
+        }
+    }
+    if ($vals.Count -eq 0) { return $null }
+    return [double](($vals | Measure-Object -Maximum).Maximum)
+}
+
+function Get-WbCostScope([string]$Uri) { return (([uri]$Uri).AbsolutePath.ToLowerInvariant() -replace '/providers/microsoft\.costmanagement/query$', '') }
+
+function Update-WbQuota([string]$Source, [string]$Uri, $Headers) {
+    $now = Get-WbNow
+    if ($Source -eq 'arg') {
+        $n = 0
+        $left = Get-WbHeader $Headers 'x-ms-user-quota-remaining'
+        if ($null -ne $left -and [int]::TryParse($left, [ref]$n)) {
+            $reset = ConvertTo-WbSeconds (Get-WbHeader $Headers 'x-ms-user-quota-resets-after')
+            $script:ArgQuota = @{ Remaining = $n; ResetUtc = $now.AddSeconds($(if ($null -ne $reset) { $reset } else { 5 })) }
+        }
+        return
+    }
+    if ($Source -ne 'cost') { return }
+    $min = $null
+    if ($null -ne $Headers) {
+        foreach ($k in @($Headers.Keys)) {
+            $name = ([string]$k).ToLowerInvariant()
+            if ($name -match '^x-ms-ratelimit-remaining-microsoft\.(costmanagement|consumption)-' -or $name -match '^x-ms-ratelimit-microsoft\.(costmanagement|consumption)-.+-remaining$') {
+                # Values are reported like "DefaultQuota:3"; the trailing integer is the remaining count.
+                if ([string](Get-WbHeader $Headers $name) -match '(\d+)\s*$') { $n = [int]$Matches[1]; if ($null -eq $min -or $n -lt $min) { $min = $n } }
+            }
+        }
+    }
+    $ra = Get-WbRetryAfter 'cost' $Headers
+    $script:CostLastAny = $now
+    $script:CostQuota[(Get-WbCostScope $Uri)] = @{ Last = $now; Remaining = $min; ResetUtc = $now.AddSeconds($(if ($null -ne $ra) { $ra } else { $script:RetryPolicy.CostResetSeconds })) }
+}
+
+function Start-WbWait([double]$Seconds, [string]$Kind, [string]$Source) {
+    # Kind 'retry' (after a throttling or transport response) or 'pace' (before a request). Returns the seconds waited.
+    $s = [math]::Round([math]::Min([double]$script:RetryPolicy.MaxWaitSeconds, [math]::Max(0.0, $Seconds)), 3)
+    if ($s -le 0) { return 0.0 }
+    $ms = [int][math]::Ceiling($s * $script:WaitScaleMs)
+    Start-Sleep -Milliseconds $ms
+    $script:ClockOffset += $s - ($ms / 1000.0)
+    if ($Kind -eq 'pace') {
+        $script:PaceWaitSpent += $s
+        $e = $script:ActiveUnit
+        if ($e) { $e['paceWaitSeconds'] = [math]::Round([double]$e['paceWaitSeconds'] + $s, 3) }
+    }
+    return $s
+}
+
+function Request-WbRetry([double]$Seconds, [string]$Source) {
+    # One retry wait within the run budget; $false means stop retrying and return the response as is.
+    $s = [math]::Min([double]$script:RetryPolicy.MaxWaitSeconds, [math]::Max(0.0, $Seconds))
+    $e = $script:ActiveUnit
+    if ($script:RetryWaitSpent + $s -gt $script:RetryPolicy.RunWaitBudgetSeconds) {
+        if ($e) { $e['notes'] = @($e['notes']) + "retry not attempted: run retry-wait budget of $($script:RetryPolicy.RunWaitBudgetSeconds) s exhausted" }
+        return $false
+    }
+    $w = Start-WbWait $s 'retry' $Source
+    $script:RetryWaitSpent += $w
+    if ($e) {
+        $e['retries'] = 1 + [int]$e['retries']
+        $e['retryWaitSeconds'] = [math]::Round([double]$e['retryWaitSeconds'] + $w, 3)
+        $prev = [string]$e['throttleSource']
+        if (-not $prev) { $e['throttleSource'] = $Source } elseif (@($prev -split ',') -notcontains $Source) { $e['throttleSource'] = $prev + ',' + $Source }
+    }
+    return $true
+}
+
+function Wait-WbWindowSlot([string]$Key, [int]$Max, [double]$WindowSeconds, [string]$Source) {
+    $q = $script:RecentCalls[$Key]
+    if ($null -eq $q) { $q = [System.Collections.Generic.Queue[datetime]]::new(); $script:RecentCalls[$Key] = $q }
+    $now = Get-WbNow
+    while ($q.Count -gt 0 -and ($now - $q.Peek()).TotalSeconds -ge $WindowSeconds) { [void]$q.Dequeue() }
+    if ($q.Count -ge $Max) {
+        [void](Start-WbWait ($WindowSeconds - ($now - $q.Peek()).TotalSeconds) 'pace' $Source)
+        $now = Get-WbNow
+        while ($q.Count -gt 0 -and ($now - $q.Peek()).TotalSeconds -ge $WindowSeconds) { [void]$q.Dequeue() }
+    }
+    $q.Enqueue((Get-WbNow))
+}
+
+function Invoke-WbPacing([string]$Source, [string]$Uri) {
+    $now = Get-WbNow
+    if ($Source -eq 'arg') {
+        if ($script:ArgQuota -and $script:ArgQuota.Remaining -le 0) {
+            $wait = ($script:ArgQuota.ResetUtc - $now).TotalSeconds
+            $script:ArgQuota = $null
+            if ($wait -gt 0) { [void](Start-WbWait $wait 'pace' 'arg') }
+        }
+    }
+    elseif ($Source -eq 'cost') {
+        $until = $null
+        if ($script:CostLastAny) { $until = $script:CostLastAny.AddSeconds($script:RetryPolicy.CostAnySpacingSeconds) }
+        $q = $script:CostQuota[(Get-WbCostScope $Uri)]
+        if ($q) {
+            $scopeUntil = $null
+            if ($null -eq $q.Remaining) { $scopeUntil = $q.Last.AddSeconds($script:RetryPolicy.CostScopeSpacingSeconds) }
+            elseif ($q.Remaining -le 0) { $scopeUntil = $q.ResetUtc }
+            if ($null -ne $scopeUntil -and ($null -eq $until -or $scopeUntil -gt $until)) { $until = $scopeUntil }
+        }
+        if ($null -ne $until -and $until -gt $now) { [void](Start-WbWait (($until - $now).TotalSeconds) 'pace' 'cost') }
+    }
+    elseif ($Source -eq 'logs') { Wait-WbWindowSlot 'logs' $script:RetryPolicy.LogsMaxRequests $script:RetryPolicy.LogsWindowSeconds 'logs' }
+    if ($Source -eq 'arm' -and ([uri]$Uri).AbsolutePath -match '(?i)/providers/Microsoft\.Insights/eventtypes/management/values$') {
+        Wait-WbWindowSlot 'activitylog' $script:RetryPolicy.ActivityLogMaxRequests $script:RetryPolicy.ActivityLogWindowSeconds 'arm'
+    }
+}
+
+function Invoke-WbTransport([string]$Method, [string]$Uri, [string]$Body, [string]$Resource) {
+    if ($script:MockTransport) {
+        $m = & $script:MockTransport $Method $Uri $Body
+        $hdr = Get-WbKey $m 'Headers'
+        return @{ Status = [int]$m['Status']; Content = [string]$m['Content']; Headers = $(if ($null -ne $hdr) { $hdr } else { @{} }) }
+    }
+    $headers = @{ Authorization = 'Bearer ' + (Get-WbToken $Resource) }
+    $p = @{ Method = $Method; Uri = $Uri; Headers = $headers; MaximumRedirection = 0; SkipHttpErrorCheck = $true; TimeoutSec = $script:Cfg.TimeoutSec; ErrorAction = 'Stop' }
+    if ($Method -eq 'POST') { $p.Body = [System.Text.Encoding]::UTF8.GetBytes($Body); $p.ContentType = 'application/json; charset=utf-8' }
+    try { $resp = Invoke-WebRequest @p }
+    catch [System.Management.Automation.PipelineStoppedException] { throw }
+    catch {
+        $msg = $_.Exception.Message
+        if ($msg -match 'redirect') { return @{ Status = 399; Content = '{"error":{"code":"RedirectRefused"}}'; Headers = @{} } }
+        if ($msg -match 'time(d)? ?out|canceled') { return @{ Status = 408; Content = '{"error":{"code":"ClientTimeout"}}'; Headers = @{} } }
+        return @{ Status = 599; Content = (ConvertTo-Json @{ error = @{ code = 'TransportError'; message = $msg } } -Compress); Headers = @{} }
+    }
+    $status = [int]$resp.StatusCode
+    $content = $resp.Content
+    if ($content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($content) }
+    if ($status -ge 300 -and $status -lt 400) { return @{ Status = 399; Content = '{"error":{"code":"RedirectRefused"}}'; Headers = @{} } }
+    return @{ Status = $status; Content = [string]$content; Headers = $resp.Headers }
 }
 
 function Invoke-WbHttp([string]$Method, [string]$Uri, [string]$Body) {
@@ -740,34 +1001,27 @@ function Invoke-WbHttp([string]$Method, [string]$Uri, [string]$Body) {
         if ($script:ActiveUnit) { $request.unit = $script:ActiveUnit.id; $request.variant = $script:ActiveUnit.variant }
         Add-WbJournal 'requests' $request
     }
-    if ($script:MockTransport) { return (& $script:MockTransport $Method $Uri $Body) }
+    $source = Get-WbThrottleSource $target
     $resource = if (([uri]$Uri).Host -eq $script:LaHost) { 'https://api.loganalytics.io' } else { 'https://management.azure.com/' }
-    $attempt = 0
+    $retries = 0; $transportRetries = 0
     while ($true) {
-        $attempt++
-        $headers = @{ Authorization = 'Bearer ' + (Get-WbToken $resource) }
-        $p = @{ Method = $Method; Uri = $Uri; Headers = $headers; MaximumRedirection = 0; SkipHttpErrorCheck = $true; TimeoutSec = $script:Cfg.TimeoutSec; ErrorAction = 'Stop' }
-        if ($Method -eq 'POST') { $p.Body = [System.Text.Encoding]::UTF8.GetBytes($Body); $p.ContentType = 'application/json; charset=utf-8' }
-        try { $resp = Invoke-WebRequest @p }
-        catch [System.Management.Automation.PipelineStoppedException] { throw }
-        catch {
-            $msg = $_.Exception.Message
-            if ($msg -match 'redirect') { return @{ Status = 399; Content = '{"error":{"code":"RedirectRefused"}}' } }
-            if ($msg -match 'time(d)? ?out|canceled') { return @{ Status = 408; Content = '{"error":{"code":"ClientTimeout"}}' } }
-            return @{ Status = 599; Content = (ConvertTo-Json @{ error = @{ code = 'TransportError'; message = $msg } } -Compress) }
+        Invoke-WbPacing $source $Uri
+        $resp = Invoke-WbTransport $Method $Uri $Body $resource
+        Update-WbQuota $source $Uri $resp.Headers
+        $status = $resp.Status
+        if ($status -eq 599 -and $transportRetries -lt $script:RetryPolicy.TransportRetries) {
+            $transportRetries++
+            if (Request-WbRetry $script:RetryPolicy.TransportBackoffSeconds 'transport') { continue }
         }
-        $status = [int]$resp.StatusCode
-        $content = $resp.Content
-        if ($content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($content) }
-        if ($status -ge 300 -and $status -lt 400) { return @{ Status = 399; Content = '{"error":{"code":"RedirectRefused"}}' } }
-        if (($status -eq 429 -or $status -eq 503) -and $attempt -le 5) {
-            $ra = [math]::Min(60, 5 * [math]::Pow(2, $attempt - 1))
-            try { $h = $resp.Headers['Retry-After']; if ($h) { $ra = [math]::Min(60, [int](@($h)[0])) } } catch { }
-            Start-Sleep -Seconds ([math]::Max(1, [int]$ra))
-            continue
+        elseif (($status -eq 429 -or $status -eq 503) -and $retries -lt $script:RetryPolicy.MaxRetries) {
+            # 400/401/403/404 never reach this branch: only throttling and service-unavailable are retried.
+            $retries++
+            $ra = Get-WbRetryAfter $source $resp.Headers
+            $wait = if ($null -ne $ra) { $ra } else { 5 * [math]::Pow(2, $retries - 1) }
+            $wait += Get-Random -Minimum 0.0 -Maximum $(if ($source -eq 'cost') { 2.0 } else { 1.0 })
+            if (Request-WbRetry $wait $source) { continue }
         }
-        if ($status -eq 200 -and ([uri]$Uri).AbsolutePath -ceq '/providers/Microsoft.ResourceGraph/resources') { Wait-WbArgQuota $resp.Headers }
-        return @{ Status = $status; Content = [string]$content }
+        return @{ Status = $status; Content = $resp.Content; Headers = $resp.Headers }
     }
 }
 
@@ -785,6 +1039,101 @@ function Get-WbErrorState([int]$Status, [string]$Content) {
         default { 'error-request' }
     }
     return @{ State = $state; Reason = ("HTTP {0} {1} {2}" -f $Status, $code, $msg).Trim() }
+}
+
+# Log Analytics error details. Logs query API "Common API errors" (learn.microsoft.com/azure/azure-monitor/logs/api/timeouts):
+# a 400 BadArgumentError carries an innererror (nested in practice: SemanticError > SEM0100); a 200 can carry
+# error.code PartialError with details[*].innererror (union isfuzzy=true resolution warnings, KQL union operator article).
+# Only identifiers quoted by the service are kept; GUIDs are masked and control characters removed.
+function Protect-WbServiceText([string]$Text, [int]$Max) {
+    $t = (([string]$Text -replace '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '<guid>') -replace '[\x00-\x1F\x7F]+', ' ').Trim()
+    if ($t.Length -gt $Max) { $t = $t.Substring(0, $Max) }
+    return $t
+}
+
+function Get-WbDeepestInnerError($Node) {
+    # Follows innererror to any depth (bounded); returns @{ Code; Message; Severity; Depth } or $null.
+    $deep = $null; $cur = $Node; $depth = 0
+    while ($depth -lt 64) {
+        $ie = Get-WbKey $cur 'innererror'
+        if ($ie -isnot [System.Collections.IDictionary]) { break }
+        $depth++; $deep = $ie; $cur = $ie
+    }
+    if (-not $deep) { return $null }
+    return @{ Code = [string](Get-WbKey $deep 'code'); Message = [string](Get-WbKey $deep 'message'); Severity = [string](Get-WbKey $deep 'severityName'); Depth = $depth }
+}
+
+function Get-WbLogsErrorReason([string]$Content, [string]$Reason) {
+    # 400 from the Logs query API: names the missing table/column (SEM0100) or appends the deepest innererror.
+    $err = $null
+    try { $err = (ConvertFrom-Json -InputObject $Content -AsHashtable -Depth 100)['error'] } catch { }
+    if ($err -isnot [System.Collections.IDictionary]) { return $Reason }
+    $best = $null
+    foreach ($n in @(@(, $err) + @(Get-WbKey $err 'details'))) {
+        if ($n -isnot [System.Collections.IDictionary]) { continue }
+        $d = Get-WbDeepestInnerError $n
+        if ($d -and (-not $best -or $d.Depth -gt $best.Depth)) { $best = $d }
+    }
+    if (-not $best) { return $Reason }
+    if ($best.Code -ceq 'SEM0100' -and $best.Message -match "Failed to resolve table or column expression named '([^']{1,256})'") {
+        return "Log Analytics SEM0100: table or column '$(Protect-WbServiceText $Matches[1] 256)' not found in this workspace (usually a table from a connector or solution that is not enabled)"
+    }
+    if ($best.Code -ceq 'SEM0100' -and $best.Message -match "Failed to resolve scalar expression named '([^']{1,256})'") {
+        return "Log Analytics SEM0100: column '$(Protect-WbServiceText $Matches[1] 256)' not found (table schema differs)"
+    }
+    return $Reason + ' | ' + (Protect-WbServiceText ($best.Code + ' ' + $best.Message) 300)
+}
+
+function Get-WbLogsMissingTables($Err) {
+    # Table names when EVERY details[*] deepest innererror is a resolution warning for a table ('table expression' from
+    # union isfuzzy, or 'table or column expression' from the operator that reads it); otherwise $null.
+    $details = @(Get-WbKey $Err 'details' | Where-Object { $null -ne $_ })
+    if ($details.Count -eq 0) { return $null }
+    $names = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($d in $details) {
+        if ($d -isnot [System.Collections.IDictionary]) { return $null }
+        $ie = Get-WbDeepestInnerError $d
+        if (-not $ie -or $ie.Severity -cne 'Warning' -or $ie.Message -notmatch "Failed to resolve table (?:or column )?expression named '([^']{1,256})'") { return $null }
+        [void]$names.Add((Protect-WbServiceText $Matches[1] 256))
+    }
+    return , @($names)
+}
+
+function Get-WbLogsPartialDetail($Err) {
+    # First details[*] message (its deepest innererror when present), for the reason of a non-missing-table PartialError.
+    $first = @(Get-WbKey $Err 'details' | Where-Object { $_ -is [System.Collections.IDictionary] }) | Select-Object -First 1
+    if (-not $first) { return '' }
+    $ie = Get-WbDeepestInnerError $first
+    $txt = if ($ie -and $ie.Message) { $ie.Message } else { [string](Get-WbKey $first 'message') }
+    if (-not $txt) { return '' }
+    return ' | ' + (Protect-WbServiceText $txt 300)
+}
+
+function Test-WbMissingTablesOnly($Entry) {
+    # Partial whose only cause is a union isfuzzy skip of tables the workspace does not have.
+    if ([string]$Entry.state -ne 'partial' -or $Entry.sourceTruncated) { return $false }
+    if (-not ([string]$Entry.reason).StartsWith($script:LogsMissingTablesPrefix, [System.StringComparison]::Ordinal)) { return $false }
+    return (@(@($Entry.notes) | Where-Object { [string]$_ -like 'incomplete query parameter*' }).Count -eq 0)
+}
+
+function Get-WbCrossScopeHits($Json) {
+    # Logs grid queries (type 3, queryType 0) of a template that match the cross-scope guard, as 'item: match'.
+    $hits = New-WbList
+    $stack = [System.Collections.Generic.Stack[object]]::new(); $stack.Push($Json)
+    while ($stack.Count -gt 0) {
+        $n = $stack.Pop()
+        if ($n -is [System.Collections.IDictionary]) {
+            $c = Get-WbKey $n 'content'
+            if ([string](Get-WbKey $n 'type') -eq '3' -and $c -is [System.Collections.IDictionary] -and [string](Get-WbKey $c 'queryType') -in @('0', '') -and [string](Get-WbKey $c 'query') -match $script:CrossScopeRx) {
+                $hits.Add([string](Get-WbKey $n 'name') + ': ' + $Matches[0])
+            }
+            foreach ($v in @($n.Values)) { if ($null -ne $v -and $v -isnot [string] -and $v -is [System.Collections.IEnumerable]) { $stack.Push($v) } }
+        }
+        elseif ($n -is [System.Collections.IList]) {
+            foreach ($v in $n) { if ($null -ne $v -and $v -isnot [string] -and $v -is [System.Collections.IEnumerable]) { $stack.Push($v) } }
+        }
+    }
+    return , $hits
 }
 #endregion
 
@@ -845,7 +1194,7 @@ function Test-WbCondition($Cond, [string]$Actual) {
 function Resolve-WbUnit($Model, $State, $Unit) {
     $r = @{ State = $null; Reason = $null; NeedsSelection = (New-WbList); Values = @{}; OnDemand = [bool]$Unit.Node.Explicit; EvidenceSource = $null }
     $conds = if ($Unit.IsParam) { $Unit.Param.Conds } else { $Unit.Node.Conds }
-    $hidden = New-WbList; $runtime = New-WbList; $failed = New-WbList; $unsupported = New-WbList
+    $hidden = New-WbList; $runtime = New-WbList; $failed = New-WbList; $unsupported = New-WbList; $selHidden = New-WbList
     $branches = @($conds | Where-Object { $_['parameterName'] -eq $script:EvidenceParam })
     if ($branches.Count) {
         $pd = Get-WbParamDef $Model $script:EvidenceParam
@@ -879,7 +1228,9 @@ function Resolve-WbUnit($Model, $State, $Unit) {
         $t = Test-WbCondition $c (Format-WbParamValue $pd $v)
         if (-not $t.Ok) { $unsupported.Add($p); continue }
         if (-not $t.Result) {
-            if ($Model.SelectionDriven.Contains($p)) { $r.NeedsSelection.Add($p) }
+            # A concrete selection (variant, override) that the workbook hides is a combination it does not apply.
+            if ($Model.SelectionDriven.Contains($p) -and $v.Source -in @('variant', 'override', 'auto') -and -not [string]::IsNullOrEmpty((Format-WbParamValue $pd $v))) { $selHidden.Add(('{0} {1} "{2}"' -f $p, $c['comparison'], $c['value'])) }
+            elseif ($Model.SelectionDriven.Contains($p)) { $r.NeedsSelection.Add($p) }
             else { $hidden.Add(('{0} {1} "{2}"' -f $p, $c['comparison'], $c['value'])) }
         }
     }
@@ -903,6 +1254,7 @@ function Resolve-WbUnit($Model, $State, $Unit) {
         $r.State = if (@($hidden | Where-Object { $_ -like 'Workspace isNotEqualTo*' }).Count) { 'skipped-no-workspace' } else { 'skipped-hidden-in-this-state' }
         $r.Reason = 'workbook hides this panel when: ' + ($hidden -join '; '); return $r
     }
+    if ($selHidden.Count) { $r.State = 'not-applicable-selection'; $r.Reason = 'the workbook does not show this panel for this selection: ' + ($selHidden -join '; '); return $r }
     if (($Unit.Kind -eq 'Logs' -or $Unit.Tokens -contains 'Workspace') -and -not $script:Cfg.WorkspaceId) { $r.State = 'skipped-no-workspace'; $r.Reason = 'no -WorkspaceResourceId'; return $r }
     if ($r.OnDemand -and -not $script:Cfg.IncludeOnDemand) { $r.State = 'skipped-on-demand'; $r.Reason = 'behind an explicit load button/toggle in the workbook; use -IncludeOnDemand'; return $r }
     if ($failed.Count) { $r.State = 'blocked-dependency'; $r.Reason = 'parameter(s) not resolved: ' + (@($failed | Select-Object -Unique) -join ', '); return $r }
@@ -957,7 +1309,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
             if ($c.Count -ne 1 -or $c[0] -ne '{Workspace}') { return @{ Error = 'blocked-unsupported-scope'; Reason = 'Logs scope is not exactly {Workspace}' } }
             if (-not $script:Cfg.WorkspaceCustomerId) { return @{ Error = 'blocked-workspace-unverified'; Reason = 'workspace was not verified by ARM GET' } }
             $q = Expand-WbText ([string]$content['query']) $Resolved.Values
-            if ($q -match '(?i)\b(workspace|app|adx|arg|cluster|externaldata|external_table)\s*\(') { return @{ Error = 'blocked-cross-scope'; Reason = "query uses $($Matches[1])() which can widen scope" } }
+            if ($q -match $script:CrossScopeRx) { return @{ Error = 'blocked-cross-scope'; Reason = "query uses $($Matches[1])() which can widen scope" } }
             $capRemoved = $false
             if ($script:Cfg.Full) { $cap = Remove-WbTemplateRowCap $q; $q = $cap.Query; $capRemoved = $cap.Removed }
             return @{ Type = 'Logs'; Query = $q; CapRemoved = $capRemoved; Hash = (Get-WbSha256Text $q) }
@@ -992,7 +1344,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
                 if ($path -notmatch '/providers/Microsoft\.CostManagement/query$' -or $api -ne '2023-11-01') { return @{ Error = 'blocked-unsafe'; Reason = 'POST target is not an exact known read-only target' } }
                 $body = Expand-WbText ([string]$a['data']) $Resolved.Values
                 if ($body -match '\{[A-Za-z_][A-Za-z0-9_]*\}') { return @{ Error = 'blocked-unresolved-token'; Reason = 'body still has tokens' } }
-                try { $body = ConvertFrom-Json -InputObject $body -AsHashtable -Depth 50 | ConvertTo-Json -Depth 50 -Compress } catch { return @{ Error = 'blocked-unsupported'; Reason = 'body is not JSON' } }
+                try { $body = ConvertTo-WbCompactJson $body } catch { return @{ Error = 'blocked-unsupported'; Reason = 'body is not JSON' } }
             }
             $tr = @($a['transformers'] | Where-Object { $_ })
             if ($tr.Count -gt 1 -or ($tr.Count -eq 1 -and [string]$tr[0]['type'] -ne 'jsonpath')) { return @{ Error = 'blocked-unsupported'; Reason = 'transformer not supported' } }
@@ -1036,9 +1388,16 @@ function Stop-WbPages($Result, [string]$Reason) {
 
 function Invoke-WbArg($Req) {
     $res = New-WbResult
+    # Resource Graph troubleshooting: more than 1,000 subscriptions cannot be read in one call; batching would change
+    # summarize/dcount totals, so the unit is blocked instead of returning a silent partial result.
+    if (@($Req.Subs).Count -gt 1000) {
+        $res.State = 'blocked-scope-too-large'; $res.Http = 0
+        $res.Reason = 'more than 1,000 subscriptions in one Resource Graph request (not batched: totals would change); see learn.microsoft.com/azure/governance/resource-graph/troubleshoot/general'
+        return $res
+    }
     $key = "ARG|$($script:Cfg.Full)|$($script:Cfg.MaxRows)|" + $Req.Hash + '|' + (($Req.Subs) -join ',')
     if ($script:ArgCache.ContainsKey($key)) { return $script:ArgCache[$key] }
-    $skip = $null; $total = $null; $reportedTruncated = $false
+    $skip = $null; $total = $null; $reportedTruncated = $false; $subLimitHit = $false
     $seenTokens = [System.Collections.Generic.HashSet[string]]::new()
     do {
         $top = if ($script:Cfg.Full) { 1000 } else { [math]::Min(1000, $script:Cfg.MaxRows - $res.Rows.Count) }
@@ -1070,6 +1429,7 @@ function Invoke-WbArg($Req) {
             $res.SourceTruncated = $res.Pages -gt 1; $res.Reason = 'ARG response lacks a data array'; break
         }
         foreach ($row in @($j['data'])) { if ($null -ne $row) { $res.Rows.Add($row) } }
+        if ([string](Get-WbHeader $h.Headers 'x-ms-tenant-subscription-limit-hit') -eq 'true') { $subLimitHit = $true }
         $skip = Get-WbKey $j '$skipToken'
         if ($j.Contains('totalRecords')) {
             $pageTotal = [long]$j['totalRecords']
@@ -1084,6 +1444,10 @@ function Invoke-WbArg($Req) {
     elseif ($res.State -eq 'ok' -and ($reportedTruncated -or ($null -ne $total -and $res.Rows.Count -lt $total))) {
         $res.SourceTruncated = $true; $res.Notes.Add('ARG reported incomplete results without a continuation token')
     }
+    if ($subLimitHit -and $res.State -eq 'ok') {
+        $res.State = 'partial'; $res.SourceTruncated = $true
+        $res.Reason = 'x-ms-tenant-subscription-limit-hit: Resource Graph limited the query scope to the first 10,000 subscriptions'
+    }
     if ($script:Cfg.Full -and $res.Pages -gt 1) { $res.Notes.Add('ARG continuation is not a snapshot; source changes and ties in sort order can affect results') }
     $script:ArgCache[$key] = $res
     return $res
@@ -1095,21 +1459,36 @@ function Invoke-WbLogs($Req) {
     $body = @{ query = $Req.Query } | ConvertTo-Json -Compress
     $h = Invoke-WbHttp 'POST' ('https://' + $script:LaHost + '/v1/workspaces/' + $script:Cfg.WorkspaceCustomerId + '/query') $body
     $res.Http = $h.Status; $res.Pages = 1
-    if ($h.Status -ne 200) { $e = Get-WbErrorState $h.Status $h.Content; $res.State = $e.State; $res.Reason = $e.Reason; return $res }
+    if ($h.Status -ne 200) {
+        $e = Get-WbErrorState $h.Status $h.Content; $res.State = $e.State; $res.Reason = $e.Reason
+        if ($h.Status -eq 400) { $res.Reason = Get-WbLogsErrorReason $h.Content $e.Reason }
+        return $res
+    }
     $j = ConvertFrom-Json -InputObject $h.Content -AsHashtable -Depth 100
-    $t = @($j['tables'])[0]
+    # Cells are mapped by column name (a grouping key can come first); the PrimaryResult table is preferred.
+    $tables = @($j['tables'] | Where-Object { $null -ne $_ })
+    $t = @($tables | Where-Object { [string]$_['name'] -ceq 'PrimaryResult' }) | Select-Object -First 1
+    if (-not $t -and $tables.Count -eq 1) { $t = $tables[0] }
+    $ragged = $false
     if ($t) {
         $cols = @($t['columns'] | ForEach-Object { [string]$_['name'] })
         foreach ($r in @($t['rows'])) {
             if ($null -eq $r) { continue }
+            if (@($r).Count -ne $cols.Count) { $ragged = $true; break }
             $o = [ordered]@{}
             for ($i = 0; $i -lt $cols.Count; $i++) { $o[$cols[$i]] = $r[$i] }
             $res.Rows.Add($o)
         }
     }
     $err = Get-WbKey $j 'error'
-    if ($err) { $res.State = 'partial'; $res.Reason = 'Logs partial result: ' + [string]$err['code']; $res.SourceTruncated = $true }
-    elseif (-not $t -or $t['rows'] -isnot [System.Collections.IList]) { $res.State = 'error-response'; $res.Reason = 'Logs response lacks a result table with a rows array' }
+    if ($err) {
+        $res.State = 'partial'
+        $missing = if ($err -is [System.Collections.IDictionary]) { Get-WbLogsMissingTables $err } else { $null }
+        if ($missing) { $res.SourceTruncated = $false; $res.Reason = $script:LogsMissingTablesPrefix + ($missing -join ', ') }
+        else { $res.SourceTruncated = $true; $res.Reason = 'Logs partial result: ' + [string]$err['code'] + $(if ($err -is [System.Collections.IDictionary]) { Get-WbLogsPartialDetail $err } else { '' }) }
+    }
+    elseif (-not $t -or $t['rows'] -isnot [System.Collections.IList]) { $res.State = 'error-response'; $res.Reason = 'Logs response lacks a PrimaryResult table with a rows array' }
+    elseif ($ragged) { $res.Rows.Clear(); $res.State = 'error-response'; $res.Reason = 'Logs row width differs from the column list' }
     elseif ($script:Cfg.Full -and $res.Rows.Count -ge 500000) { Stop-WbPages $res 'Logs reached the published 500,000-record query limit; completeness cannot be established' }
     return $res
 }
@@ -1266,6 +1645,200 @@ function Invoke-WbMetrics($Req) {
 }
 #endregion
 
+# Change-history panels with a fixed window (hidden HistInicio/HistFim parameters). Under -Full, when Resource Graph
+# reports truncation without a continuation token, the same window is split into UTC days (6-hour windows once more
+# for a day that still truncates), merged, de-duplicated by full row and compared with <unit>_tot.Linhas.
+function Test-WbFixedWindowUnit($Unit) {
+    if ($Unit.IsParam -or $Unit.Kind -ne 'ARG') { return $false }
+    if ($Unit.Tokens -notcontains $script:WindowStartParam -or $Unit.Tokens -notcontains $script:WindowEndParam) { return $false }
+    $q = [string]$Unit.Node.Content['query']
+    return ($q.Contains('>= datetime({' + $script:WindowStartParam + '})') -and $q.Contains('< datetime({' + $script:WindowEndParam + '})'))
+}
+
+function ConvertTo-WbUtc([string]$Text) {
+    $d = [datetime]::MinValue
+    $styles = [System.Globalization.DateTimeStyles]::AdjustToUniversal -bor [System.Globalization.DateTimeStyles]::AssumeUniversal
+    if ([datetime]::TryParse($Text, [cultureinfo]::InvariantCulture, $styles, [ref]$d)) { return $d }
+    return $null
+}
+
+function Format-WbUtc([datetime]$D) { return $D.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", [cultureinfo]::InvariantCulture) }
+
+function Get-WbWindowSlices([datetime]$Start, [datetime]$End, [double]$Hours) {
+    # Consecutive UTC windows [a, b) that partition [Start, End), cut at multiples of $Hours after midnight; latest first.
+    $out = New-WbList
+    $a = $Start
+    while ($a -lt $End) {
+        $base = $a.Date
+        $k = [math]::Floor(($a - $base).TotalHours / $Hours) + 1
+        $b = $base.AddHours($k * $Hours)
+        if ($b -gt $End) { $b = $End }
+        $out.Insert(0, @{ Start = $a; End = $b })
+        $a = $b
+    }
+    return , $out
+}
+
+function Invoke-WbWindowSlice($Model, $Unit, $Resolved, [datetime]$A, [datetime]$B) {
+    $vals = @{}
+    foreach ($k in $Resolved.Values.Keys) { $vals[$k] = $Resolved.Values[$k] }
+    $vals[$script:WindowStartParam] = Format-WbUtc $A
+    $vals[$script:WindowEndParam] = Format-WbUtc $B
+    $req = Build-WbRequest $Model $Unit @{ Values = $vals }
+    if ($req.Error) { $x = New-WbResult; $x.State = $req.Error; $x.Reason = $req.Reason; return $x }
+    return (Invoke-WbArg $req)
+}
+
+function Test-WbSliceComplete($Part) { return ($Part.State -eq 'ok' -and -not $Part.SourceTruncated) }
+
+function Get-WbRowKey($Row) { return (Get-WbSha256Text (ConvertTo-Json -InputObject $Row -Compress -Depth 20)) }
+
+function Get-WbCompanionTotal($State, $Unit, [string]$Variant) {
+    # Language-agnostic: only the numeric Linhas column of <unit>_tot is read, never its (PT-BR or EN-US) text.
+    if ($Variant) { return $null }
+    $n = $Unit.Name + '_tot'
+    if (-not $State.RowsComplete.ContainsKey($n) -or -not $State.RowsComplete[$n]) { return $null }
+    $rows = @($State.Rows[$n])
+    if ($rows.Count -ne 1) { return $null }
+    $x = 0L
+    if ([long]::TryParse((ConvertTo-WbScalarString (Get-WbKey $rows[0] 'Linhas')), [System.Globalization.NumberStyles]::None, [cultureinfo]::InvariantCulture, [ref]$x)) { return $x }
+    return $null
+}
+
+function Invoke-WbWindowSplit($Model, $Unit, $Resolved, $First, $Total) {
+    $start = ConvertTo-WbUtc ([string]$Resolved.Values[$script:WindowStartParam])
+    $end = ConvertTo-WbUtc ([string]$Resolved.Values[$script:WindowEndParam])
+    if ($null -eq $start -or $null -eq $end -or $end -le $start) {
+        $First.Notes.Add('fixed-window split not attempted: HistInicio/HistFim are not UTC timestamps')
+        return $First
+    }
+    $res = New-WbResult
+    $res.Pages = $First.Pages
+    $res.Notes.Add(('first request: {0} row(s) in {1} page(s) and Resource Graph reported incomplete results; the same fixed window {2} to {3} (UTC) was split' -f $First.Rows.Count, $First.Pages, (Format-WbUtc $start), (Format-WbUtc $end)))
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $days = Get-WbWindowSlices $start $end 24
+    $sub = 0; $dups = 0
+    $gaps = New-WbList
+    foreach ($d in $days) {
+        $parts = New-WbList
+        $p = Invoke-WbWindowSlice $Model $Unit $Resolved $d.Start $d.End
+        $res.Pages += $p.Pages
+        if (Test-WbSliceComplete $p) { $parts.Add($p) }
+        else {
+            foreach ($h in (Get-WbWindowSlices $d.Start $d.End 6)) {
+                $sub++
+                $q = Invoke-WbWindowSlice $Model $Unit $Resolved $h.Start $h.End
+                $res.Pages += $q.Pages
+                $parts.Add($q)
+                if (-not (Test-WbSliceComplete $q)) { $gaps.Add(('{0} to {1} ({2}{3})' -f (Format-WbUtc $h.Start), (Format-WbUtc $h.End), $q.State, $(if ($q.Reason) { ': ' + $q.Reason } else { '' }))) }
+            }
+        }
+        foreach ($part in $parts) { foreach ($row in $part.Rows) { if ($seen.Add((Get-WbRowKey $row))) { $res.Rows.Add($row) } else { $dups++ } } }
+    }
+    $res.Notes.Add(('fixed window split into {0} daily window(s) (UTC){1}; merged {2} row(s); {3} duplicate row(s) removed (full-row comparison)' -f $days.Count, $(if ($sub) { " and $sub 6-hour window(s)" } else { '' }), $res.Rows.Count, $dups))
+    if ($gaps.Count) {
+        $res.State = 'partial'; $res.SourceTruncated = $true
+        $res.Reason = 'fixed-window split incomplete; windows still truncated or failed: ' + ($gaps -join '; ')
+    }
+    elseif ($null -ne $Total -and $Total -ne $res.Rows.Count) {
+        $res.State = 'partial'; $res.SourceTruncated = $true
+        $res.Reason = ('split into {0} daily windows; merged {1} row(s) but {2}_tot reports {3} (gap {4})' -f $days.Count, $res.Rows.Count, $Unit.Name, $Total, ($Total - $res.Rows.Count))
+        $res.Notes.Add('a gap can come from changes leaving the 14-day retention or arriving late during the run; a re-run with a shorter -Period confirms it')
+    }
+    else {
+        # The reason is set on success too, so summary.csv and Origem_Execucao show that the daily split was used.
+        $res.Reason = if ($null -ne $Total) { "split into $($days.Count) daily windows; merged count equals $($Unit.Name)_tot ($Total)" } else { "split into $($days.Count) daily windows; every window complete (no companion total to compare)" }
+        $res.Notes.Add($res.Reason)
+    }
+    return $res
+}
+
+# Re-run command for the units that ended incomplete in this run (existing parameters only; -Include narrows the run).
+function Get-WbRerunPlan($Model, $Entries) {
+    $units = [System.Collections.Generic.List[string]]::new()
+    $reasons = [ordered]@{}
+    $failedParams = [System.Collections.Generic.List[string]]::new()
+    $missingTables = [System.Collections.Generic.List[string]]::new()
+    foreach ($e in $Entries) {
+        if ($script:RerunStates -notcontains [string]$e.state) { continue }
+        if (Test-WbMissingTablesOnly $e) { if (-not $missingTables.Contains([string]$e.name)) { $missingTables.Add([string]$e.name) }; continue }
+        $n = [string]$e.name
+        if ($e.kind -eq 'ParamQuery') {
+            if ($Model.Params.Contains($n) -and $Model.Params[$n].Class -ne 'scope' -and -not $failedParams.Contains($n)) { $failedParams.Add($n) }
+            continue
+        }
+        if (-not $units.Contains($n)) { $units.Add($n); $reasons[$n] = [string]$e.state }
+    }
+    if ($failedParams.Count) {
+        foreach ($u in $Model.Units) {
+            if ($u.IsParam -or $units.Contains($u.Name)) { continue }
+            if (@($Entries | Where-Object { $_.name -eq $u.Name -and $_.state -eq 'blocked-dependency' }).Count -eq 0) { continue }
+            $cl = Get-WbUnitClosure $Model $u
+            if (@($failedParams | Where-Object { $cl.Contains($_) }).Count) { $units.Add($u.Name); $reasons[$u.Name] = 'blocked-dependency' }
+        }
+    }
+    $support = [System.Collections.Generic.List[string]]::new()
+    $queue = [System.Collections.Generic.Queue[string]]::new()
+    foreach ($n in $units) { $queue.Enqueue($n) }
+    while ($queue.Count -gt 0) {
+        $n = $queue.Dequeue()
+        $u = $Model.Units | Where-Object { $_.Name -eq $n -and -not $_.IsParam } | Select-Object -First 1
+        if (-not $u) { continue }
+        $need = New-WbList
+        foreach ($p in (Get-WbUnitClosure $Model $u)) { if ($Model.Exports.Contains($p)) { foreach ($s in @($Model.Exports[$p].Sources)) { $need.Add([string]$s) } } }
+        if (Test-WbFixedWindowUnit $u) { $t = $n + '_tot'; if (@($Model.Units | Where-Object { $_.Name -eq $t }).Count) { $need.Add($t) } }
+        foreach ($s in $need) { if (-not $units.Contains($s) -and -not $support.Contains($s)) { $support.Add($s); $queue.Enqueue($s) } }
+    }
+    return @{ Units = $units; Reasons = $reasons; Support = $support; Params = $failedParams; MissingTables = @($missingTables | Where-Object { -not $units.Contains($_) }) }
+}
+
+function ConvertTo-WbPsLiteral([string]$Value) { return "'" + ($Value -replace "'", "''") + "'" }
+
+function Format-WbRerunCommand($Plan, $Run) {
+    # $Run holds the run's own options: IDs and switches only, never tokens or secrets.
+    if ($Plan.Units.Count -eq 0) { return $null }
+    $parts = New-WbList
+    $parts.Add('& ' + (ConvertTo-WbPsLiteral $Run.ScriptPath)); $parts.Add('-Execute')
+    if ($Run.Full) { $parts.Add('-Full') }
+    if ($Run.Zip) { $parts.Add('-Zip') }
+    if ($Run.TemplatePath) { $parts.Add('-TemplatePath ' + (ConvertTo-WbPsLiteral $Run.TemplatePath)) } else { $parts.Add('-Release ' + $Run.Release) }
+    $parts.Add('-Language ' + $Run.Language)
+    $parts.Add('-TenantId ' + (ConvertTo-WbPsLiteral $Run.TenantId))
+    $parts.Add('-ManagementGroupId ' + (ConvertTo-WbPsLiteral $Run.ManagementGroupId))
+    $parts.Add('-SubscriptionId ' + ((@($Run.SubscriptionId) | ForEach-Object { ConvertTo-WbPsLiteral $_ }) -join ','))
+    $parts.Add('-Period ' + $Run.Period)
+    if ($Run.WorkspaceResourceId) { $parts.Add('-WorkspaceResourceId ' + (ConvertTo-WbPsLiteral $Run.WorkspaceResourceId)) }
+    if ($Run.Overrides -and $Run.Overrides.Count) { $parts.Add('-Override ' + (ConvertTo-WbPsLiteral (ConvertTo-Json -InputObject $Run.Overrides -Compress -Depth 5))) }
+    if ($Run.SelectionVariants) { $parts.Add('-SelectionVariants ' + $Run.SelectionVariants) }
+    if ($Run.IncludeOnDemand) { $parts.Add('-IncludeOnDemand') }
+    if ($Run.AllowManagementGroupScope) { $parts.Add('-AllowManagementGroupScope') }
+    foreach ($k in @('MaxRows', 'SampleRows', 'MaxRequests', 'TimeoutSec')) { if (@($Run.Bound) -contains $k) { $parts.Add("-$k " + $Run[$k]) } }
+    if ($Run.AcknowledgeCloudShellStorage) { $parts.Add('-AcknowledgeCloudShellStorage') }
+    $parts.Add('-Include ' + ((@($Plan.Units) + @($Plan.Support) | ForEach-Object { ConvertTo-WbPsLiteral $_ }) -join ','))
+    $parts.Add('-OutputDirectory ' + (ConvertTo-WbPsLiteral $Run.OutputDirectory))
+    return ($parts -join ' ')
+}
+
+function Write-WbRerunFile($Model, $Entries, $Run) {
+    $plan = Get-WbRerunPlan $Model $Entries
+    $cmd = Format-WbRerunCommand $plan $Run
+    $lines = New-WbList
+    $lines.Add('# PT-BR: reexecute somente as unidades incompletas desta coleta (error-throttled, error-service, error-timeout, partial) com o mesmo escopo, periodo, idioma e opcoes. Ficam de fora blocked-scope-widening e os estados nao aplicaveis (not-applicable-*). Partial por tabela ausente nao entra: reexecutar nao muda o resultado. Somente leitura; sem segredos.')
+    $lines.Add('# EN-US: re-run only the incomplete units of this run (error-throttled, error-service, error-timeout, partial) with the same scope, period, language and options. blocked-scope-widening and not-applicable-* states are excluded. A partial caused only by tables not present in the workspace is excluded: re-running does not change the result. Read-only; no secrets.')
+    if ($plan.MissingTables.Count) { $lines.Add('# Partial por tabela ausente (fora) / Partial, tables not present (excluded): ' + (@($plan.MissingTables) -join ', ')) }
+    if ($cmd) {
+        $lines.Add('# Unidades / Units: ' + ((@($plan.Units) | ForEach-Object { '{0} ({1})' -f $_, $plan.Reasons[$_] }) -join ', '))
+        if ($plan.Support.Count) { $lines.Add('# Incluidas para selecao ou total / Included for selection or total: ' + (@($plan.Support) -join ', ')) }
+        if ($plan.Params.Count) { $lines.Add('# Parametros com falha (sempre executados) / Failed parameters (always run): ' + (@($plan.Params) -join ', ')) }
+        $lines.Add($cmd)
+    }
+    else { $lines.Add('# Nenhuma unidade incompleta nesta coleta. / No incomplete units in this run.') }
+    $text = ($lines -join "`n") + "`n"
+    [System.IO.File]::WriteAllText((Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt'), $text, [System.Text.UTF8Encoding]::new($false))
+    $script:RerunInfo = @{ Text = $text; Command = $cmd; Plan = $plan }
+    return $script:RerunInfo
+}
+
 #region ---------- run engine ----------
 function Test-WbFilter($Unit) {
     if ($Unit.IsParam) { return $true }
@@ -1283,9 +1856,10 @@ function Write-WbOutput($Entry, $Rows) {
     $seen = [System.Collections.Generic.HashSet[string]]::new()
     for ($i = 0; $i -lt $limit; $i++) { foreach ($k in $Rows[$i].Keys) { if ($seen.Add([string]$k)) { $cols.Add([string]$k) } } }
     $objs = New-WbList
+    $neutralized = @{ n = 0 }
     for ($i = 0; $i -lt $limit; $i++) {
         $o = [ordered]@{}
-        foreach ($c in $cols) { $o[$c] = ConvertTo-WbScalarString $Rows[$i][$c] }
+        foreach ($c in $cols) { $o[$c] = ConvertTo-WbCsvCell (ConvertTo-WbScalarString $Rows[$i][$c]) $neutralized }
         $objs.Add([pscustomobject]$o)
     }
     $csv = Join-Path $dataDir ($base + '.csv')
@@ -1296,13 +1870,15 @@ function Write-WbOutput($Entry, $Rows) {
     $Entry.rowsWritten = $limit
     $Entry.clippedAfterFetch = ($limit -lt $Rows.Count)
     $Entry.files = @("data/$base.csv", "data/$base.json")
+    $Entry.csvNeutralizedCells = $neutralized.n
 }
 
 function New-WbEntry($Unit, [string]$Variant, $Selection) {
     $title = if ($Unit.IsParam) { $Unit.Param.Label } else { $Unit.Node.Title }
     return [ordered]@{ id = $Unit.Id; name = $Unit.Name; kind = $Unit.Kind; title = $title; group = $Unit.Node.Path; variant = $Variant; selection = $Selection
         state = $null; reason = $null; parity = $(if ($Variant) { 'variant' } else { 'template-default' }); evidenceSource = $null; scope = $null; request = $null; requestHash = $null
-        rowsReturned = 0; rowsFetched = 0; rowsWritten = 0; clippedAfterFetch = $false; sourceTruncated = $false; templateRowCapRemoved = $null; pages = 0; httpStatus = $null; durationMs = 0; notes = @(); files = @() }
+        rowsReturned = 0; rowsFetched = 0; rowsWritten = 0; clippedAfterFetch = $false; sourceTruncated = $false; templateRowCapRemoved = $null; pages = 0; httpStatus = $null; durationMs = 0; notes = @(); files = @(); csvNeutralizedCells = 0
+        retries = 0; retryWaitSeconds = 0; paceWaitSeconds = 0; throttleSource = $null }
 }
 
 function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
@@ -1347,6 +1923,9 @@ function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
         if ($req.Note) { $entry.notes += $req.Note; $entry.parity = 'scoped-variant' }
         if ($script:Cfg.Mode -eq 'Plan') { $entry.state = 'planned'; return @{ Entry = $entry; Rows = $null } }
         $r = switch ($req.Type) { 'ARG' { Invoke-WbArg $req } 'Logs' { Invoke-WbLogs $req } 'ARM' { Invoke-WbArm $req } 'Metrics' { Invoke-WbMetrics $req } }
+        if ($req.Type -eq 'ARG' -and $script:Cfg.Full -and $r.SourceTruncated -and $r.State -in @('ok', 'partial') -and (Test-WbFixedWindowUnit $Unit)) {
+            $r = Invoke-WbWindowSplit $Model $Unit $res $r (Get-WbCompanionTotal $State $Unit $Variant)
+        }
         $rows = $r.Rows
         $entry.rowsReturned = $rows.Count
         $localClip = -not $script:Cfg.Full -and $rows.Count -gt $script:Cfg.MaxRows
@@ -1429,7 +2008,11 @@ function Get-WbCandidates($Model, $State, [string[]]$Needed) {
     foreach ($n in $Needed) {
         $pd = Get-WbParamDef $Model $n
         if (-not $pd) { continue }
-        if ($pd.Class -eq 'export') { if (-not $sources.Contains($pd.Source)) { $sources[$pd.Source] = New-WbList }; $sources[$pd.Source].Add(@{ Param = $n; Field = $pd.Field; Default = [string]$pd.Default }) }
+        if ($pd.Class -eq 'export') {
+            $src = $pd.Source
+            foreach ($alt in @($pd.Sources)) { if ($null -ne $State.Rows[$alt]) { $src = $alt; break } }
+            if (-not $sources.Contains($src)) { $sources[$src] = New-WbList }; $sources[$src].Add(@{ Param = $n; Field = $pd.Field; Default = [string]$pd.Default })
+        }
         elseif ($pd.Class -eq 'selection') { if (-not $sources.Contains($n)) { $sources[$n] = New-WbList }; $sources[$n].Add(@{ Param = $n; Field = 'value'; Default = [string](Get-WbKey $pd.Def 'value') }) }
         elseif ($pd.Class -eq 'derived') {
             foreach ($t in $pd.QueryTokens) { if ($Model.SelectionDriven.Contains($t)) { $sub = Get-WbCandidates $Model $State @($t); if ($sub.Error) { return $sub }; foreach ($k in $sub.Sources.Keys) { if (-not $sources.Contains($k)) { $sources[$k] = $sub.Sources[$k] } } } }
@@ -1465,7 +2048,10 @@ function Get-WbVariantPlan($Model, $State, $Entry) {
             $k = (@($a.Keys | Sort-Object | ForEach-Object { $_ + '=' + $a[$_] }) -join '|')
             if ($seen.Add($k)) { $list.Add($a) }
         }
-        if ($list.Count -eq 0) { return @{ Error = "no valid candidate in '$src' ($rejected rejected by validation)" } }
+        if ($list.Count -eq 0) {
+            if ($rejected -eq 0 -and [bool]$State.RowsComplete[$src]) { return @{ Error = "no valid candidate in '$src': the source was read completely ($(@($rows).Count) row(s)) and has no selectable value"; NoCandidate = $true } }
+            return @{ Error = "no valid candidate in '$src' ($rejected rejected by validation)" }
+        }
         $complete = [bool]$State.RowsComplete[$src]
         if ($list.Count -eq 1 -and $complete) { $perSource.Add(@{ Source = $src; Label = 'auto-unambiguous'; List = @(, $list[0]); Total = 1 }); continue }
         if ($script:Cfg.SelectionVariants -lt 1) { return @{ Error = "selection required: $($list.Count) candidate(s) in '$src'$(if (-not $complete) { ' (source partial)' }); pass -Override or -SelectionVariants" } }
@@ -1544,7 +2130,7 @@ function Invoke-WbRun($Model) {
             continue
         }
         $vp = Get-WbVariantPlan $Model $state $e
-        if ($vp.Error) { $e.state = 'blocked-selection-required'; $e.reason = $vp.Error; Add-WbJournal 'entries' $e; continue }
+        if ($vp.Error) { $e.state = $(if ($vp.NoCandidate) { 'not-applicable-no-candidate' } else { 'blocked-selection-required' }); $e.reason = $vp.Error; Add-WbJournal 'entries' $e; continue }
         $e.state = 'blocked-selection-required'
         $e.reason = 'template default has no selection; see variant entries ' + $e.id + ' v1..v' + $vp.Combos.Count
         Add-WbJournal 'entries' $e
@@ -1628,6 +2214,8 @@ function Initialize-WbConfig([string]$Mode) {
         RunStartUtc = [datetime]::UtcNow; OutDir = $null
     }
     $script:RequestCount = 0; $script:RequestLog = New-WbList; $script:TokenCache = @{}; $script:ArgCache = @{}
+    $script:ArgQuota = $null; $script:CostQuota = @{}; $script:CostLastAny = $null; $script:RecentCalls = @{}; $script:ClockOffset = 0.0
+    $script:RetryWaitSpent = 0.0; $script:PaceWaitSpent = 0.0; $script:RerunInfo = $null
     $script:ActiveUnit = $null
 }
 
@@ -1727,7 +2315,7 @@ function Write-WbManifest($Template, $Model, $Entries, $Pre) {
     $m = [ordered]@{
         release = $(if ($Template.Identity) { $Template.Identity.Release } else { $Release }); language = $(if ($Template.Identity) { $Template.Identity.Language } else { $Language })
         classification = 'PRIVATE - contains environment data; do not publish or share'
-        exporter = $script:ExporterVersion; mode = $script:Cfg.Mode; generatedUtc = [datetime]::UtcNow.ToString('o'); runStartUtc = $script:Cfg.RunStartUtc.ToString('o')
+        exporter = $script:ExporterVersion; exporterRevision = $script:ExporterRevision; mode = $script:Cfg.Mode; generatedUtc = [datetime]::UtcNow.ToString('o'); runStartUtc = $script:Cfg.RunStartUtc.ToString('o')
         powershell = $PSVersionTable.PSVersion.ToString()
         template = [ordered]@{ name = $Template.Name; sha256 = $Template.Sha256; reviewed = $Template.Reviewed }
         scope = [ordered]@{ tenant = $script:Cfg.Tenant; managementGroup = $script:Cfg.MG; subscriptions = $script:Cfg.SubList; workspace = $script:Cfg.WorkspaceIdOriginal; workspaceVerified = ($script:Cfg.Mode -eq 'Execute' -and [bool]$script:Cfg.WorkspaceCustomerId)
@@ -1736,13 +2324,13 @@ function Write-WbManifest($Template, $Model, $Entries, $Pre) {
         inventory = $Model.Counts; expectedInventory = $script:ExpectedInventory
         preflight = $Pre; requests = $script:RequestCount
         baseUnitsByKind = $byKind; entriesByState = $byState
-        completeness = 'Not a portal parity claim: compare matching scope, actual time windows, evidence source and selection. Runs evaluate their own time-dependent inputs and are not a common snapshot. Partial entries are incomplete; sample clipping is separate. Blocked/skipped entries were not executed, and empty does not prove absence.'
+        completeness = 'Not a portal parity claim: compare matching scope, actual time windows, evidence source and selection. Runs evaluate their own time-dependent inputs and are not a common snapshot. Partial entries are incomplete; sample clipping is separate. Blocked/skipped entries were not executed, and empty does not prove absence. not-applicable-* entries are selection combinations the workbook does not show or selection sources with no selectable row; they are not failures.'
         entries = $Entries
     }
     if ($script:Cfg.Full) {
         $m.options.full = $true; $m.options.maxRows = $null; $m.options.sampleRows = 0
         $m.sourceLimits = [ordered]@{
-            ARG = 'Official skip tokens only; KQL caps stay. Azure can omit a token even when it reports truncation. Pages do not form a snapshot.'
+            ARG = 'Official skip tokens only; KQL caps stay. Azure can omit a token even when it reports truncation. Pages do not form a snapshot. Fixed-window change-history panels are then split by UTC day and compared with their *_tot count (see entry notes).'
             ParamQuery = 'Same ARG limits; selection-dependent coverage is not a Cartesian product. Existing visibility and selection constraints apply.'
             Logs = 'No official continuation for the Logs Query API. Native KQL and service limits remain.'
             ARM = 'Official nextLink only, on the same endpoint and reviewed API version. Cost uses POST with the same body; incompatible links are reported as partial.'
@@ -1751,9 +2339,28 @@ function Write-WbManifest($Template, $Model, $Entries, $Pre) {
         }
     }
     if ($script:Cfg.Zip) { $m.options.zip = $true }
+    $sumCount = @{ n = 0 }
+    $summaryRows = @($Entries | ForEach-Object { [pscustomobject][ordered]@{ id = (ConvertTo-WbCsvCell $_.id $sumCount); name = (ConvertTo-WbCsvCell $_.name $sumCount); kind = (ConvertTo-WbCsvCell $_.kind $sumCount); variant = (ConvertTo-WbCsvCell $_.variant $sumCount); evidenceSource = (ConvertTo-WbCsvCell $_.evidenceSource $sumCount); state = (ConvertTo-WbCsvCell $_.state $sumCount); parity = (ConvertTo-WbCsvCell $_.parity $sumCount); rowsReturned = $_.rowsReturned; rowsFetched = $_.rowsFetched; rowsWritten = $_.rowsWritten; clippedAfterFetch = $_.clippedAfterFetch; sourceTruncated = $_.sourceTruncated; httpStatus = $_.httpStatus; reason = (ConvertTo-WbCsvCell $_.reason $sumCount); group = (ConvertTo-WbCsvCell $_.group $sumCount); title = (ConvertTo-WbCsvCell $_.title $sumCount) } })
+    $perFile = [ordered]@{}
+    $dataCells = 0
+    foreach ($e in $Entries) { $c = [int](Get-WbKey $e 'csvNeutralizedCells'); if ($c -gt 0 -and @($e.files).Count -gt 0) { $perFile[[string]@($e.files)[0]] = $c; $dataCells += $c } }
+    $m['csvFormulaNeutralization'] = [ordered]@{
+        applied = $true
+        rule = "CSV values whose first character is = + - @ TAB CR (or full-width = + - @) or an apostrophe get one leading apostrophe (')."
+        scope = 'Values in data/*.csv and in summary.csv/inventory.csv; column headers unchanged'
+        rawEvidence = 'data/*.json keep the raw, unmodified values and are the authoritative evidence'
+        restore = 'Remove exactly one leading apostrophe from a CSV value to recover the raw value; -PrepareExcel does this and refuses values not in this form'
+        dataCells = $dataCells; summaryCells = $sumCount.n; perFile = $perFile
+    }
+    $m['throttling'] = [ordered]@{
+        policy = 'Sequential requests. HTTP 429/503: at most 3 retries per request after the largest of Retry-After, x-ms-user-quota-resets-after (ARG) or the Cost Management *-retry-after headers, plus jitter; 400/401/403/404 never retried; HTTP 599 transport errors retried once after 5 s; each wait capped at 120 s; 900 s of retry waits per run. Pacing: ARG waits for the quota reset at x-ms-user-quota-remaining 0; Cost Management >= 3 s between calls and 20 s per scope without quota headers, reset wait at remaining 0 (exporter heuristics, not Microsoft values; the Query API documents QPU quotas per tenant); Logs <= 200 requests/30 s; Activity Log <= 50/30 s.'
+        retryWaitSeconds = [math]::Round([double]$script:RetryWaitSpent, 3); paceWaitSeconds = [math]::Round([double]$script:PaceWaitSpent, 3)
+        retriedEntries = @($Entries | Where-Object { [int](Get-WbKey $_ 'retries') -gt 0 }).Count
+        throttledEntries = @($Entries | Where-Object { $_.state -eq 'error-throttled' }).Count
+    }
+    if ($script:RerunInfo) { $m['rerun'] = [ordered]@{ file = 'rerun-incompletos.txt'; units = @($script:RerunInfo.Plan.Units); support = @($script:RerunInfo.Plan.Support); command = $script:RerunInfo.Command } }
     ConvertTo-Json -InputObject $m -Depth 12 | Set-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'manifest.json') -Encoding utf8NoBOM
-    $Entries | ForEach-Object { [pscustomobject][ordered]@{ id = $_.id; name = $_.name; kind = $_.kind; variant = $_.variant; evidenceSource = $_.evidenceSource; state = $_.state; parity = $_.parity; rowsReturned = $_.rowsReturned; rowsFetched = $_.rowsFetched; rowsWritten = $_.rowsWritten; clippedAfterFetch = $_.clippedAfterFetch; sourceTruncated = $_.sourceTruncated; httpStatus = $_.httpStatus; reason = $_.reason; group = $_.group; title = $_.title } } |
-        Export-Csv -LiteralPath (Join-Path $script:Cfg.OutDir $(if ($script:Cfg.Mode -eq 'Plan') { 'inventory.csv' } else { 'summary.csv' })) -Encoding utf8
+    $summaryRows | Export-Csv -LiteralPath (Join-Path $script:Cfg.OutDir $(if ($script:Cfg.Mode -eq 'Plan') { 'inventory.csv' } else { 'summary.csv' })) -Encoding utf8
     if ($script:Cfg.Mode -eq 'Plan') { Copy-Item -LiteralPath (Join-Path $script:Cfg.OutDir 'manifest.json') -Destination (Join-Path $script:Cfg.OutDir 'plan.json') }
     return $m
 }
@@ -1762,6 +2369,13 @@ function Show-WbSummary($M) {
     Write-Host ("Template {0} sha256 {1} reviewed={2}" -f $M.template.name, $M.template.sha256, $M.template.reviewed)
     Write-Host ("Inventory: " + (($M.inventory.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
     Write-Host ("Entries by state: " + (($M.entriesByState.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
+    $na = @($M.entries | Where-Object { [string]$_.state -like 'not-applicable-*' }).Count
+    if ($na) { Write-Host "Not applicable (not failures): $na" }
+    $thr = @($M.entries | Where-Object { [int](Get-WbKey $_ 'retries') -gt 0 })
+    if ($thr.Count) {
+        $srcs = @($thr | ForEach-Object { ([string](Get-WbKey $_ 'throttleSource')) -split ',' } | Where-Object { $_ } | Sort-Object -Unique) -join ','
+        Write-Host ("Retried entries: {0} (sources: {1}); retry waits {2:N0} s; pacing waits {3:N0} s" -f $thr.Count, $srcs, $script:RetryWaitSpent, $script:PaceWaitSpent)
+    }
     Write-Host ("Requests: {0}. Output (private): {1}" -f $M.requests, $script:Cfg.OutDir)
 }
 #endregion
@@ -1773,6 +2387,15 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $script:stPass = 0; $script:stFails = $fails
     $tpl = Get-WbTemplate $TplPath
     Check $tpl.Reviewed 'template sha256 in reviewed allowlist'
+    $guardFiles = New-WbList; $guardFiles.Add($tpl.Path)
+    $sibling = if ($tpl.Path -match '-pt-br\.json$') { $tpl.Path -replace '-pt-br\.json$', '-en-us.json' } elseif ($tpl.Path -match '-en-us\.json$') { $tpl.Path -replace '-en-us\.json$', '-pt-br.json' } else { $null }
+    if ($sibling -and (Test-Path -LiteralPath $sibling)) { $guardFiles.Add($sibling) }
+    $guardHits = New-WbList
+    foreach ($gf in $guardFiles) {
+        $gj = if ($gf -eq $tpl.Path) { $tpl.Json } else { ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($gf, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)) -AsHashtable -Depth 200 }
+        foreach ($h in (Get-WbCrossScopeHits $gj)) { $guardHits.Add([System.IO.Path]::GetFileName($gf) + ' ' + $h) }
+    }
+    Check ($guardHits.Count -eq 0) ("no Logs query of the reviewed template(s) matches the cross-scope guard ($($guardFiles.Count) file(s)): " + (@($guardHits) -join '; '))
     $model = Get-WbModel $tpl
     foreach ($k in $script:ExpectedInventory.Keys) { Check ($model.Counts[$k] -eq $script:ExpectedInventory[$k]) "inventory $k = $($script:ExpectedInventory[$k]) (got $($model.Counts[$k]))" }
     Check ($model.Counts['Unsupported'] -eq 0) 'no unsupported query types'
@@ -1795,6 +2418,9 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $pxBig = ConvertFrom-PxCsv ('"' + ('x' * 5000000) + '","' + ('y""' * 1000000) + '"' + "`n") 'selftest'
     Check ($pxBig.Count -eq 1 -and $pxBig[0][0].Length -eq 5000000 -and $pxBig[0][1].Length -eq 2000000) 'PrepareExcel CSV reader is linear on large quoted fields'
     Check ((Protect-PxCellText '=1+1') -ceq "'=1+1" -and (Protect-PxCellText "'a") -ceq "''a" -and (Protect-PxCellText '@x') -ceq "'@x" -and (Protect-PxCellText 'a=b') -ceq 'a=b' -and $null -eq (Protect-PxCellText '')) 'PrepareExcel prefixes only risky leading characters'
+    $pxSave = (Get-Command Save-PxWorkbook).ScriptBlock.ToString()
+    $pxAuto = $pxSave.LastIndexOf('$xl.Calculation = -4105'); $pxManual = $pxSave.IndexOf('$xl.Calculation = -4135'); $pxSaveAs = $pxSave.IndexOf('$wb.SaveAs(')
+    Check ($pxManual -ge 0 -and $pxAuto -gt $pxManual -and $pxSaveAs -gt $pxAuto -and $pxSave.Substring($pxAuto, $pxSaveAs - $pxAuto) -notmatch 'Calculation\s*=\s*-4135') 'PrepareExcel saves the workbook in automatic calculation (-4105 set after the manual phase, before SaveAs)'
     $pxJson = ConvertFrom-PxJsonText '{"a":[1,null,true,"2026-01-01T00:00:00Z"],"b":{}}' 'selftest'
     Check ($pxJson['a'].Count -eq 4 -and $pxJson['a'][0] -ceq '1' -and $null -eq $pxJson['a'][1] -and $pxJson['a'][2] -eq $true -and $pxJson['a'][3] -ceq '2026-01-01T00:00:00Z' -and $pxJson['b'].Count -eq 0) 'PrepareExcel JSON keeps raw numbers and date-like text'
     $threw = $false; try { [void](ConvertFrom-PxJsonText '{"a":1,"a":2}' 'selftest') } catch { $threw = $true }; Check $threw 'PrepareExcel JSON rejects duplicate properties'
@@ -1832,7 +2458,8 @@ function Invoke-WbSelfTest([string]$TplPath) {
                 if ($q -eq 'mock-page-error') { return @{ Status = 403; Content = '{"error":{"code":"Forbidden"}}' } }
                 return (& $ok @{ data = @(@{ id = 'b' }); totalRecords = 2; resultTruncated = 'false' })
             }
-            if ($q -match '^\s*advisorresources') { return (& $ok @{ data = @(); totalRecords = 0 }) }
+            # Advisor stays empty (empty-state coverage) except the retirement pair, which needs rows for the key chain.
+            if ($q -match '^\s*advisorresources' -and $q -notmatch 'retirementFeatureName') { return (& $ok @{ data = @(); totalRecords = 0 }) }
             # Both Guardrails query shapes start with resourcecontainers, but only the count projects v.
             if ($q -match 'GRD\|ALERTA' -and $q -match 'GRD\|DENY') {
                 if ($q -match '\|\s*project\s+v\s*=') { return (& $ok @{ data = @(@{ v = '0,1,0,1' }); totalRecords = 1 }) }
@@ -1844,6 +2471,8 @@ function Invoke-WbSelfTest([string]$TplPath) {
                 $root = if ($Matches[1] -ceq "/subscriptions/$($T.Sub)") { $Matches[1] } else { '' }
                 return (& $ok @{ data = @(@{ value = $root }); totalRecords = 1 })
             }
+            # Hidden date parameters (CustoDe, CustoAte, InicioPeriodo, HistFim, HistInicio) return one UTC timestamp.
+            if ($q -match '^\s*resourcecontainers .*\| take 1 \| project v=') { return (& $ok @{ data = @(@{ v = '2026-12-16T17:00:00Z' }); totalRecords = 1 }) }
             $rid = "/subscriptions/$($T.Sub)/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/st1"
             if ($q -match 'microsoft.keyvault/vaults') { $rid = "/subscriptions/$($T.Sub)/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/kv1" }
             elseif ($q -match 'microsoft.cognitiveservices/accounts') { $rid = "/subscriptions/$($T.Sub)/resourceGroups/rg1/providers/Microsoft.CognitiveServices/accounts/ai1" }
@@ -1852,7 +2481,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
             if ($q -match '^\s*resourcecontainers') { $rid = "/subscriptions/$($T.Sub)" }
             $rows = @(); for ($i = 1; $i -le 12; $i++) {
                 $rows += [ordered]@{ value = $rid; label = "row$i"; v = '2026-12-16T17:00:00Z'
-                    Subscription = "/subscriptions/$($T.Sub)"; ResourceGroup = '(todos)'; Recurso = $rid; Verificacao = "Check $($i % 3)"; Area = 'A'; Familia = 'F'; Tatica = 'T'; Recomendacao = 'R'; Funcionalidade = 'X'; Situacao = 'S'; Principal = 'p1'; IPAddress = '10.0.0.1'; Tipo = 'k'; Plano = 'pl'; Cluster = 'aks1' }
+                    Subscription = "/subscriptions/$($T.Sub)"; ResourceGroup = '(todos)'; Recurso = $rid; Verificacao = "Check $($i % 3)"; Area = 'A'; Familia = 'F'; Tatica = 'T'; Recomendacao = 'R'; Funcionalidade = 'X'; Chave = 'S | X | 2026-12-31 | A'; Situacao = 'S'; Principal = 'p1'; IPAddress = '10.0.0.1'; Tipo = 'k'; Plano = 'pl'; Cluster = 'aks1' }
             }
             return (& $ok @{ data = $rows; totalRecords = 12 })
         }
@@ -1860,6 +2489,20 @@ function Invoke-WbSelfTest([string]$TplPath) {
             $q = [string](ConvertFrom-Json -InputObject $Body -AsHashtable)['query']
             if ($q -match 'SigninLogs') { return @{ Status = 403; Content = '{"error":{"code":"InsufficientAccessError","message":"denied"}}' } }
             if ($q -eq 'mock-partial-logs') { return @{ Status = 200; Content = '{"tables":[{"columns":[{"name":"A"}],"rows":[["x"]]}],"error":{"code":"PartialError"}}' } }
+            if ($q -eq 'mock-logs-reordered') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"JobStatus","type":"string"},{"name":"Linhas","type":"long"}],"rows":[["Completed",5],["Failed",0]]}]}' } }
+            if ($q -eq 'mock-logs-zero') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"JobStatus","type":"string"},{"name":"Linhas","type":"long"}],"rows":[]}]}' } }
+            if ($q -eq 'mock-logs-partial-zero') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"Linhas","type":"long"}],"rows":[]}],"error":{"code":"PartialError"}}' } }
+            if ($q -eq 'mock-logs-ragged') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"JobStatus","type":"string"},{"name":"Linhas","type":"long"}],"rows":[["x"]]}]}' } }
+            # sem-table, sem-column and fuzzy-missing: Log Analytics bodies captured from a lab workspace (GUIDs masked).
+            # sem-other and partial-mixed are synthetic (other innererror; a PartialError with one non-missing-table detail).
+            if ($q -eq 'mock-logs-sem-table') { return @{ Status = 400; Content = '{"error":{"message":"The request had some invalid properties","code":"BadArgumentError","correlationId":"<guid>","innererror":{"code":"SemanticError","message":"A semantic error occurred.","innererror":{"code":"SEM0100","message":"''take'' operator: Failed to resolve table or column expression named ''DeviceNetworkEvents''"}}}}' } }
+            if ($q -eq 'mock-logs-sem-column') { return @{ Status = 400; Content = '{"error":{"message":"The request had some invalid properties","code":"BadArgumentError","correlationId":"<guid>","innererror":{"code":"SemanticError","message":"A semantic error occurred.","innererror":{"code":"SEM0100","message":"''project'' operator: Failed to resolve scalar expression named ''ColunaQueNaoExiste''"}}}}' } }
+            if ($q -eq 'mock-logs-sem-other') { return @{ Status = 400; Content = '{"error":{"message":"The request had some invalid properties","code":"BadArgumentError","correlationId":"<guid>","innererror":{"code":"SemanticError","message":"A semantic error occurred.","innererror":{"code":"SEM0001","message":"Mock semantic error for workspace 00000000-0000-0000-0000-000000000000"}}}}' } }
+            if ($q -eq 'mock-logs-fuzzy-missing') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"Linhas","type":"long"}],"rows":[]}],"error":{"code":"PartialError","message":"There were some errors when processing your query.","details":[{"code":"EngineError","message":"Something went wrong processing your query on the server.","innererror":{"code":"-2133196790","message":"''union'' operator: Failed to resolve table expression named ''SentinelHealth''","severity":3,"severityName":"Warning"}}]}}' } }
+            # fuzzy-where: shape of real responses where the operator that reads a missing table reports it (synthetic).
+            if ($q -eq 'mock-logs-fuzzy-where') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"Linhas","type":"long"}],"rows":[]}],"error":{"code":"PartialError","message":"There were some errors when processing your query.","details":[{"code":"EngineError","message":"Something went wrong processing your query on the server.","innererror":{"code":"-2133196790","message":"''where'' operator: Failed to resolve table or column expression named ''SecurityIncident''","severity":3,"severityName":"Warning"}},{"code":"EngineError","message":"Something went wrong processing your query on the server.","innererror":{"code":"-2133196790","message":"''union'' operator: Failed to resolve table expression named ''SentinelHealth''","severity":3,"severityName":"Warning"}}]}}' } }
+            if ($q -eq 'mock-logs-partial-mixed') { return @{ Status = 200; Content = '{"tables":[{"name":"PrimaryResult","columns":[{"name":"Linhas","type":"long"}],"rows":[[3]]}],"error":{"code":"PartialError","message":"There were some errors when processing your query.","details":[{"code":"EngineError","message":"Something went wrong processing your query on the server.","innererror":{"code":"MockEngineError","message":"Mock engine error (not a missing table).","severity":2,"severityName":"Error"}},{"code":"EngineError","message":"Something went wrong processing your query on the server.","innererror":{"code":"-2133196790","message":"''union'' operator: Failed to resolve table expression named ''SentinelHealth''","severity":3,"severityName":"Warning"}}]}}' } }
+            if ($q -eq 'mock-logs-two-tables') { return @{ Status = 200; Content = '{"tables":[{"name":"Other","columns":[{"name":"Z","type":"string"}],"rows":[["z"]]},{"name":"PrimaryResult","columns":[{"name":"Linhas","type":"long"}],"rows":[[7]]}]}' } }
             return (& $ok @{ tables = @(@{ name = 'PrimaryResult'; columns = @(@{ name = 'A'; type = 'string' }, @{ name = 'B'; type = 'long' }); rows = @(@('x', 1), @('y', 2), @('z', 3)) }) })
         }
         if ($Method -eq 'POST' -and $p -match 'CostManagement/query$' -and $Body -eq '{"mock":true}') {
@@ -1888,6 +2531,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Set-Variable -Name SampleRows -Value 2 -Scope Script
     Set-Variable -Name IncludeOnDemand -Value ([switch]$true) -Scope Script
     Initialize-WbConfig 'Execute'
+    $script:WaitScaleMs = 1
     $script:Cfg.AckCloudShell = $true
     Assert-WbScopeArguments $model
     $script:Cfg.OutDir = Assert-WbOutputDirectory $outDir
@@ -1961,6 +2605,25 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check (Test-Path -LiteralPath (Join-Path $script:Cfg.OutDir 'summary.csv')) 'summary written'
     $leftover = @($entries | Where-Object { $_.state -like 'blocked-unresolved*' })
     Check ($leftover.Count -eq 0) ("no unresolved tokens: " + (($leftover | Select-Object -First 5 | ForEach-Object { "$($_.name): $($_.reason)" }) -join ' | '))
+    # v1.0.3: AI cost previous month (Custom), hidden date parameters, shared exports, retirement key, AI lifecycle
+    $pcVals = @(Get-WbJsonDataValues $model.Params['PeriodoCusto'])
+    Check (($pcVals -join ',') -ceq 'MonthToDate,PreviousMonth,WeekToDate') 'PeriodoCusto offers MonthToDate, PreviousMonth and WeekToDate (TheLastMonth removed)'
+    Check ($model.Params.Contains('CustoDe') -and $model.Params['CustoDe'].Class -eq 'derived' -and $model.Params.Contains('CustoAte') -and $model.Params['CustoAte'].Class -eq 'derived') 'cost date parameters are derived ARG parameters'
+    Check (@($entries | Where-Object { $_.name -in @('CustoDe', 'CustoAte') -and -not $_.variant -and $_.state -eq 'ok' }).Count -eq 2) 'cost date parameters resolve in the mock run'
+    Check (@($entries | Where-Object { $_.name -like '*_mesant' -and -not $_.variant -and $_.state -eq 'skipped-hidden-in-this-state' }).Count -eq 3) 'previous-month cost twins are hidden with the default PeriodoCusto'
+    $twin = $model.Units | Where-Object { $_.Name -eq 'iacusto_mesant' } | Select-Object -First 1
+    $tReq = Build-WbRequest $model $twin @{ Values = @{ SelSubIA = "/subscriptions/$sub"; CustoDe = '2026-11-01T00:00:00Z'; CustoAte = '2026-11-30T23:59:59Z' } }
+    Check ($tReq.Type -eq 'ARM' -and $tReq.Method -eq 'POST' -and $tReq.Body -match '"timeframe":"Custom"' -and $tReq.Body -match '"timePeriod":\{"from":"2026-11-01T00:00:00Z","to":"2026-11-30T23:59:59Z"\}' -and $tReq.Body -notmatch 'TheLastMonth') ('previous-month cost twin sends timeframe Custom with the computed dates: ' + $tReq.Body)
+    $mReq = Build-WbRequest $model ($model.Units | Where-Object { $_.Name -eq 'iacusto' } | Select-Object -First 1) @{ Values = @{ SelSubIA = "/subscriptions/$sub"; PeriodoCusto = 'MonthToDate' } }
+    Check ($mReq.Body -match '"timeframe":"MonthToDate"' -and $mReq.Body -notmatch 'timePeriod') 'current-month cost keeps the MonthToDate preset without timePeriod'
+    Check ($model.Exports['SelContaCusto'].Source -eq 'iacusto' -and @($model.Exports['SelContaCusto'].Sources) -contains 'iacusto_mesant' -and $model.Exports['SelContaCusto'].Conflicts.Count -eq 0) 'SelContaCusto keeps iacusto as canonical source; the previous-month twin is an alternative source'
+    $cs = New-WbState
+    $cs.Rows['iacusto_mesant'] = @([ordered]@{ Recurso = "/subscriptions/$sub/resourceGroups/rg1/providers/Microsoft.CognitiveServices/accounts/ai1" })
+    $cs.RowsComplete['iacusto_mesant'] = $true
+    Check (@((Get-WbCandidates $model $cs @('SelContaCusto')).Sources.Keys) -contains 'iacusto_mesant') 'selection variants use the previous-month twin rows when the canonical cost grid did not run'
+    Check ($model.Exports['Sel_shr'].Field -eq 'Chave' -and [string]$model.Units.Where({ $_.Name -eq 'shr_d' })[0].Node.Content['query'] -match 'Chave == "\{Sel_shr\}"') 'retirement detail filters by the same composite key the summary exports'
+    Check (@($entries | Where-Object { $_.name -eq 'shr_d' -and $_.variant -and $_.state -eq 'ok' }).Count -ge 1) 'retirement detail runs with a composite-key selection variant'
+    Check ([string]$model.Units.Where({ $_.Name -eq 'm6_4_iadel' })[0].Node.Content['query'] -match 'microsoft.machinelearningservices/workspaces' -and [string]$model.Units.Where({ $_.Name -eq 'm6_4_iadel_la' })[0].Node.Content['query'] -match 'MACHINELEARNINGSERVICES/WORKSPACES/DELETE') 'AI lifecycle covers Machine Learning workspaces in both sources'
     $script:Cfg.Full = $true
     $script:Cfg.MaxRows = 1
     $paged = Invoke-WbArg @{ Hash = 'mock-page-cap'; Query = 'mock-page-cap'; Subs = @($sub) }
@@ -1990,6 +2653,208 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check ($metrics.Pages -eq 21 -and $metrics.Rows.Count -eq 21 -and -not $metrics.SourceTruncated) 'Full metrics queries more than 20 resources'
     $logs = Invoke-WbLogs @{ Query = 'mock-partial-logs' }
     Check ($logs.State -eq 'partial' -and $logs.Rows.Count -eq 1 -and $logs.Notes[0] -match 'no continuation') 'Full Logs retains partial data without inventing pages'
+    $lr = Invoke-WbLogs @{ Query = 'mock-logs-reordered' }
+    Check ($lr.State -eq 'ok' -and $lr.Rows.Count -eq 2 -and $lr.Rows[0]['Linhas'] -eq 5 -and $lr.Rows[0]['JobStatus'] -ceq 'Completed' -and $lr.Rows[1]['Linhas'] -eq 0) 'Logs maps cells by column name when the grouping key comes first'
+    $lz = Invoke-WbLogs @{ Query = 'mock-logs-zero' }
+    Check ($lz.State -eq 'ok' -and $lz.Rows.Count -eq 0 -and -not $lz.SourceTruncated) 'Logs grouped result with zero rows is a valid read (empty), not an error'
+    $lp = Invoke-WbLogs @{ Query = 'mock-logs-partial-zero' }
+    Check ($lp.State -eq 'partial' -and $lp.Rows.Count -eq 0 -and $lp.SourceTruncated) 'Logs partial error with zero rows is partial, never a valid zero'
+    $lg = Invoke-WbLogs @{ Query = 'mock-logs-ragged' }
+    Check ($lg.State -eq 'error-response' -and $lg.Rows.Count -eq 0) 'Logs rejects rows whose width differs from the column list'
+    $lt = Invoke-WbLogs @{ Query = 'mock-logs-two-tables' }
+    Check ($lt.State -eq 'ok' -and $lt.Rows.Count -eq 1 -and $lt.Rows[0]['Linhas'] -eq 7) 'Logs reads the PrimaryResult table by name'
+    # ---------- Log Analytics errors say why (SEM0100 missing table/column; union isfuzzy skipped tables)
+    $ls1 = Invoke-WbLogs @{ Query = 'mock-logs-sem-table' }
+    Check ($ls1.State -eq 'error-request' -and $ls1.Reason -ceq "Log Analytics SEM0100: table or column 'DeviceNetworkEvents' not found in this workspace (usually a table from a connector or solution that is not enabled)" -and -not $ls1.SourceTruncated) ('Logs 400 SEM0100 missing table names the table: ' + $ls1.Reason)
+    $ls2 = Invoke-WbLogs @{ Query = 'mock-logs-sem-column' }
+    Check ($ls2.State -eq 'error-request' -and $ls2.Reason -ceq "Log Analytics SEM0100: column 'ColunaQueNaoExiste' not found (table schema differs)") ('Logs 400 SEM0100 missing column names the column: ' + $ls2.Reason)
+    $ls3 = Invoke-WbLogs @{ Query = 'mock-logs-sem-other' }
+    Check ($ls3.State -eq 'error-request' -and $ls3.Reason -ceq 'HTTP 400 BadArgumentError The request had some invalid properties | SEM0001 Mock semantic error for workspace <guid>') ('Logs 400 other innererror keeps the reason, appends the deepest code and message, masks GUIDs: ' + $ls3.Reason)
+    $lf = Invoke-WbLogs @{ Query = 'mock-logs-fuzzy-missing' }
+    Check ($lf.State -eq 'partial' -and -not $lf.SourceTruncated -and $lf.Rows.Count -eq 0 -and $lf.Reason -ceq ($script:LogsMissingTablesPrefix + 'SentinelHealth')) ('Logs PartialError where union isfuzzy only skipped missing tables is partial, not truncation: ' + $lf.Reason)
+    $lw = Invoke-WbLogs @{ Query = 'mock-logs-fuzzy-where' }
+    Check ($lw.State -eq 'partial' -and -not $lw.SourceTruncated -and $lw.Reason -ceq ($script:LogsMissingTablesPrefix + 'SecurityIncident, SentinelHealth')) ('Logs PartialError with table-or-column resolution warnings is a missing-table partial, not truncation: ' + $lw.Reason)
+    $lm = Invoke-WbLogs @{ Query = 'mock-logs-partial-mixed' }
+    Check ($lm.State -eq 'partial' -and $lm.SourceTruncated -and $lm.Rows.Count -eq 1 -and $lm.Reason -ceq 'Logs partial result: PartialError | Mock engine error (not a missing table).') ('Logs PartialError with any other detail stays truncation and cites the first detail: ' + $lm.Reason)
+    $nc = @{ n = 0 }
+    Check ((ConvertTo-WbCsvCell '=1+1' $nc) -ceq "'=1+1" -and (ConvertTo-WbCsvCell '-5' $nc) -ceq "'-5" -and (ConvertTo-WbCsvCell "`tx" $nc) -ceq "'`tx" -and (ConvertTo-WbCsvCell "'a" $nc) -ceq "''a" -and (ConvertTo-WbCsvCell 'a=b' $nc) -ceq 'a=b' -and (ConvertTo-WbCsvCell '' $nc) -ceq '' -and $nc.n -eq 4) 'CSV neutralization prefixes formula-like cells and escapes a leading apostrophe'
+    $rt = @('=1+1', '+x', '-5', '@y', "`tz", "`rw", "'q", "''", 'plain', '', ([string][char]0xFF1D + 'x')) | Where-Object { (Restore-PxCsvCell (ConvertTo-WbCsvCell $_ $nc) 'selftest') -cne $_ }
+    Check (@($rt).Count -eq 0) 'CSV neutralization is reversible by -PrepareExcel'
+    $threw = $false; try { [void](Restore-PxCsvCell '=raw' 'selftest') } catch { $threw = $true }; Check $threw 'PrepareExcel refuses an unprefixed formula-like value in a neutralized ZIP'
+    # ---------- retries and pacing through the real retry loop (mock transport; waits scaled to ms)
+    Check (@($entries | Where-Object { $_.Contains('retries') -and $_.Contains('retryWaitSeconds') -and $_.Contains('paceWaitSeconds') -and $_.Contains('throttleSource') }).Count -eq $entries.Count) 'every manifest entry records retries, retryWaitSeconds, paceWaitSeconds and throttleSource'
+    $savedMock = $script:MockTransport
+    $script:MockQueue = [System.Collections.Generic.Queue[object]]::new()
+    $script:MockTransport = {
+        param($Method, $Uri, $Body)
+        if ($script:MockQueue.Count -gt 0) { return $script:MockQueue.Dequeue() }
+        return @{ Status = 200; Content = '{}' }
+    }
+    function Invoke-StSeq($Responses, [string]$Method, [string]$Uri, [string]$Body) {
+        $script:MockQueue.Clear()
+        foreach ($x in $Responses) { $script:MockQueue.Enqueue($x) }
+        $st = [ordered]@{ id = 'mockretry'; name = 'mockretry'; retries = 0; retryWaitSeconds = 0; paceWaitSeconds = 0; throttleSource = $null; notes = @() }
+        $script:ActiveUnit = $st
+        try { $h = Invoke-WbHttp $Method $Uri $Body } finally { $script:ActiveUnit = $null }
+        return @{ Http = $h; Entry = $st; Left = $script:MockQueue.Count }
+    }
+    $r429 = { param($h) @{ Status = 429; Content = '{"error":{"code":"429","message":"Too many requests. Please retry."}}'; Headers = $h } }
+    $r200 = { param($h) @{ Status = 200; Content = '{}'; Headers = $h } }
+    $costUri = "https://management.azure.com/subscriptions/$sub/providers/Microsoft.CostManagement/query" + '?api-version=2023-11-01'
+    $armUri = "https://management.azure.com/subscriptions/$sub/providers/Microsoft.Authorization/locks" + '?api-version=2020-05-01'
+    $alUri = "https://management.azure.com/subscriptions/$sub/providers/Microsoft.Insights/eventtypes/management/values" + '?api-version=2015-04-01'
+    $argUri = 'https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2024-04-01'
+    $argBody = '{"subscriptions":["' + $sub + '"],"query":"mock-throttle"}'
+    $logsUri = "https://api.loganalytics.io/v1/workspaces/$cid/query"
+    $script:RetryWaitSpent = 0.0; $script:CostQuota = @{}; $script:CostLastAny = $null; $script:ArgQuota = $null; $script:RecentCalls = @{}
+    $t = Invoke-StSeq @((& $r429 @{ 'x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after' = '7' }), (& $r200 @{})) 'POST' $costUri '{}'
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 7 -and $t.Entry.retryWaitSeconds -lt 9.1 -and $t.Entry.throttleSource -eq 'cost' -and $t.Left -eq 0) 'cost 429 waits x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after, then retries'
+    $script:CostQuota = @{}
+    $hdr = @{ 'x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after' = '3'; 'x-ms-ratelimit-microsoft.costmanagement-entity-retry-after' = '11'; 'x-ms-ratelimit-microsoft.costmanagement-tenant-retry-after' = '5'; 'x-ms-ratelimit-microsoft.costmanagement-clienttype-retry-after' = '2'; 'x-ms-ratelimit-microsoft.consumption-retry-after' = '4'; 'Retry-After' = '1' }
+    $t = Invoke-StSeq @((& $r429 $hdr), (& $r200 @{})) 'POST' $costUri '{}'
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 11 -and $t.Entry.retryWaitSeconds -lt 13.1) 'cost 429 waits the largest of the costmanagement qpu/entity/tenant/clienttype, consumption and Retry-After headers'
+    Check ((Get-WbRetryAfter 'cost' @{ 'x-ms-ratelimit-microsoft.consumption-retry-after' = '9' }) -eq 9 -and (Get-WbRetryAfter 'cost' @{ 'Retry-After' = '6' }) -eq 6 -and $null -eq (Get-WbRetryAfter 'cost' @{}) -and (Get-WbRetryAfter 'arm' @{ 'x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after' = '9'; 'Retry-After' = '2' }) -eq 2 -and (Get-WbRetryAfter 'arg' @{ 'x-ms-user-quota-resets-after' = '00:00:12' }) -eq 12) 'retry-after headers are read per source (consumption, Retry-After, ARG hh:mm:ss; cost headers ignored for ARM)'
+    $script:CostQuota = @{}
+    $t = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '2' }), (& $r429 @{ 'Retry-After' = '2' }), (& $r429 @{ 'Retry-After' = '2' }), (& $r429 @{ 'Retry-After' = '2' }), (& $r200 @{})) 'POST' $costUri '{}'
+    Check ($t.Http.Status -eq 429 -and $t.Entry.retries -eq 3 -and $t.Left -eq 1 -and (Get-WbErrorState $t.Http.Status $t.Http.Content).State -eq 'error-throttled') 'still throttled after 3 retries ends as error-throttled (no fourth retry)'
+    $nr = @(400, 401, 403, 404 | ForEach-Object { $code = $_; $x = Invoke-StSeq @(@{ Status = $code; Content = '{"error":{"code":"x"}}' }, (& $r200 @{})) 'POST' $costUri '{}'; [int]($x.Http.Status -eq $code -and $x.Entry.retries -eq 0 -and $x.Left -eq 1) })
+    Check ((($nr | Measure-Object -Sum).Sum) -eq 4) 'HTTP 400, 401, 403 and 404 are never retried'
+    $t = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '9' }), (& $r200 @{})) 'GET' $armUri $null
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 9 -and $t.Entry.retryWaitSeconds -lt 10.1 -and $t.Entry.throttleSource -eq 'arm') 'ARM 429 honours Retry-After'
+    $script:ArgQuota = $null
+    $t = Invoke-StSeq @((& $r200 @{ 'x-ms-user-quota-remaining' = '0'; 'x-ms-user-quota-resets-after' = '00:00:03' })) 'POST' $argUri $argBody
+    $t2 = Invoke-StSeq @((& $r200 @{ 'x-ms-user-quota-remaining' = '14'; 'x-ms-user-quota-resets-after' = '00:00:05' })) 'POST' $argUri $argBody
+    $t3 = Invoke-StSeq @((& $r200 @{})) 'POST' $argUri $argBody
+    Check ($t.Entry.paceWaitSeconds -eq 0 -and $t2.Entry.paceWaitSeconds -ge 2.9 -and $t2.Entry.paceWaitSeconds -le 3.1 -and $t2.Entry.retries -eq 0 -and $t3.Entry.paceWaitSeconds -eq 0) 'ARG waits x-ms-user-quota-resets-after before the next request when x-ms-user-quota-remaining is 0'
+    $t = Invoke-StSeq @(@{ Status = 429; Content = '{"error":{"code":"RateLimiting"}}'; Headers = @{ 'x-ms-user-quota-remaining' = '0'; 'x-ms-user-quota-resets-after' = '00:00:04' } }, (& $r200 @{})) 'POST' $argUri $argBody
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 4 -and $t.Entry.throttleSource -eq 'arg') 'ARG 429 RateLimiting waits x-ms-user-quota-resets-after and retries'
+    # ---------- Resource Graph scope limits (troubleshoot/general; guidance-for-throttled-requests)
+    $script:ArgCache = @{}; $script:ArgQuota = $null
+    $bigSubs = @(1..1001 | ForEach-Object { '{0:d8}-0000-0000-0000-000000000000' -f $_ })
+    $script:MockQueue.Clear(); $script:MockQueue.Enqueue((& $r200 @{}))
+    $tb = Invoke-WbArg @{ Query = 'mock-big-scope'; Subs = $bigSubs; Hash = 'mock-big-scope' }
+    Check ($tb.State -eq 'blocked-scope-too-large' -and $tb.Rows.Count -eq 0 -and $script:MockQueue.Count -eq 1) 'more than 1,000 subscriptions in one Resource Graph request is blocked-scope-too-large and no request is sent'
+    $script:MockQueue.Clear(); $script:MockQueue.Enqueue(@{ Status = 200; Content = '{"totalRecords":1,"count":1,"data":[{"a":1}],"resultTruncated":"false"}'; Headers = @{ 'x-ms-tenant-subscription-limit-hit' = 'true' } })
+    $tl = Invoke-WbArg @{ Query = 'mock-sub-limit'; Subs = @($sub); Hash = 'mock-sub-limit' }
+    Check ($tl.State -eq 'partial' -and $tl.SourceTruncated -and $tl.Rows.Count -eq 1 -and $tl.Reason -match 'subscription-limit-hit') 'x-ms-tenant-subscription-limit-hit = true makes the Resource Graph result partial'
+    $script:ArgCache = @{}
+    $t = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '6' }), @{ Status = 200; Content = '{"tables":[]}' }) 'POST' $logsUri '{"query":"x"}'
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 6 -and $t.Entry.throttleSource -eq 'logs') 'Logs 429 honours Retry-After'
+    $script:RecentCalls = @{}
+    $lq = [System.Collections.Generic.Queue[datetime]]::new(); for ($i = 0; $i -lt 200; $i++) { $lq.Enqueue((Get-WbNow)) }; $script:RecentCalls['logs'] = $lq
+    $t = Invoke-StSeq @(@{ Status = 200; Content = '{"tables":[]}' }) 'POST' $logsUri '{"query":"x"}'
+    $aq = [System.Collections.Generic.Queue[datetime]]::new(); for ($i = 0; $i -lt 50; $i++) { $aq.Enqueue((Get-WbNow)) }; $script:RecentCalls['activitylog'] = $aq
+    $t2 = Invoke-StSeq @((& $r200 @{})) 'GET' $alUri $null
+    Check ($t.Entry.paceWaitSeconds -ge 29 -and $t.Entry.paceWaitSeconds -le 30.1 -and $t2.Entry.paceWaitSeconds -ge 29 -and $t2.Entry.paceWaitSeconds -le 30.1) 'Logs are paced to 200 requests per 30 s and the Activity Log to 50 per 30 s'
+    $t599 = @{ Status = 599; Content = '{"error":{"code":"TransportError"}}' }
+    $t = Invoke-StSeq @($t599, (& $r200 @{})) 'GET' $armUri $null
+    $t2 = Invoke-StSeq @($t599, $t599, (& $r200 @{})) 'GET' $armUri $null
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.throttleSource -eq 'transport' -and $t2.Http.Status -eq 599 -and $t2.Entry.retries -eq 1 -and $t2.Left -eq 1 -and (Get-WbErrorState 599 $t2.Http.Content).State -eq 'error-service') 'transport error is retried once after a short backoff, then recorded'
+    $t = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '500' }), (& $r200 @{})) 'GET' $armUri $null
+    $script:RetryWaitSpent = $script:RetryPolicy.RunWaitBudgetSeconds - 1
+    $t2 = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '10' }), (& $r200 @{})) 'GET' $armUri $null
+    $script:RetryWaitSpent = 0.0
+    Check ($t.Http.Status -eq 200 -and $t.Entry.retryWaitSeconds -eq 120 -and $t2.Http.Status -eq 429 -and $t2.Entry.retries -eq 0 -and $t2.Left -eq 1 -and (@($t2.Entry.notes) -join ' ') -match 'budget') 'each wait is capped at 120 s and the run retry-wait budget stops further retries'
+    $script:CostQuota = @{}; $script:CostLastAny = $null
+    $c1 = Invoke-StSeq @((& $r200 @{})) 'POST' $costUri '{}'
+    $c2 = Invoke-StSeq @((& $r200 @{ 'x-ms-ratelimit-remaining-microsoft.costmanagement-entity-requests' = 'DefaultQuota:3'; 'x-ms-ratelimit-remaining-microsoft.costmanagement-tenant-requests' = 'DefaultQuota:19' })) 'POST' $costUri '{}'
+    $c3 = Invoke-StSeq @((& $r200 @{ 'x-ms-ratelimit-remaining-microsoft.costmanagement-entity-requests' = 'DefaultQuota:0'; 'x-ms-ratelimit-microsoft.costmanagement-entity-retry-after' = '46' })) 'POST' $costUri '{}'
+    $c4 = Invoke-StSeq @((& $r200 @{})) 'POST' $costUri '{}'
+    Check ($c1.Entry.paceWaitSeconds -eq 0 -and $c2.Entry.paceWaitSeconds -ge 19.9 -and $c2.Entry.paceWaitSeconds -le 20.1 -and $c3.Entry.paceWaitSeconds -ge 2.9 -and $c3.Entry.paceWaitSeconds -le 3.1 -and $c4.Entry.paceWaitSeconds -ge 45.9 -and $c4.Entry.paceWaitSeconds -le 46.1) 'cost calls: 20 s per scope without quota headers (heuristic), only the 3 s spacing while quota remains (DefaultQuota:N), wait for the reset at 0'
+    # ---------- fixed-window split, merge, de-duplication and count check
+    $int4 = $model.Units | Where-Object { $_.Name -eq 'int4' } | Select-Object -First 1
+    $iv3 = $model.Units | Where-Object { $_.Name -eq 'iv3' } | Select-Object -First 1
+    Check ((Test-WbFixedWindowUnit $int4) -and -not (Test-WbFixedWindowUnit $iv3) -and $model.Params['HistInicio'].Class -eq 'derived' -and $model.Params['HistFim'].Class -eq 'derived' -and $model.Exports['SelDiaMud'].Source -eq 'int4_dia' -and [string]$model.Exports['SelDiaMud'].Default -eq '*') 'change-history detail uses the fixed window parameters; int4_dia exports SelDiaMud (default *)'
+    $script:SplitStart = [datetime]::new(2026, 12, 1, 6, 0, 0, [System.DateTimeKind]::Utc)
+    $script:SplitDeep = $false
+    $script:MockTransport = {
+        param($Method, $Uri, $Body)
+        $b = ConvertFrom-Json -InputObject $Body -AsHashtable
+        $w = @([regex]::Matches([string]$b['query'], '(?<![A-Za-z])datetime\(([0-9T:.\-Z]+)\)') | ForEach-Object { [datetime]::Parse($_.Groups[1].Value, [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal) })
+        $rows = New-WbList
+        $i = 0
+        for ($ts = $script:SplitStart; $ts -lt $script:SplitStart.AddHours(72); $ts = $ts.AddHours(1)) {
+            $i++
+            if ($ts -ge $w[0] -and $ts -lt $w[1]) { $rows.Insert(0, [ordered]@{ Quando = $ts.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"); Mudanca = 'Update'; IdMudanca = "c$i" }) }
+        }
+        $span = ($w[1] - $w[0]).TotalHours
+        $n = $rows.Count
+        $cut = $span -gt 24 -or ($span -eq 24 -and $w[0].Day -eq 2) -or ($script:SplitDeep -and $w[0].Day -eq 2 -and $w[0].Hour -eq 12)
+        if ($cut) { $out = @($rows | Select-Object -First 10) }
+        elseif ($w[0].Day -eq 3 -and $span -eq 24) { $out = @($rows) + @($rows[0]); $n = $out.Count }
+        else { $out = @($rows) }
+        $data = @{ data = $out; totalRecords = $n; resultTruncated = $(if ($cut) { 'true' } else { 'false' }) }
+        return @{ Status = 200; Content = (ConvertTo-Json -InputObject $data -Depth 10 -Compress) }
+    }
+    $ss = New-WbState
+    Set-WbValue $ss 'HistInicio' '2026-12-01T06:00:00Z' 'resolved' 'query'
+    Set-WbValue $ss 'HistFim' '2026-12-04T06:00:00Z' 'resolved' 'query'
+    Set-WbValue $ss 'SelDiaMud' '*' 'resolved' 'default'
+    $ss.Rows['int4_tot'] = @([ordered]@{ Situacao = 'A lista seguinte mostra 1.000 de 72 linhas (corte do Resource Graph/workbook)'; Linhas = 72 }); $ss.RowsComplete['int4_tot'] = $true
+    $sp = Invoke-WbUnit $model $ss $int4 $null $null
+    $spn = @($sp.Entry.notes) -join ' | '
+    Check ($sp.Entry.state -eq 'ok' -and $sp.Entry.rowsReturned -eq 72 -and -not $sp.Entry.sourceTruncated -and $spn -match 'split into 4 daily window' -and $spn -match '4 6-hour window' -and $spn -match '1 duplicate row' -and $spn -match 'equals int4_tot \(72\)' -and $sp.Entry.reason -match '^split into 4 daily windows' -and $sp.Rows[0]['IdMudanca'] -eq 'c72' -and $sp.Rows[71]['IdMudanca'] -eq 'c1') ('truncated fixed window is split by day (6 h once), merged newest first, de-duplicated and matches int4_tot: ' + $spn)
+    $ss.Rows['int4_tot'] = @([ordered]@{ Situacao = 'The following list shows 1,000 of 73 rows (Resource Graph/workbook cap)'; Linhas = 73 })
+    $sq = Invoke-WbUnit $model $ss $int4 $null $null
+    Check ($sq.Entry.state -eq 'partial' -and $sq.Entry.rowsReturned -eq 72 -and $sq.Entry.reason -match 'int4_tot reports 73 \(gap 1\)') ('merged count different from int4_tot stays partial with the gap: ' + $sq.Entry.reason)
+    $script:ArgCache = @{}; $script:SplitDeep = $true
+    $sg = Invoke-WbUnit $model $ss $int4 $null $null
+    $script:SplitDeep = $false; $script:ArgCache = @{}
+    Check ($sg.Entry.state -eq 'partial' -and $sg.Entry.reason -match 'still truncated or failed') ('a window still truncated after the 6-hour split stays partial: ' + $sg.Entry.reason)
+    $ct = New-WbState
+    $ct.Rows['int4_tot'] = @([ordered]@{ Situacao = 'A lista seguinte mostra 1.000 de 12.345 linhas (corte do Resource Graph/workbook)'; Linhas = 12345 }); $ct.RowsComplete['int4_tot'] = $true
+    $ptTotal = Get-WbCompanionTotal $ct $int4 $null
+    $ptVariant = Get-WbCompanionTotal $ct $int4 'v1'
+    $ct.Rows['int4_tot'] = @([ordered]@{ Situacao = 'A lista seguinte mostra 1.000 de 12.345 linhas (corte do Resource Graph/workbook)' })
+    $ptNone = Get-WbCompanionTotal $ct $int4 $null
+    $tq = [string]$model.Units.Where({ $_.Name -eq 'int4_tot' })[0].Node.Content['query']
+    Check ($ptTotal -eq 12345 -and $null -eq $ptVariant -and $null -eq $ptNone -and (($tpl.Identity.Language -eq 'pt-br') -eq ($tq -match 'A lista seguinte')) -and $tq -match 'Linhas=count\(\)') 'totals are read only from the numeric Linhas column (PT-BR text never parsed; wording follows the template language)'
+    $script:MockTransport = $savedMock
+    # ---------- not-applicable states
+    $n0u = $model.Units | Where-Object { $_.Name -eq 'n0' } | Select-Object -First 1
+    $n0rg = $model.Units | Where-Object { $_.Name -eq 'n0_rg' } | Select-Object -First 1
+    $na = New-WbState
+    Set-WbValue $na 'SelSubAtv' "/subscriptions/$sub" 'resolved' 'variant'
+    Set-WbValue $na 'SelRgAtv' 'rg1' 'resolved' 'variant'
+    Set-WbValue $na 'InicioPeriodo' '2026-12-16T17:00:00Z' 'resolved' 'query'
+    $na1 = Resolve-WbUnit $model $na $n0u
+    Set-WbValue $na 'SelRgAtv' '(todos)' 'resolved' 'variant'
+    $na2 = Resolve-WbUnit $model $na $n0rg
+    $na3 = Resolve-WbUnit $model $na $n0u
+    Check ($na1.State -eq 'not-applicable-selection' -and $na2.State -eq 'not-applicable-selection' -and $na3.State -eq 'resolved') ("live Activity Log combinations the workbook does not show are not-applicable-selection: $($na1.State)/$($na2.State)/$($na3.State)")
+    Check (@($entries | Where-Object { $_.name -eq 'n0_rg' -and $_.variant -and $_.state -eq 'not-applicable-selection' }).Count -ge 1 -and @($entries | Where-Object { $_.name -in @('n0', 'n0_rg') -and $_.state -eq 'blocked-selection-chain' }).Count -eq 0) 'mock run: n0_rg with the (todos) row is not-applicable-selection, not blocked-selection-chain'
+    $nc2 = New-WbState
+    $nc2.Rows['dfk'] = New-WbList; $nc2.RowsComplete['dfk'] = $true
+    $vpA = Get-WbVariantPlan $model $nc2 @{ needs = @('SelClusterDf') }
+    $nc2.RowsComplete['dfk'] = $false
+    $vpB = Get-WbVariantPlan $model $nc2 @{ needs = @('SelClusterDf') }
+    $nc2.Rows['dfk'] = @([ordered]@{ Cluster = "aks'9" }); $nc2.RowsComplete['dfk'] = $true
+    $vpC = Get-WbVariantPlan $model $nc2 @{ needs = @('SelClusterDf') }
+    Check ($vpA.NoCandidate -and $vpA.Error -match "no valid candidate in 'dfk'" -and $vpB.Error -and -not $vpB.NoCandidate -and $vpC.Error -and -not $vpC.NoCandidate) 'a complete selection source with no row is not-applicable-no-candidate; partial sources and rejected values stay blocked'
+    # ---------- re-run command for incomplete units
+    $rr = New-WbList
+    foreach ($x in @(@('U900', 'iacusto_dia', 'ARM', 'v5', 'error-throttled'), @('U901', 'int4', 'ARG', $null, 'partial'), @('U902', 'iacusto_mg', 'ARM', $null, 'blocked-scope-widening'), @('U903', 'n0_rg', 'ARM', 'v1', 'not-applicable-selection'), @('U904', 'dfk_det', 'ARG', $null, 'not-applicable-no-candidate'), @('U905', 'Workspace', 'ParamQuery', $null, 'error-service'), @('U906', 'dfk', 'ARG', $null, 'empty'))) {
+        $rr.Add([ordered]@{ id = $x[0]; name = $x[1]; kind = $x[2]; variant = $x[3]; state = $x[4] })
+    }
+    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.3.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.3'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
+        Overrides = [ordered]@{ PeriodoCusto = 'PreviousMonth' }; SelectionVariants = 5; IncludeOnDemand = $true; AllowManagementGroupScope = $false; MaxRows = 1000; SampleRows = 0; MaxRequests = 1500; TimeoutSec = 120; Bound = @('Execute', 'Full'); AcknowledgeCloudShellStorage = $false; OutputDirectory = './wbexport-rerun' }
+    $rp = Get-WbRerunPlan $model $rr
+    $rc = Format-WbRerunCommand $rp $runOpts
+    $inc = @(@($rp.Units) + @($rp.Support))
+    $rf = Write-WbRerunFile $model $rr $runOpts
+    $rtxt = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt') -Raw
+    $script:RerunInfo = $null
+    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.3 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
+    Check ($null -eq (Format-WbRerunCommand (Get-WbRerunPlan $model (New-WbList)) $runOpts) -and $rtxt -ceq $rf.Text -and $rtxt.Contains('# PT-BR:') -and $rtxt.Contains('# EN-US:') -and $rtxt.Contains($rc) -and $rtxt -notmatch 'Bearer|eyJ') 'rerun-incompletos.txt has the PT-BR and EN-US lines and the exact command; nothing to re-run gives no command'
+    $rrm = New-WbList
+    $rrm.Add([ordered]@{ id = 'U910'; name = 'soc_health'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
+    $rrm.Add([ordered]@{ id = 'U911'; name = 'la0'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lm.Reason; sourceTruncated = $lm.SourceTruncated; notes = @() })
+    $rrm.Add([ordered]@{ id = 'U912'; name = 'la1'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $false; notes = @('incomplete query parameter(s): Workspace') })
+    $rpm = Get-WbRerunPlan $model $rrm
+    Check ((@($rpm.Units) -join ',') -ceq 'la0,la1' -and (@($rpm.MissingTables) -join ',') -ceq 'soc_health') 'rerun-incompletos leaves out a partial whose only cause is a table not present in the workspace'
+    $rfm = Write-WbRerunFile $model $rrm $runOpts
+    $script:RerunInfo = $null
+    Check ($rfm.Text.Contains('Partial por tabela ausente nao entra: reexecutar nao muda o resultado.') -and $rfm.Text.Contains('re-running does not change the result') -and $rfm.Text.Contains('(excluded): soc_health') -and $rfm.Command -notmatch "'soc_health'") 'rerun-incompletos.txt says (PT and EN) that missing-table partials are left out and lists them'
     $zipDir = Assert-WbOutputDirectory (Join-Path $outDir 'zip-test')
     $script:Cfg.Zip = $true
     $script:Cfg.SampleRows = 0
@@ -2000,9 +2865,17 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $entry = [ordered]@{ id = 'mock'; name = 'mock'; kind = 'ARG'; state = 'ok' }
     Write-WbOutput $entry $paged.Rows
     Add-WbEntry $one $entry
+    $riskEntry = [ordered]@{ id = 'mockrisk'; name = 'mockrisk'; kind = 'ARG'; state = 'ok' }
+    $riskRows = New-WbList; $riskRows.Add([ordered]@{ a = '=HYPERLINK("x")'; b = '-1'; c = 'ok' })
+    Write-WbOutput $riskEntry $riskRows
+    Add-WbEntry $one $riskEntry
+    $riskCsv = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir $riskEntry.files[0]) -Raw
+    $riskJson = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir $riskEntry.files[1]) -Raw | ConvertFrom-Json
+    Check ($riskEntry.csvNeutralizedCells -eq 2 -and $riskCsv.Contains("'=HYPERLINK") -and $riskCsv.Contains("'-1") -and $riskJson.rows[0].a -ceq '=HYPERLINK("x")' -and $riskJson.rows[0].b -ceq '-1') 'CSV neutralized, JSON raw, count recorded in the entry'
     $saved = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'entries.jsonl') | ConvertFrom-Json
     Check ($saved.rowsWritten -eq 2 -and (Test-Path -LiteralPath (Join-Path $script:Cfg.OutDir $saved.files[1]))) 'Recovery journal and completed data are readable before finalization'
     $zipManifest = Write-WbManifest $tpl $model $one $pre
+    Check ($zipManifest.csvFormulaNeutralization.applied -and $zipManifest.csvFormulaNeutralization.dataCells -eq 2 -and $zipManifest.csvFormulaNeutralization.perFile.Contains('data/mockrisk_mockrisk.csv')) 'manifest records the CSV neutralization statement and per-file counts'
     Write-WbStatus 'completed' $zipManifest $tpl.Name $tpl.Sha256
     $zipFile = Complete-WbZip $zipDir
     $readZip = [System.IO.Compression.ZipFile]::OpenRead($zipFile)
@@ -2014,6 +2887,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $script:Cfg.OutDir = $outDir
     Write-Host ('Mock states: ' + (($m.entriesByState.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
     $script:MockTransport = $null
+    $script:WaitScaleMs = 1000
     Write-Host ("SelfTest: {0} passed, {1} failed. Mock output: {2}" -f $script:stPass, $fails.Count, $script:Cfg.OutDir)
     return $fails.Count
 }
@@ -2026,7 +2900,9 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3')
+# Exporter versions whose CSV values carry the reversible formula-neutralization prefix.
+$script:PxNeutralizedExporters = @('1.0.3')
 # Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
 # 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
 # pre-release build used during validation (same queries except the Configuration order).
@@ -2112,6 +2988,18 @@ function ConvertFrom-PxCsv([string]$Text, [string]$Label) {
     $rows = [PxCsvReader]::Parse($Text, [ref]$errorAt)
     if ($null -eq $rows) { throw "PX-CSV invalid CSV in $Label near character $errorAt." }
     return , $rows
+}
+
+function Restore-PxCsvCell([string]$Value, [string]$Label) {
+    # Inverse of ConvertTo-WbCsvCell: a neutralized ZIP never has an unprefixed formula-like value.
+    if ([string]::IsNullOrEmpty($Value)) { return $Value }
+    if ([System.Array]::IndexOf($script:CsvRiskyLead, $Value[0]) -lt 0) { return $Value }
+    if ($Value[0] -eq [char]"'" -and $Value.Length -gt 1 -and [System.Array]::IndexOf($script:CsvRiskyLead, $Value[1]) -ge 0) { return $Value.Substring(1) }
+    throw "PX-CSV $Label has a value that is not in the exporter's neutralized form."
+}
+
+function Restore-PxCsvRows($Rows, [string]$Label) {
+    for ($r = 1; $r -lt $Rows.Count; $r++) { $row = $Rows[$r]; for ($c = 0; $c -lt $row.Count; $c++) { $row[$c] = Restore-PxCsvCell $row[$c] $Label } }
 }
 
 function Protect-PxCellText([string]$Value) {
@@ -2312,10 +3200,12 @@ function Read-PxExport([string]$ZipFull) {
             if ((Get-PxText $tpl 'sha256' 'manifest.template') -cne $tplSha) { throw 'PX-STATUS template SHA-256 differs between status.json and manifest.json.' }
             $allowed = $false
             if ($script:PxLegacyTemplates.ContainsKey($exporter)) { $set = $script:PxLegacyTemplates[$exporter]; $allowed = $set.ContainsKey($tplName) -and (@($set[$tplName]) -ccontains $tplSha) }
-            else { $allowed = $script:ReviewedTemplates.ContainsKey($tplName) -and $script:ReviewedTemplates[$tplName] -ceq $tplSha }
+            else { $allowed = $script:ReviewedTemplates.ContainsKey($tplName) -and (@($script:ReviewedTemplates[$tplName]) -ccontains $tplSha) }
             if (-not $allowed -or (Get-PxField $tpl 'reviewed' 'manifest.template') -ne $true) { throw 'PX-STATUS the export was not produced from a reviewed template in the SHA-256 allowlist.' }
             if ($exporter -ceq '1.0.0') { Write-Warning 'Exporter 1.0.0 ZIP: Plano sources kept the 1,000-row grid cap. Compare Origem_Resumo with Origem_Evidencias before using the evidence as complete.' }
             if ((Get-PxCount $status 'requests' 'status.json') -ne (Get-PxCount $manifest 'requests' 'manifest.json')) { throw 'PX-COUNT requests differ between status.json and manifest.json.' }
+            $neutral = $manifest.ContainsKey('csvFormulaNeutralization')
+            if (($script:PxNeutralizedExporters -ccontains $exporter) -ne $neutral) { throw "PX-SCHEMA csvFormulaNeutralization presence does not match exporter $exporter." }
             $entries = Get-PxField $manifest 'entries' 'manifest.json'
             if ($entries -isnot [System.Collections.Generic.List[object]] -or $entries.Count -lt 1) { throw 'PX-SCHEMA manifest.json has no entries.' }
 
@@ -2361,6 +3251,7 @@ function Read-PxExport([string]$ZipFull) {
                 }
                 if ($isResumo) {
                     $rcsv = ConvertFrom-PxCsv (Read-PxMemberText "$base.csv") "$base.csv"
+                    if ($neutral) { Restore-PxCsvRows $rcsv "$base.csv" }
                     [string[]]$rh = @()
                     if ($rcsv.Count -gt 0) { $rh = $rcsv[0] }
                     if ([math]::Max(0, $rcsv.Count - 1) -ne $written) { throw "PX-COUNT $base.csv row count differs from manifest rowsWritten." }
@@ -2378,6 +3269,7 @@ function Read-PxExport([string]$ZipFull) {
                 $sw = [System.Diagnostics.Stopwatch]::StartNew()
                 Write-PxProgress "Plano source $planNo/$($script:PxPlanUnits.Count) $name ($id): reading $base.csv"
                 $csv = ConvertFrom-PxCsv (Read-PxMemberText "$base.csv") "$base.csv"
+                if ($neutral) { Restore-PxCsvRows $csv "$base.csv" }
                 [string[]]$header = @()
                 if ($csv.Count -gt 0) { $header = $csv[0] }
                 $dataRows = [math]::Max(0, $csv.Count - 1)
@@ -2403,6 +3295,7 @@ function Read-PxExport([string]$ZipFull) {
 
             Write-PxProgress 'Manifest entries checked; reading summary.csv'
             $summary = ConvertFrom-PxCsv (Read-PxMemberText 'summary.csv') 'summary.csv'
+            if ($neutral) { Restore-PxCsvRows $summary 'summary.csv' }
             if ($summary.Count -lt 1) { throw 'PX-SCHEMA summary.csv is empty.' }
             $sh = $summary[0]
             if ($sh.Count -ne $script:PxSummaryColumns.Count) { throw 'PX-SCHEMA summary.csv columns differ from the exporter summary schema.' }
@@ -2584,6 +3477,9 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
         Test-PxSheet $ws3 $Data.Summary $script:PxSheetSummary
         $ws1.Activate()
         try { $wb.RemovePersonalInformation = $true } catch { Write-Warning 'Excel did not accept RemovePersonalInformation; document properties may include the local Office user name.' }
+        # Write and read back in manual mode (speed; cells are text), but save in automatic mode: Excel stores the
+        # calculation mode in the file and whoever opens it next (or Copilot) would otherwise find it in manual.
+        $xl.Calculation = -4105
         $wb.SaveAs($partial, 51)
         $saved = $true
         $wb.Close($false)
@@ -2662,7 +3558,7 @@ if (-not $TemplatePath) {
     if (-not $TemplatePath) { throw "Template $tplFile not found in the script folder or the sibling workbooks/ folder (use -TemplatePath)." }
 }
 if (-not (Test-Path -LiteralPath $TemplatePath)) { throw "Template not found: $TemplatePath (use -TemplatePath)." }
-Add-Type -AssemblyName System.Web.HttpUtility
+Add-Type -AssemblyName System.Web.HttpUtility, System.Text.Json
 
 if ($SelfTest) {
     $f = Invoke-WbSelfTest $TemplatePath
@@ -2715,14 +3611,27 @@ try {
     }
     if ($Zip) { Write-WbStatus 'running-export' $null $tpl.Name $tpl.Sha256 }
     $entries = Invoke-WbRun $model
+    $rerun = $null
+    if ($mode -eq 'Execute') {
+        $rerunOv = [ordered]@{}
+        foreach ($k in @($script:Cfg.Overrides.Keys | Sort-Object)) { if ($k -ne 'Periodo') { $rerunOv[$k] = $script:Cfg.Overrides[$k] } }
+        $rerunOpts = @{ ScriptPath = $PSCommandPath; Full = [bool]$Full; Zip = [bool]$Zip; TemplatePath = $(if ($PSBoundParameters.ContainsKey('TemplatePath')) { $TemplatePath } else { $null }); Release = $Release; Language = $Language
+            TenantId = $script:Cfg.Tenant; ManagementGroupId = $script:Cfg.MG; SubscriptionId = $script:Cfg.SubList; Period = $Period; WorkspaceResourceId = $WorkspaceResourceId
+            Overrides = $rerunOv; SelectionVariants = $SelectionVariants; IncludeOnDemand = [bool]$IncludeOnDemand; AllowManagementGroupScope = [bool]$AllowManagementGroupScope
+            MaxRows = $MaxRows; SampleRows = $SampleRows; MaxRequests = $MaxRequests; TimeoutSec = $TimeoutSec; Bound = @($PSBoundParameters.Keys); AcknowledgeCloudShellStorage = [bool]$AcknowledgeCloudShellStorage
+            OutputDirectory = ($privateDir.TrimEnd('/', '\') + '-rerun-' + [datetime]::UtcNow.ToString('yyyyMMdd-HHmmss')) }
+        $rerun = Write-WbRerunFile $model $entries $rerunOpts
+    }
     $manifest = Write-WbManifest $tpl $model $entries $pre
     if ($Zip) {
         Write-WbStatus 'completed' $manifest $tpl.Name $tpl.Sha256
         $archive = Complete-WbZip $privateDir
         Write-Host "Final ZIP (private): $archive"
         $script:Cfg.OutDir = $privateDir
+        if ($rerun) { [System.IO.File]::WriteAllText((Join-Path $privateDir 'rerun-incompletos.txt'), $rerun.Text, [System.Text.UTF8Encoding]::new($false)) }
     }
     Show-WbSummary $manifest
+    if ($rerun) { Write-Host ''; Write-Host ('rerun-incompletos.txt: ' + (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt')); Write-Host $rerun.Text }
 }
 catch [System.Management.Automation.PipelineStoppedException] { throw }
 catch {
