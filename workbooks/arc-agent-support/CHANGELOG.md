@@ -2,52 +2,224 @@
 
 > Personal, independent project; not an official Microsoft product or documentation. / Projeto pessoal e independente; não é produto nem documentação oficial da Microsoft. [Disclaimer / Aviso legal](../../DISCLAIMER.md).
 
-|Version|Date|Description|
-|---|---|---|
-|v5.3.4|2026-12-19|**Extensions:** clickable rows are marked with ▸ in both selectable grids (installed extensions and *Published by Azure*); captions say what a click does; a banner shows the selected extension and the comparison target in use, and how to clear them; the side-by-side grid titles follow the selected language. No query or analysis rule change. Portal not verified. / **Extensões:** linhas clicáveis marcadas com ▸ nas duas grades com seleção (extensões instaladas e *Publicadas pelo Azure*); as legendas dizem o que o clique faz; um aviso mostra a extensão selecionada e o alvo de comparação em uso, e como limpar; os títulos das grades lado a lado seguem o idioma escolhido. Sem mudanças nas consultas ou nas regras de análise. Portal não verificado.|
-|v5.3.3|2026-12-19|Standardizes the bilingual notice about AI assistance, human review and data protection. No query or analysis rule change. / Padroniza o aviso bilíngue sobre apoio de IA, revisão humana e proteção de dados. Sem mudanças nas consultas ou nas regras de análise.|
-|v5.3.2|2026-12-19|**Configuration Manager:** inventory-only devices remain in Inventory but are excluded from agent evaluation and upgrade metrics. Overview counts only explicit disconnected or expired statuses as such. / **Configuration Manager:** dispositivos de somente inventário continuam no Inventário e ficam fora da avaliação de agente e das métricas de upgrade. A visão geral considera desconectados ou expirados apenas os estados explícitos.|
-|v5.3.1|2026-12-19|**Diagnostics:** the extension summary and per-server details share one classification. Inventory reports the Azure Resource Graph source separately from the connection status. Removed unused query fields without changing the configured comparison or upgrade rules. / **Diagnósticos:** o resumo e o detalhe por servidor usam a mesma classificação. O Inventário informa a fonte Azure Resource Graph separadamente do status de conexão. Campos de consulta sem uso foram removidos sem alterar as regras configuradas de comparação ou upgrade.|
-|v5.3.0|2026-11-13|**Performance:** the extension per-server grid (`ext-detail`) now computes catalog statistics once per distinct installed version instead of once per machine, and shows up to 1000 most urgent rows. Output was identical to the previous query in 15 scenarios on a small test tenant; timing on very large fleets was not measured. / **Desempenho:** a grade por servidor das extensões (`ext-detail`) calcula as estatísticas do catálogo uma vez por versão instalada distinta, e não por máquina, e mostra até 1000 linhas mais urgentes. A saída foi idêntica à da query anterior em 15 cenários num tenant de teste pequeno; o tempo em frotas muito grandes não foi medido.|
-|v5.2.1|2026-11-13|**Text:** Portuguese accents restored in labels, descriptions and editorial history (for example *Versão exata*, *Referência*). No query or logic change. / **Texto:** acentuação do português restaurada em rótulos, descrições e histórico editorial (por exemplo *Versão exata*, *Referência*). Sem mudança de query ou lógica.|
-|v5.2.0|2026-11-13|**Extension issues:** health of the SQL Server extension (`WindowsAgent.SqlServer`, `LinuxAgent.SqlServer`) now follows the Microsoft definition ([Learn](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension), verified 2026-11-13): no `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or `timestampUTC` outside the last 3 days or absent is a Health warning. A plugin failure under `Healthy` is not part of that definition and is shown separately as *Diagnostic review*. Portal not verified. / **Problemas de extensão:** a saúde da extensão SQL Server (`WindowsAgent.SqlServer`, `LinuxAgent.SqlServer`) passa a seguir a definição da Microsoft ([Learn](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension), verificado em 2026-11-13): sem `SQL Server Extension Agent: Healthy`, sem `uploadStatus : OK`, ou `timestampUTC` fora dos últimos 3 dias ou ausente é Health warning. Falha de plugin sob `Healthy` não faz parte dessa definição e aparece separada como *Diagnostic review*. Portal não verificado.|
-|v5.1.5|2026-11-13|**Extension issues:** new column *Last reported by extension (UTC)* with the newest timestamp the extension wrote in its own status message (SQL agent `timestampUTC`, Defender for SQL `TimestampUTC`). Other extensions do not expose a date in Azure Resource Graph and show *Not reported by extension*. It is when the extension last reported, not when the problem started. Portal not verified. / **Problemas de extensão:** nova coluna *Last reported by extension (UTC)* com o timestamp mais recente que a própria extensão grava na mensagem de status (`timestampUTC` do agente SQL, `TimestampUTC` do Defender for SQL). As demais extensões não expõem data no Azure Resource Graph e mostram *Not reported by extension*. É quando a extensão reportou pela última vez, não quando o problema começou. Portal não verificado.|
-|v5.1.4|2026-11-13|**Extension issues:** *Issue* for `InstancesStatus` lists only the instances with a problem as `instance: status - errors` instead of the first Status and Errors found. Portal not verified. / **Problemas de extensão:** *Issue* de `InstancesStatus` lista só as instâncias com problema como `instância: status - erros` em vez do primeiro Status e Errors encontrados. Portal não verificado.|
-|v5.1.3|2026-11-13|**Extension issues:** a SQL Server extension message that reports `Healthy` but also contains a plugin entry with status failed, a timeout or an exception is a Health warning (v5.1.1 would have hidden it as Not assessed); *Issue* shows the plugin detail. Portal not verified. / **Problemas de extensão:** mensagem da extensão SQL Server que diz `Healthy` mas traz plugin com status failed, timeout ou exceção é Health warning (a v5.1.1 a esconderia como Not assessed); *Issue* mostra o detalhe do plugin. Portal não verificado.|
-|v5.1.2|2026-11-13|**Tabs:** back to the single bilingual tab bar of v5.1.0; the two language-specific bars of v5.1.1 did not navigate when clicked in the portal. New offline invariant: exactly one always-visible tab bar. Extension issue rules of v5.1.1 kept. Portal clicks not yet confirmed. / **Abas:** volta a barra única bilíngue da v5.1.0; as duas barras por idioma da v5.1.1 não navegavam ao clicar no portal. Nova invariante offline: exatamente uma barra de abas sempre visível. Regras de problemas de extensão da v5.1.1 mantidas. Cliques no portal ainda não confirmados.|
-|v5.1.1|2026-11-13|**Extension issues:** classification follows the status text actually reported (`healthIssues`, `SystemErrors`, `InstancesStatus`, `SQL Server Extension Agent` status token, explicit success messages, `onboardingPackageOperationResultCode`); *Issue* shows the cause without timestamps, GUIDs or numbers so servers group (57 rows became 7 on a 612-machine scope). Rules are derived from observed messages, not a Microsoft catalog. **Tabs:** the tab bar shows only the selected language (two link items, conditional visibility). Portal not verified. / **Problemas de extensão:** a classificação segue o texto de status realmente reportado; *Issue* mostra a causa sem horários, GUIDs ou números, agrupando servidores (57 linhas viraram 7 em 612 máquinas). Regras derivadas de mensagens observadas, não de catálogo da Microsoft. **Abas:** a barra mostra só o idioma selecionado. Portal não verificado.|
-|v5.1.0|2026-11-12|**Performance:** the self-join by `osType` that computed the fleet maximum, desired/last-attempt maximum and the catalog list is replaced by one hidden parameter (`FleetRef`) read once; 16 queries and the *Latest summary* parameter no longer join. Same columns and rules, no new source. v5.0.0 baseline on 13,860 machines: 1.0-1.4 s per join-based query (`inventory` 2.6 s); v5.1.0 timing at that scale not yet measured. Equivalent rows on a 612-machine scope (only the order of concatenated Advisor text differs). Portal not verified. / **Desempenho:** o self-join por `osType` foi trocado por um parâmetro oculto (`FleetRef`) lido uma vez; 16 queries e o parâmetro *Latest summary* deixam de fazer join. Mesmas colunas e regras. Linha de base da v5.0.0 em 13.860 máquinas: 1,0 a 1,4 s por query com join (`inventory` 2,6 s); tempo da v5.1.0 nessa escala ainda não medido. Linhas equivalentes em 612 máquinas (só a ordem do texto de Advisor difere). Portal não verificado.|
-|v5.0.0|2026-11-12|**Evidence, not inferred support / Evidências, não suporte inferido:** replace release-distance Supported/Out of support with operational version comparison, distinguishing at/ahead of reference; retain internal filter names. Inventory separates OS name, SKU, version and reported architecture and adds dated summaries of both official OS tables, architecture-specific final-agent exceptions and the distinct final-release servicing policy; no automatic OS-support classifier. Correct minimum-version/unknown-enablement handling and aggregated upgrade blockers without rollout guarantees. Extension version counts honor machine filters; retain exact version strings; missing versions/catalogs remain uncertain. Recognize reported functional errors even with Succeeded and JSON followed by text; preserve unparsed diagnostics for review. Correct Advisor freshness/count labels, Policy empty state, time-in-state wording, source links and unofficial notice. Add anonymous live KQL regression fixtures and contract alias coverage. / Comparação operacional separada de suporte, evidências e tabelas de SO, requisitos parciais de upgrade, filtros e diagnósticos funcionais de extensões, Advisor e Policy corrigidos. Suporte ambíguo ou prazo não declarado exige validação com suporte Microsoft. Portal not verified / Portal não verificado.|
-|v4.9.0|2026-11-10|**Overview – Needs action:** *Needs action* and the *Servers that need action* list no longer count servers that only have automatic upgrade disabled while eligible (312 of 328 in the lab fleet); they get an *Eligible, not enabled* recommendation tile. Disconnected/expired, below security floor, out of support, failing/lagging upgrade and manual-upgrade-needed servers still count. The *Extension issues* grid shows up to 1000 rows (was 200). Defaults re-checked on 2026-11-10: auto-upgrade minimum 1.67 (Learn), floor 1.61 (CVE-2026-26117 record), support window per the one-year policy in the release notes. Not verified in the portal. *Precisam de ação* e a lista deixam de contar servidores que só têm upgrade automático desativado mas elegíveis; eles ganham o bloco de recomendação *Elegível, não ativado*. Padrões reverificados em 2026-11-10. Renderização no portal não verificada.|
-|v4.8.0|2026-11-10|**Latest reference:** *Latest override* no longer ships a hard-coded version (empty by default); the catalog API can lag a new release by days (verified 2026-11-10: 1.70 in release notes and download host, API still 1.69). The download selector pre-selects the API-confirmed version, so a newer override does not return 404. The *Published by Azure* grid on Extensions now lists every version returned by the API (it was capped at 25 rows). Banner text no longer cites a fixed version. Not verified in the portal. *Override* sem versão fixa por padrão; O seletor de download pré-seleciona a versão confirmada pela API; a grade *Publicadas pelo Azure* (Extensões) lista todas as versões retornadas pela API (antes limitada a 25 linhas); texto do banner genérico. Renderização no portal não verificada.|
-|v4.7.1|2026-11-06|**Extension catalog / Catálogo de extensões:** GETARRAY transformers read the merged root array rather than the REST value envelope; the harness now mirrors this shape for one or multiple pages, with regressions for incorrect envelope paths. Missing catalogs keep upgrade outlook unknown; enabled auto-upgrade no longer promises rollout. JSONPath do catálogo corrigido; validador alinhado ao array do portal; catálogo ausente preserva incerteza e upgrade habilitado não garante atualização.|
-|v4.7.0|2026-11-06|**Exact references and regional comparisons / Referências exatas e comparações regionais:** unstable paged agent lists replaced by exact latest/version lookups, with optional download-only overrides. Extension rows/drill-down retain region and extension catalogs use GETARRAY. Shared harness uses ARG REST metadata, fails incomplete results, preserves ancestor visibility, honors selected dropdown defaults, supports exhaustive non-empty multi-select subsets and all offered extension targets, and records identical-query cache hits. Referências exatas, downloads opcionais, comparações por região e validação de completude, subconjuntos e versões-alvo.|
-|v4.6.9|2026-11-03|**Revision tracking:** new editorial row references the currently published Azure revision `8fcdca84b78947658b3772b694036d0d`; missing historical IDs are explicitly marked *Not recovered / Não recuperada*. Corrected the before-save workflow (EN/PT), synchronized the deployment template and updated the guides. No query changed; GitHub publication does not update the deployed workbook.|
-|v4.6.8|2026-11-02|**Row limits:** the *extension servers*, *auto-upgrade attempts*, *extensions*, *policy* and *Advisor summary* tables now show up to 1000 rows (portal default is 250), so large fleets are not cut silently. No query changed.|
-|v4.6.7|2026-11-02|**Latest override has priority over every other source** (it is not a maximum): when filled, it is the reference version even if the catalog API or the Azure auto-upgrade target report a higher one. Banner, parameter description and methodology text corrected; update or clear the field after each release. No query changed.|
-|v4.6.6|2026-11-02|**Override banner highlighted:** warning-style box with heading, effect and how to clear it (EN/PT). No query changed.|
-|v4.6.5|2026-11-02|**Manual latest reference:** *Latest override* now defaults to 1.69 (agent release notes) because the catalog API (`osType/agentVersions/latest`) returned 1.68 in every registered api-version (verified on 2026-11-02); bilingual banner while the override is set. No query changed.|
-|v4.6.4|2026-11-02|**Text aligned with Microsoft Learn and CVE records:** auto-upgrade tolerance is described as a heuristic (batch rollout, retries) instead of a documented one-version guarantee; auto-upgrade requirements stated (agent 1.67+, PowerShell RemoteSigned, Linux cron, public cloud) in section 5, legend and methodology, with a preview note; security floor 1.61 basis documented (CVE-2026-26117 < 1.61, CVE-2025-49692 < 1.49), Windows-advisory scope and newer fixes noted; *Latest* may lag the newest release (use *Latest override*); Azure CLI row marked unverified in Learn. No query changed.|
-|v4.6.3|2026-11-02|**Overview, action first:** banner when servers are disconnected / expired (their version and upgrade status are last reported values); two compact KPI blocks (*Fleet status*; *Version & upgrade*); new *Servers that need action* list with the reason and a clickable server; distribution charts are optional (*Show distribution charts*, default No).<br>**Terminology:** *Disconnected / expired* instead of *Offline* (Azure agent status, with definitions in the guide and in Official sources); derived columns are labelled *(estimate)* / *(configured)*.<br>**Policy:** lists only agent / automatic-upgrade policies (built-in *Configure Azure Arc-enabled Servers to enable automatic upgrades*, f9dfba6f-7430-4214-a666-342b3d3d0d62); explicit message when none is assigned.<br>**Advisor:** each recommendation links to its list of impacted resources in Azure Advisor; server names are links.<br>**Extensions:** versions shown exactly as published by Azure; comparison hint fixed; any version format is read (2-part versions such as 4.11 were being dropped); *Extension issues* lists every affected server, not 5 examples (column renamed so the *Servers* bar formatter no longer swallows it; same fix for *LastAttempt* columns in the upgrade tables).<br>**Agent catalog:** the list API is non-deterministic (random first page, repeated pages, `$top` ignored) – 4 calls are merged, the false *API behind target* alert is gone, downloads come from *Agent Version – Get* by exact version, with the latest target pre-selected.<br>**Usability:** one table height (about 10 visible rows); inventory and upgrade detail show up to 1000 rows (portal default is 250); empty-state message on every table; *Official sources* only with *Show guide* (adds the policy definition and the local auto-upgrade block command).<br>**Validation:** end-to-end tests on a 328-server fleet (26 filter / rule scenarios, every extension drill-down, catalog stability). Read-only: no Azure resource was modified.|
-|v4.6.0|2026-11-02|Performance and accuracy review: KPI tiles consolidated from 12 identical Resource Graph queries to 2; sections moved to tabs so only the selected section queries Resource Graph (lower risk of HTTP 429 throttling); extension parameters evaluate only in the Extensions tab; **Min version for auto-upgrade corrected from 1.57 to 1.67** (current Microsoft Learn prerequisite).|
-|v4.5.1|2026-10-29|Prioritize failed attempts and disconnected servers before *On track* (validated against seven offline Arc machines). Clarify that support is a release-count estimate and the configurable 1.61 floor is not a security certification; add regression checks.|
-|v4.5.0|2026-10-25|- **Security floor** (parameter, default 1.61 – known agent elevation-of-privilege CVEs, aligned with *Arc Posture Review*): new KPI tile, *SecurityFloor* column in inventory and auto-upgrade detail (below-floor servers listed first), upgrade-path action *Upgrade now (below security floor)*; reference line, legend and methodology updated.|
-|v4.4.0|2026-10-25|- **Logic fixes from end-to-end review**: OS / Connection status / Auto upgrade filters now applied to Advisor, Policy and Extensions (were ignored); Advisor totals respect filters; Advisor freshness column (status changed after recommendation).<br>- Policy: Exempt/Unknown no longer counted as compliant (new *OtherMachines*).<br>- Extension issues: multi-line messages parsed, boilerplate removed, run/scope IDs normalised so identical causes group together.<br>- Latest: fallback to the auto-upgrade target of the other OS when an OS has none (avoids relying on the unstable catalog API); unknown agent version no longer shown as *Lagging*.|
-|v4.3.0|2026-10-25|- **Extension issues (generic, any extension)**: IssueCategory (Failure / Health warning / In progress / OK) and Issue (root-cause phrase + exit code, or health issues reported by the extension) parsed from the extension status – no extension names or error catalog in the workbook.<br>- New table *Extension issues – all extensions, grouped by cause*; per-server comparison sorted failures first.|
-|v4.2.0|2026-10-25|- **Fix**: per-server extension comparison blocked after switching extension (stale multi-select parameter) – version list now also read as a single value and the parameter is optional.<br>- *Published by Azure* list built in Resource Graph: numeric version sort (1.0.16.6 above 1.0.9.2), machines per version, installed versions no longer offered.|
-|v4.1.0|2026-10-25|- Extensions: clicking a published version sets it as **comparison target** for the per-server table (Target / BehindTarget / At or above target / Below target); click again to return to latest. Compact height for the extensions grid.|
-|v4.0.0|2026-10-25|- **Section order** follows the analysis flow: Overview → Distribution → Advisor (blockers) → Inventory → Automatic upgrade → Manual upgrade paths & downloads → Policy → Extensions → Methodology & sources; sections numbered; intro aligned.|
-|v3.9.0|2026-10-25|- Layout: small tables use compact height (no blank area under *Latest reference*); reference line split into short bullets; legend split into two side-by-side compact tables.|
-|v3.8.0|2026-10-25|- Fix: translated titles failed under Resource Graph throttling – titles are now bilingual caption blocks (no extra queries).<br>- Legend rendered as plain markdown (HTML details/summary not supported).|
-|v3.7.0|2026-10-25|- **Self-explanatory & bilingual (EN/PT)**: Language selector; always-visible intro (what it answers / how to use) and *reference in use* line with disclaimer; legend with meaning and action per status; one-line purpose per section; translated titles, KPI tiles and footer.<br>- Column names harmonised (Latest, LatestPublished, VersionFreshness); catalog-match column removed from inventory; changelog moved to Edit mode.|
-|v3.6.0|2026-10-25|- Layout: *Latest reference per OS* (40%, 6 columns) and *Installed versions → latest* (60%, 7 columns) side by side under one header; catalog download tables appear only when the API has versions ≥ the oldest agent in the fleet.|
-|v3.5.0|2026-10-25|- **Extensions compliance (dynamic)**: fleet view per publisher/type (auto-upgrade coverage, versions in use, failures) with click-through to the versions Azure publishes (Extension Metadata V2 API) and a per-server comparison (Latest / Behind / No longer offered, auto-upgrade outlook).|
-|v3.4.0|2026-10-25|- Compact *Upgrade paths & download options*: one row per installed version (replaces the per-catalog-entry table); catalog downloads filtered from the oldest fleet version upwards and hidden for OSes with no machines.<br>- Settings parameters shown only in Edit mode (cleaner header).|
-|v3.3.0|2026-10-25|- Layout: KPI tiles split into two rows (5 × 20% version compliance, 6 × 16.66% connectivity/auto-upgrade), full-width tiles with per-metric colours; charts set to medium size.|
-|v3.2.0|2026-10-25|- Removed curly-brace placeholders from text blocks (were parsed as parameters → UNTRUSTED_PARAM / external-link prompt).<br>- LastAttemptStatus normalised (success → Success) so icons apply.<br>- Titles aligned with the latest-reference model; note on catalog API variability.|
-|v3.1.0|2026-10-25|- **Fix**: ParserFailure in *Official latest vs fleet*.<br>- **Latest model**: catalog API proved paged/incomplete (did not return 1.68) – latest now = max(Azure auto-upgrade target, catalog API, optional fleet max, optional override) with *LatestSource* column.<br>- Versions behind = sequential minor distance; per-machine catalog join simplified (no row explosion).<br>- Policy: per-machine de-duplication, initiative reference ID as readable name.|
-|v3.0.0|2026-10-25|- **Official source of truth**: latest/catalog read from ARM the agent catalog API per OS (Windows/Linux) instead of the fleet maximum.<br>- Versions behind = count of newer official releases; catalog match column (listed / older / newer / gap) and catalog sanity check.<br>- Auto-upgrade: eligibility (min version parameter), health (On track / Lagging / Failing / Blocked), desired vs official latest, last attempt details.<br>- New sections: Azure Advisor (Arc recommendations, cross-check with version status), Azure Policy compliance, VM extensions, data freshness.<br>- Dynamic OS and connection-status filters; all thresholds exposed as parameters; KPI tiles consolidated in one query.<br>- Fix: notes/changelog were permanently hidden (referenced non-existent parameters).|
-|v2.1.0|2026-08-25|Fleet-based latest detection (superseded).|
+## 5.3.5 — 2026-12-20
+
+- **Preview label:** the automatic-upgrade REST call in *Official sources* is marked as using a preview api-version (`2024-05-20-preview`, the version documented on Microsoft Learn; checked on 2026-12-20). The guides gain a *Preview features* table. No query or analysis rule change. Portal not verified.
+- **Português:** **Rótulo de preview:** a chamada REST de upgrade automático em *Fontes oficiais* passa a indicar que usa uma api-version preview (`2024-05-20-preview`, a versão documentada no Microsoft Learn; verificado em 2026-12-20). Os guias ganham a tabela *Recursos em preview*. Sem mudanças nas consultas ou nas regras de análise. Portal não verificado.
+
+## 5.3.4 — 2026-12-19
+
+- **Extensions:** clickable rows are marked with ▸ in both selectable grids (installed extensions and *Published by Azure*); captions say what a click does; a banner shows the selected extension and the comparison target in use, and how to clear them; the side-by-side grid titles follow the selected language. No query or analysis rule change. Portal not verified.
+- **Português:** **Extensões:** linhas clicáveis marcadas com ▸ nas duas grades com seleção (extensões instaladas e *Publicadas pelo Azure*); as legendas dizem o que o clique faz; um aviso mostra a extensão selecionada e o alvo de comparação em uso, e como limpar; os títulos das grades lado a lado seguem o idioma escolhido. Sem mudanças nas consultas ou nas regras de análise. Portal não verificado.
+
+## 5.3.3 — 2026-12-19
+
+- Standardizes the bilingual notice about AI assistance, human review and data protection. No query or analysis rule change.
+- **Português:** Padroniza o aviso bilíngue sobre apoio de IA, revisão humana e proteção de dados. Sem mudanças nas consultas ou nas regras de análise.
+
+## 5.3.2 — 2026-12-19
+
+- **Configuration Manager:** inventory-only devices remain in Inventory but are excluded from agent evaluation and upgrade metrics. Overview counts only explicit disconnected or expired statuses as such.
+- **Português:** **Configuration Manager:** dispositivos de somente inventário continuam no Inventário e ficam fora da avaliação de agente e das métricas de upgrade. A visão geral considera desconectados ou expirados apenas os estados explícitos.
+
+## 5.3.1 — 2026-12-19
+
+- **Diagnostics:** the extension summary and per-server details share one classification. Inventory reports the Azure Resource Graph source separately from the connection status. Removed unused query fields without changing the configured comparison or upgrade rules.
+- **Português:** **Diagnósticos:** o resumo e o detalhe por servidor usam a mesma classificação. O Inventário informa a fonte Azure Resource Graph separadamente do status de conexão. Campos de consulta sem uso foram removidos sem alterar as regras configuradas de comparação ou upgrade.
+
+## 5.3.0 — 2026-11-13
+
+- **Performance:** the extension per-server grid (`ext-detail`) now computes catalog statistics once per distinct installed version instead of once per machine, and shows up to 1000 most urgent rows. Output was identical to the previous query in 15 scenarios on a small test tenant; timing on very large fleets was not measured.
+- **Português:** **Desempenho:** a grade por servidor das extensões (`ext-detail`) calcula as estatísticas do catálogo uma vez por versão instalada distinta, e não por máquina, e mostra até 1000 linhas mais urgentes. A saída foi idêntica à da query anterior em 15 cenários num tenant de teste pequeno; o tempo em frotas muito grandes não foi medido.
+
+## 5.2.1 — 2026-11-13
+
+- **Text:** Portuguese accents restored in labels, descriptions and editorial history (for example *Versão exata*, *Referência*). No query or logic change.
+- **Português:** **Texto:** acentuação do português restaurada em rótulos, descrições e histórico editorial (por exemplo *Versão exata*, *Referência*). Sem mudança de query ou lógica.
+
+## 5.2.0 — 2026-11-13
+
+- **Extension issues:** health of the SQL Server extension (`WindowsAgent.SqlServer`, `LinuxAgent.SqlServer`) now follows the Microsoft definition ([Learn](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension), verified 2026-11-13): no `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or `timestampUTC` outside the last 3 days or absent is a Health warning. A plugin failure under `Healthy` is not part of that definition and is shown separately as *Diagnostic review*. Portal not verified.
+- **Português:** **Problemas de extensão:** a saúde da extensão SQL Server (`WindowsAgent.SqlServer`, `LinuxAgent.SqlServer`) passa a seguir a definição da Microsoft ([Learn](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension), verificado em 2026-11-13): sem `SQL Server Extension Agent: Healthy`, sem `uploadStatus : OK`, ou `timestampUTC` fora dos últimos 3 dias ou ausente é Health warning. Falha de plugin sob `Healthy` não faz parte dessa definição e aparece separada como *Diagnostic review*. Portal não verificado.
+
+## 5.1.5 — 2026-11-13
+
+- **Extension issues:** new column *Last reported by extension (UTC)* with the newest timestamp the extension wrote in its own status message (SQL agent `timestampUTC`, Defender for SQL `TimestampUTC`). Other extensions do not expose a date in Azure Resource Graph and show *Not reported by extension*. It is when the extension last reported, not when the problem started. Portal not verified.
+- **Português:** **Problemas de extensão:** nova coluna *Last reported by extension (UTC)* com o timestamp mais recente que a própria extensão grava na mensagem de status (`timestampUTC` do agente SQL, `TimestampUTC` do Defender for SQL). As demais extensões não expõem data no Azure Resource Graph e mostram *Not reported by extension*. É quando a extensão reportou pela última vez, não quando o problema começou. Portal não verificado.
+
+## 5.1.4 — 2026-11-13
+
+- **Extension issues:** *Issue* for `InstancesStatus` lists only the instances with a problem as `instance: status - errors` instead of the first Status and Errors found. Portal not verified.
+- **Português:** **Problemas de extensão:** *Issue* de `InstancesStatus` lista só as instâncias com problema como `instância: status - erros` em vez do primeiro Status e Errors encontrados. Portal não verificado.
+
+## 5.1.3 — 2026-11-13
+
+- **Extension issues:** a SQL Server extension message that reports `Healthy` but also contains a plugin entry with status failed, a timeout or an exception is a Health warning (v5.1.1 would have hidden it as Not assessed); *Issue* shows the plugin detail. Portal not verified.
+- **Português:** **Problemas de extensão:** mensagem da extensão SQL Server que diz `Healthy` mas traz plugin com status failed, timeout ou exceção é Health warning (a v5.1.1 a esconderia como Not assessed); *Issue* mostra o detalhe do plugin. Portal não verificado.
+
+## 5.1.2 — 2026-11-13
+
+- **Tabs:** back to the single bilingual tab bar of v5.1.0; the two language-specific bars of v5.1.1 did not navigate when clicked in the portal. New offline invariant: exactly one always-visible tab bar. Extension issue rules of v5.1.1 kept. Portal clicks not yet confirmed.
+- **Português:** **Abas:** volta a barra única bilíngue da v5.1.0; as duas barras por idioma da v5.1.1 não navegavam ao clicar no portal. Nova invariante offline: exatamente uma barra de abas sempre visível. Regras de problemas de extensão da v5.1.1 mantidas. Cliques no portal ainda não confirmados.
+
+## 5.1.1 — 2026-11-13
+
+- **Extension issues:** classification follows the status text actually reported (`healthIssues`, `SystemErrors`, `InstancesStatus`, `SQL Server Extension Agent` status token, explicit success messages, `onboardingPackageOperationResultCode`); *Issue* shows the cause without timestamps, GUIDs or numbers so servers group (57 rows became 7 on a 612-machine scope). Rules are derived from observed messages, not a Microsoft catalog. **Tabs:** the tab bar shows only the selected language (two link items, conditional visibility). Portal not verified.
+- **Português:** **Problemas de extensão:** a classificação segue o texto de status realmente reportado; *Issue* mostra a causa sem horários, GUIDs ou números, agrupando servidores (57 linhas viraram 7 em 612 máquinas). Regras derivadas de mensagens observadas, não de catálogo da Microsoft. **Abas:** a barra mostra só o idioma selecionado. Portal não verificado.
+
+## 5.1.0 — 2026-11-12
+
+- **Performance:** the self-join by `osType` that computed the fleet maximum, desired/last-attempt maximum and the catalog list is replaced by one hidden parameter (`FleetRef`) read once; 16 queries and the *Latest summary* parameter no longer join. Same columns and rules, no new source. v5.0.0 baseline on 13,860 machines: 1.0-1.4 s per join-based query (`inventory` 2.6 s); v5.1.0 timing at that scale not yet measured. Equivalent rows on a 612-machine scope (only the order of concatenated Advisor text differs). Portal not verified.
+- **Português:** **Desempenho:** o self-join por `osType` foi trocado por um parâmetro oculto (`FleetRef`) lido uma vez; 16 queries e o parâmetro *Latest summary* deixam de fazer join. Mesmas colunas e regras. Linha de base da v5.0.0 em 13.860 máquinas: 1,0 a 1,4 s por query com join (`inventory` 2,6 s); tempo da v5.1.0 nessa escala ainda não medido. Linhas equivalentes em 612 máquinas (só a ordem do texto de Advisor difere). Portal não verificado.
+
+## 5.0.0 — 2026-11-12
+
+- **Evidence, not inferred support / Evidências, não suporte inferido:** replace release-distance Supported/Out of support with operational version comparison, distinguishing at/ahead of reference; retain internal filter names. Inventory separates OS name, SKU, version and reported architecture and adds dated summaries of both official OS tables, architecture-specific final-agent exceptions and the distinct final-release servicing policy; no automatic OS-support classifier. Correct minimum-version/unknown-enablement handling and aggregated upgrade blockers without rollout guarantees. Extension version counts honor machine filters; retain exact version strings; missing versions/catalogs remain uncertain. Recognize reported functional errors even with Succeeded and JSON followed by text; preserve unparsed diagnostics for review. Correct Advisor freshness/count labels, Policy empty state, time-in-state wording, source links and unofficial notice. Add anonymous live KQL regression fixtures and contract alias coverage. / Comparação operacional separada de suporte, evidências e tabelas de SO, requisitos parciais de upgrade, filtros e diagnósticos funcionais de extensões, Advisor e Policy corrigidos. Suporte ambíguo ou prazo não declarado exige validação com suporte Microsoft. Portal not verified / Portal não verificado.
+
+## 4.9.0 — 2026-11-10
+
+- **Overview – Needs action:** *Needs action* and the *Servers that need action* list no longer count servers that only have automatic upgrade disabled while eligible (312 of 328 in the lab fleet); they get an *Eligible, not enabled* recommendation tile. Disconnected/expired, below security floor, out of support, failing/lagging upgrade and manual-upgrade-needed servers still count. The *Extension issues* grid shows up to 1000 rows (was 200). Defaults re-checked on 2026-11-10: auto-upgrade minimum 1.67 (Learn), floor 1.61 (CVE-2026-26117 record), support window per the one-year policy in the release notes. Not verified in the portal. *Precisam de ação* e a lista deixam de contar servidores que só têm upgrade automático desativado mas elegíveis; eles ganham o bloco de recomendação *Elegível, não ativado*. Padrões reverificados em 2026-11-10. Renderização no portal não verificada.
+
+## 4.8.0 — 2026-11-10
+
+- **Latest reference:** *Latest override* no longer ships a hard-coded version (empty by default); the catalog API can lag a new release by days (verified 2026-11-10: 1.70 in release notes and download host, API still 1.69). The download selector pre-selects the API-confirmed version, so a newer override does not return 404. The *Published by Azure* grid on Extensions now lists every version returned by the API (it was capped at 25 rows). Banner text no longer cites a fixed version. Not verified in the portal. *Override* sem versão fixa por padrão; O seletor de download pré-seleciona a versão confirmada pela API; a grade *Publicadas pelo Azure* (Extensões) lista todas as versões retornadas pela API (antes limitada a 25 linhas); texto do banner genérico. Renderização no portal não verificada.
+
+## 4.7.1 — 2026-11-06
+
+- **Extension catalog / Catálogo de extensões:** GETARRAY transformers read the merged root array rather than the REST value envelope; the harness now mirrors this shape for one or multiple pages, with regressions for incorrect envelope paths. Missing catalogs keep upgrade outlook unknown; enabled auto-upgrade no longer promises rollout. JSONPath do catálogo corrigido; validador alinhado ao array do portal; catálogo ausente preserva incerteza e upgrade habilitado não garante atualização.
+
+## 4.7.0 — 2026-11-06
+
+- **Exact references and regional comparisons / Referências exatas e comparações regionais:** unstable paged agent lists replaced by exact latest/version lookups, with optional download-only overrides. Extension rows/drill-down retain region and extension catalogs use GETARRAY. Shared harness uses ARG REST metadata, fails incomplete results, preserves ancestor visibility, honors selected dropdown defaults, supports exhaustive non-empty multi-select subsets and all offered extension targets, and records identical-query cache hits. Referências exatas, downloads opcionais, comparações por região e validação de completude, subconjuntos e versões-alvo.
+
+## 4.6.9 — 2026-11-03
+
+- **Revision tracking:** new editorial row references the currently published Azure revision `8fcdca84b78947658b3772b694036d0d`; missing historical IDs are explicitly marked *Not recovered / Não recuperada*. Corrected the before-save workflow (EN/PT), synchronized the deployment template and updated the guides. No query changed; GitHub publication does not update the deployed workbook.
+
+## 4.6.8 — 2026-11-02
+
+- **Row limits:** the *extension servers*, *auto-upgrade attempts*, *extensions*, *policy* and *Advisor summary* tables now show up to 1000 rows (portal default is 250), so large fleets are not cut silently. No query changed.
+
+## 4.6.7 — 2026-11-02
+
+- **Latest override has priority over every other source** (it is not a maximum): when filled, it is the reference version even if the catalog API or the Azure auto-upgrade target report a higher one. Banner, parameter description and methodology text corrected; update or clear the field after each release. No query changed.
+
+## 4.6.6 — 2026-11-02
+
+- **Override banner highlighted:** warning-style box with heading, effect and how to clear it (EN/PT). No query changed.
+
+## 4.6.5 — 2026-11-02
+
+- **Manual latest reference:** *Latest override* now defaults to 1.69 (agent release notes) because the catalog API (`osType/agentVersions/latest`) returned 1.68 in every registered api-version (verified on 2026-11-02); bilingual banner while the override is set. No query changed.
+
+## 4.6.4 — 2026-11-02
+
+- **Text aligned with Microsoft Learn and CVE records:** auto-upgrade tolerance is described as a heuristic (batch rollout, retries) instead of a documented one-version guarantee; auto-upgrade requirements stated (agent 1.67+, PowerShell RemoteSigned, Linux cron, public cloud) in section 5, legend and methodology, with a preview note; security floor 1.61 basis documented (CVE-2026-26117 < 1.61, CVE-2025-49692 < 1.49), Windows-advisory scope and newer fixes noted; *Latest* may lag the newest release (use *Latest override*); Azure CLI row marked unverified in Learn. No query changed.
+
+## 4.6.3 — 2026-11-02
+
+- **Overview, action first:** banner when servers are disconnected / expired (their version and upgrade status are last reported values); two compact KPI blocks (*Fleet status*; *Version & upgrade*); new *Servers that need action* list with the reason and a clickable server; distribution charts are optional (*Show distribution charts*, default No).
+- **Terminology:** *Disconnected / expired* instead of *Offline* (Azure agent status, with definitions in the guide and in Official sources); derived columns are labelled *(estimate)* / *(configured)*.
+- **Policy:** lists only agent / automatic-upgrade policies (built-in *Configure Azure Arc-enabled Servers to enable automatic upgrades*, f9dfba6f-7430-4214-a666-342b3d3d0d62); explicit message when none is assigned.
+- **Advisor:** each recommendation links to its list of impacted resources in Azure Advisor; server names are links.
+- **Extensions:** versions shown exactly as published by Azure; comparison hint fixed; any version format is read (2-part versions such as 4.11 were being dropped); *Extension issues* lists every affected server, not 5 examples (column renamed so the *Servers* bar formatter no longer swallows it; same fix for *LastAttempt* columns in the upgrade tables).
+- **Agent catalog:** the list API is non-deterministic (random first page, repeated pages, `$top` ignored) – 4 calls are merged, the false *API behind target* alert is gone, downloads come from *Agent Version – Get* by exact version, with the latest target pre-selected.
+- **Usability:** one table height (about 10 visible rows); inventory and upgrade detail show up to 1000 rows (portal default is 250); empty-state message on every table; *Official sources* only with *Show guide* (adds the policy definition and the local auto-upgrade block command).
+- **Validation:** end-to-end tests on a 328-server fleet (26 filter / rule scenarios, every extension drill-down, catalog stability). Read-only: no Azure resource was modified.
+
+## 4.6.0 — 2026-11-02
+
+- Performance and accuracy review: KPI tiles consolidated from 12 identical Resource Graph queries to 2; sections moved to tabs so only the selected section queries Resource Graph (lower risk of HTTP 429 throttling); extension parameters evaluate only in the Extensions tab; **Min version for auto-upgrade corrected from 1.57 to 1.67** (current Microsoft Learn prerequisite).
+
+## 4.5.1 — 2026-10-29
+
+- Prioritize failed attempts and disconnected servers before *On track* (validated against seven offline Arc machines). Clarify that support is a release-count estimate and the configurable 1.61 floor is not a security certification; add regression checks.
+
+## 4.5.0 — 2026-10-25
+
+- **Security floor** (parameter, default 1.61 – known agent elevation-of-privilege CVEs, aligned with *Arc Posture Review*): new KPI tile, *SecurityFloor* column in inventory and auto-upgrade detail (below-floor servers listed first), upgrade-path action *Upgrade now (below security floor)*; reference line, legend and methodology updated.
+
+## 4.4.0 — 2026-10-25
+
+- **Logic fixes from end-to-end review**: OS / Connection status / Auto upgrade filters now applied to Advisor, Policy and Extensions (were ignored); Advisor totals respect filters; Advisor freshness column (status changed after recommendation).
+- Policy: Exempt/Unknown no longer counted as compliant (new *OtherMachines*).
+- Extension issues: multi-line messages parsed, boilerplate removed, run/scope IDs normalised so identical causes group together.
+- Latest: fallback to the auto-upgrade target of the other OS when an OS has none (avoids relying on the unstable catalog API); unknown agent version no longer shown as *Lagging*.
+
+## 4.3.0 — 2026-10-25
+
+- **Extension issues (generic, any extension)**: IssueCategory (Failure / Health warning / In progress / OK) and Issue (root-cause phrase + exit code, or health issues reported by the extension) parsed from the extension status – no extension names or error catalog in the workbook.
+- New table *Extension issues – all extensions, grouped by cause*; per-server comparison sorted failures first.
+
+## 4.2.0 — 2026-10-25
+
+- **Fix**: per-server extension comparison blocked after switching extension (stale multi-select parameter) – version list now also read as a single value and the parameter is optional.
+- *Published by Azure* list built in Resource Graph: numeric version sort (1.0.16.6 above 1.0.9.2), machines per version, installed versions no longer offered.
+
+## 4.1.0 — 2026-10-25
+
+- Extensions: clicking a published version sets it as **comparison target** for the per-server table (Target / BehindTarget / At or above target / Below target); click again to return to latest. Compact height for the extensions grid.
+
+## 4.0.0 — 2026-10-25
+
+- **Section order** follows the analysis flow: Overview → Distribution → Advisor (blockers) → Inventory → Automatic upgrade → Manual upgrade paths & downloads → Policy → Extensions → Methodology & sources; sections numbered; intro aligned.
+
+## 3.9.0 — 2026-10-25
+
+- Layout: small tables use compact height (no blank area under *Latest reference*); reference line split into short bullets; legend split into two side-by-side compact tables.
+
+## 3.8.0 — 2026-10-25
+
+- Fix: translated titles failed under Resource Graph throttling – titles are now bilingual caption blocks (no extra queries).
+- Legend rendered as plain markdown (HTML details/summary not supported).
+
+## 3.7.0 — 2026-10-25
+
+- **Self-explanatory & bilingual (EN/PT)**: Language selector; always-visible intro (what it answers / how to use) and *reference in use* line with disclaimer; legend with meaning and action per status; one-line purpose per section; translated titles, KPI tiles and footer.
+- Column names harmonised (Latest, LatestPublished, VersionFreshness); catalog-match column removed from inventory; changelog moved to Edit mode.
+
+## 3.6.0 — 2026-10-25
+
+- Layout: *Latest reference per OS* (40%, 6 columns) and *Installed versions → latest* (60%, 7 columns) side by side under one header; catalog download tables appear only when the API has versions ≥ the oldest agent in the fleet.
+
+## 3.5.0 — 2026-10-25
+
+- **Extensions compliance (dynamic)**: fleet view per publisher/type (auto-upgrade coverage, versions in use, failures) with click-through to the versions Azure publishes (Extension Metadata V2 API) and a per-server comparison (Latest / Behind / No longer offered, auto-upgrade outlook).
+
+## 3.4.0 — 2026-10-25
+
+- Compact *Upgrade paths & download options*: one row per installed version (replaces the per-catalog-entry table); catalog downloads filtered from the oldest fleet version upwards and hidden for OSes with no machines.
+- Settings parameters shown only in Edit mode (cleaner header).
+
+## 3.3.0 — 2026-10-25
+
+- Layout: KPI tiles split into two rows (5 × 20% version compliance, 6 × 16.66% connectivity/auto-upgrade), full-width tiles with per-metric colours; charts set to medium size.
+
+## 3.2.0 — 2026-10-25
+
+- Removed curly-brace placeholders from text blocks (were parsed as parameters → UNTRUSTED_PARAM / external-link prompt).
+- LastAttemptStatus normalised (success → Success) so icons apply.
+- Titles aligned with the latest-reference model; note on catalog API variability.
+
+## 3.1.0 — 2026-10-25
+
+- **Fix**: ParserFailure in *Official latest vs fleet*.
+- **Latest model**: catalog API proved paged/incomplete (did not return 1.68) – latest now = max(Azure auto-upgrade target, catalog API, optional fleet max, optional override) with *LatestSource* column.
+- Versions behind = sequential minor distance; per-machine catalog join simplified (no row explosion).
+- Policy: per-machine de-duplication, initiative reference ID as readable name.
+
+## 3.0.0 — 2026-10-25
+
+- **Official source of truth**: latest/catalog read from ARM the agent catalog API per OS (Windows/Linux) instead of the fleet maximum.
+- Versions behind = count of newer official releases; catalog match column (listed / older / newer / gap) and catalog sanity check.
+- Auto-upgrade: eligibility (min version parameter), health (On track / Lagging / Failing / Blocked), desired vs official latest, last attempt details.
+- New sections: Azure Advisor (Arc recommendations, cross-check with version status), Azure Policy compliance, VM extensions, data freshness.
+- Dynamic OS and connection-status filters; all thresholds exposed as parameters; KPI tiles consolidated in one query.
+- Fix: notes/changelog were permanently hidden (referenced non-existent parameters).
+
+## 2.1.0 — 2026-08-25
+
+- Fleet-based latest detection (superseded).
 
 ## Azure revision tracking
 

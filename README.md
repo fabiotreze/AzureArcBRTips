@@ -23,14 +23,14 @@ O GitHub Copilot no VS Code auxiliou na elaboração de código PowerShell, cons
 
 ## Catálogo de projetos
 
-Projetos ordenados pela última versão ou atualização, da mais recente para a mais antiga. A versão e a data levam ao changelog de cada projeto.
+Projetos ordenados pela última revisão, da mais recente para a mais antiga. **Criado em** é a data do primeiro commit do projeto. **Última revisão** é a data da entrada mais recente do changelog e leva a ele.
 
-| Recurso | O que ajuda a revisar | Observação |
-|---|---|---|
-| [Postura de segurança e exposição](workbooks/azure-security-posture-and-exposure/README.pt-BR.md)<br>[v1.0.4 (2026-12-20)](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) · [English](workbooks/azure-security-posture-and-exposure/README.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. |
-| [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md)<br>[v5.3.4 (2026-12-19)](workbooks/arc-agent-support/CHANGELOG.md) · [English](workbooks/arc-agent-support/README.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. |
-| [Prontidão PAYG do SQL Server habilitado pelo Azure Arc](workbooks/arc-sql-payg-readiness/README.pt-BR.md)<br>[v2.5.3 (2026-12-19)](workbooks/arc-sql-payg-readiness/CHANGELOG.md) · [English](workbooks/arc-sql-payg-readiness/README.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. |
-| [Reconciliação de recursos SQL no Azure Arc](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md)<br>[v1.2.12 (2026-12-19)](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) · [English](workbooks/arc-sql-resource-reconciliation/README.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. |
+| Recurso | O que ajuda a revisar | Observação | Criado em | Última revisão |
+|---|---|---|---|---|
+| 🔄 [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. | 2026-10-25 | [2026-12-20](workbooks/arc-agent-support/CHANGELOG.md) |
+| 🛡️ [Postura de segurança e exposição](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. | 2026-12-17 | [2026-12-20](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
+| 💳 [Prontidão PAYG do SQL Server habilitado pelo Azure Arc](workbooks/arc-sql-payg-readiness/README.pt-BR.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. | 2026-11-02 | [2026-12-19](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
+| 🔗 [Reconciliação de recursos SQL no Azure Arc](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. | 2026-11-07 | [2026-12-19](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 
 <a name="get-started"></a>
 
@@ -60,8 +60,10 @@ Os diretórios agrupam os arquivos por tipo de artefato. Use o catálogo para en
 
 ### Validação e snapshots opcionais
 
-- O [validador de consultas](scripts/Test-ArcWorkbookQueries.ps1) testa a execução dos workbooks. A [checagem de contrato](scripts/Test-ArcWorkbookContract.ps1) verifica metadados públicos, e os [casos semânticos](scripts/Test-ArcAgentSemantics.ps1) testam o comportamento KQL do workbook de agentes. Cada um cobre um tipo de falha. As suítes PowerShell com mocks rodam sem acesso ao Azure.
-- O [exportador de snapshots](scripts/Export-ArcSqlPaygSnapshot.ps1) e o [comparador offline](scripts/Compare-ArcSqlPaygSnapshot.ps1) são opcionais para análises PAYG antes/depois. Os workbooks não dependem desses scripts nem dos arquivos gerados por eles.
+- **Workbooks do Azure Arc** (agentes, PAYG e reconciliação): o [validador de consultas](scripts/Test-ArcWorkbookQueries.ps1) executa as consultas no Azure, a [checagem de contrato](scripts/Test-ArcWorkbookContract.ps1) compara os campos usados com os metadados públicos da Microsoft e os [casos semânticos](scripts/Test-ArcAgentSemantics.ps1) testam no Azure Resource Graph o KQL do workbook de agentes. As suítes `*.Tests.ps1` usam mocks, sem acesso ao Azure, para testar o validador, a checagem de contrato, os scripts de snapshot e as invariantes dos três workbooks.
+- **Postura de segurança e exposição:** a [suíte do pacote](scripts/Test-PosturePackage.Tests.ps1) confere, sem acesso ao Azure, templates, versões, hashes revisados e botões de implantação. O exportador tem um autoteste offline próprio (`-SelfTest`), descrito no guia do projeto.
+- **CI:** o [workflow](.github/workflows/workbook-ci.yml) roda as suítes offline e o autoteste do exportador em cada pull request para `main` e em cada push para `main`. Validação real no Azure e no portal continua manual.
+- **Snapshots PAYG (opcional):** o [exportador de snapshots](scripts/Export-ArcSqlPaygSnapshot.ps1) e o [comparador offline](scripts/Compare-ArcSqlPaygSnapshot.ps1) apoiam análises antes/depois. Os workbooks não dependem desses scripts nem dos arquivos gerados por eles.
 
 <a name="privacy-and-safe-use"></a>
 
