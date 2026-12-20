@@ -73,6 +73,7 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 - **Cenário A/B/C:** A = Defender CSPM e Defender for Servers; B = algum plano pago, mas não os dois; C = nenhum plano pago, só Foundational CSPM ([planos de CSPM](https://learn.microsoft.com/pt-br/azure/defender-for-cloud/concept-cloud-security-posture-management)). Descreve a disponibilidade de dados do Defender; não é nota.
 - **Retrato atual:** o Resource Graph tem consistência eventual e guarda cerca de 14 dias de mudanças e jobs de backup. Sem `AzureActivity`, os painéis do workspace mostram **Não verificado**.
 - **Painéis:** zero jobs de backup não é "sem backup"; requisições do Microsoft Graph não provam download concluído; Service Health vazio não descarta problemas emergentes.
+- **Ideal** = referência inicial para revisão; confirme na documentação do Microsoft Learn antes de decidir.
 
 ![Visão geral, Indicadores principais (laboratório, versão anterior).](media/asp-indicadores-pt-br.png)
 
