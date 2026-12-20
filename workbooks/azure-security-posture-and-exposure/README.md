@@ -73,6 +73,7 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 - **Scenario A/B/C:** A = Defender CSPM and Defender for Servers; B = some paid plan, but not both; C = no paid plan, Foundational CSPM only ([CSPM plans](https://learn.microsoft.com/en-us/azure/defender-for-cloud/concept-cloud-security-posture-management)). It describes the availability of Defender data; it is not a grade.
 - **Current snapshot:** Resource Graph is eventually consistent and keeps about 14 days of changes and backup jobs. Without `AzureActivity`, workspace panels show **Not verified**.
 - **Panels:** zero backup jobs is not "no backups"; Microsoft Graph requests do not prove a completed download; an empty Service Health list does not rule out emerging issues.
+- **Ideal** = initial reference for review; confirm in the Microsoft Learn documentation before deciding.
 
 ![Overview, Key indicators (lab, earlier version).](media/asp-indicators-en-us.png)
 
