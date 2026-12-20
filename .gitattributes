@@ -1,0 +1,13 @@
+# Line endings: text files are stored with LF; these types also stay LF in every working tree
+# (the posture exporter checks the SHA-256 of the workbook files as checked out).
+* text=auto
+*.json text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary
+*.xlsx binary
+*.zip binary
