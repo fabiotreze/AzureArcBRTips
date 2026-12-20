@@ -13,10 +13,12 @@ jobs:
   offline-tests:
     name: Offline workbook tests
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
+    env:
+      POSTURE_SELFTEST_EXPECTED: '147 passed, 0 failed'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,3 +33,20 @@ jobs:
 
       - name: Test SQL PAYG snapshots
         run: .\scripts\Test-ArcSqlPaygSnapshot.Tests.ps1
+
+      - name: Test Security Posture package
+        run: .\scripts\Test-PosturePackage.Tests.ps1
+
+      - name: Security Posture exporter self-test (pt-br)
+        run: |
+          $exporter = Get-ChildItem .\scripts -Filter 'Export-AzureWorkbookData-v*.ps1' | Sort-Object { [version]($_.BaseName -replace '^.*-v', '') } | Select-Object -Last 1
+          $output = & $exporter.FullName -SelfTest -Language pt-br *>&1 | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0 -or -not $output.Contains($env:POSTURE_SELFTEST_EXPECTED)) { Write-Host "FAIL exporter self-test (pt-br): expected '$env:POSTURE_SELFTEST_EXPECTED'"; exit 1 }
+
+      - name: Security Posture exporter self-test (en-us)
+        run: |
+          $exporter = Get-ChildItem .\scripts -Filter 'Export-AzureWorkbookData-v*.ps1' | Sort-Object { [version]($_.BaseName -replace '^.*-v', '') } | Select-Object -Last 1
+          $output = & $exporter.FullName -SelfTest -Language en-us *>&1 | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0 -or -not $output.Contains($env:POSTURE_SELFTEST_EXPECTED)) { Write-Host "FAIL exporter self-test (en-us): expected '$env:POSTURE_SELFTEST_EXPECTED'"; exit 1 }

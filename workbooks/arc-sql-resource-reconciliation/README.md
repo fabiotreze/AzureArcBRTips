@@ -1,12 +1,8 @@
 # Azure Arc SQL - Resource Reconciliation Workbook
 
-> **Personal, independent project.** This workbook is not official Microsoft software or documentation and carries no institutional endorsement. See the [disclaimer](../../DISCLAIMER.md) and [security policy](../../SECURITY.md).
->
-> **AI assistance and human review.** GitHub Copilot in VS Code assisted with authoring. This workbook runs predefined queries without generative AI. Check the results against official sources and test outside production. Keep environment data, exports and diagnostics private.
->
-> **Scope:** Findings are candidates for investigation. Verify actual relationships through direct resource provider reads before drawing conclusions.
+> **Personal, independent project**, not official Microsoft software or documentation, with no institutional endorsement ([disclaimer](../../DISCLAIMER.md) · [security policy](../../SECURITY.md)). GitHub Copilot in VS Code assisted with authoring, with human review; the workbook runs predefined queries, without generative AI. Check results against official sources and test outside production. Findings are candidates for investigation: verify relationships through direct resource provider reads before concluding. Keep environment data, exports and diagnostics private.
 
-**Current version: 1.2.12** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource without modifying SQL servers or licenses.
+**Current version: 1.2.12** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
 
 [English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -15,33 +11,21 @@
 ## What it answers
 
 - Which SQL resources have missing or unexpected container/parent relationships in ARG?
-- Which instances belong to a machine that is not Connected, or whose Arc machine has no SQL extension, and which SQL extensions report a non-Healthy status or upload problem?
-- Which FCI references or projection metadata require investigation?
-- Which availability groups report unhealthy, missing or inconsistent metadata?
-- Which license resources have incomplete SQL license metadata or explicitly unfinished provisioning?
+- Which instances sit on a host that is not Connected or lacks the SQL extension, and which extensions report health or upload problems?
+- Which FCI, availability group or license metadata is incomplete, unhealthy or inconsistent?
 
-Only technical exceptions and inconclusive evidence are displayed. Known Azure VM containers are excluded; a missing parent cannot be assigned conclusively to Arc or Azure VM and remains a candidate. Subscription-level license resources are not joined to individual machines.
+Only exceptions and inconclusive evidence are shown. Known Azure VM containers are excluded; a missing parent not attributable to Arc or Azure VM stays a candidate. Subscription-level licenses are not joined to machines.
 
 ## Quick path
 
-1. Import the JSON and select subscriptions and language.
+1. Import the JSON; select subscriptions and language.
 2. Review **Relationships**, **Connectivity**, **FCI**, **Availability Groups** and **Licenses**.
-3. Open the **Validation guide** before investigating a finding.
-4. Check resource IDs, access and the correct API version, then read the child and parent directly through ARM/the resource provider.
-5. Share sanitized portal results for query refinement. Do not share credentials, resource IDs, machine names or environment exports publicly.
+3. Before investigating a finding, follow the **Validation guide**: check IDs, access and API version, then read child and parent directly ([outcomes](#direct-read-outcomes)).
+4. To help refine queries, share only sanitized results (no credentials, resource IDs, machine names or exports).
 
 ## Tabs
 
-| Tab | Exception queries |
-|---|---|
-| Relationships | SQL container, database/AG parent (including dependents of an instance whose Arc machine is gone), SQL extension parent, databases without a confirmed Arc host connection or a Succeeded SQL extension (one row per SQL instance) |
-| Connectivity | Instance status other than Connected, SQL extension health/upload errors, instances whose host has no SQL extension |
-| FCI | Incomplete projection metadata, unmatched declared hosts, missing referenced instances, inconsistent projection summary, declared hosts without node projection, node projections not declared by the cluster |
-| Availability Groups | Missing correlation/health/provisioning metadata, unhealthy states, conflicting projections |
-| Licenses | Missing SQL license fields or explicit provisioning other than Succeeded |
-| Validation guide | ARG versus direct provider checks; no resource-changing actions |
-
-Resource model used by the queries (ARG resource types; arrows point from child to parent). The workbook reports the gaps in these relationships; it does not create them:
+Resource model (ARG types; arrows from child to parent). The workbook reports gaps in these relationships, without creating them. SQL managed instance, data controller and Kubernetes resources are out of scope.
 
 ```mermaid
 flowchart TD
@@ -66,112 +50,83 @@ flowchart TD
     DB --> I2
     AG --> I3
     LIC -.->|"no direct link"| I1
-
-    A(["Machine deleted<br/>orphan instances<br/>orphan databases/AGs"])
-    B(["Extension removed,<br/>instance remains"])
-    C(["Machine Disconnected/Expired"])
-    E(["FCI node removed<br/>unpaired projection"])
-    F(["Instance deleted<br/>databases/AGs without parent"])
-
-    M -.-> A
-    X -.-> B
-    M -.-> C
-    I2 -.-> E
-    I1 -.-> F
 ```
 
-Only the Arc machine plus SQL extension scope is modeled: SQL managed instance, data controller and Kubernetes resources are out of scope.
-
-| Finding query | Checks | Tab |
+| Tab | Finding | Flags |
 |---|---|---|
-| Instance to container | Missing, unknown or absent container | Relationships |
-| Database/AG to instance | Parent instance absent, instance without container, or instance whose Arc machine is absent (transitive orphan) | Relationships |
-| Extension to machine | Parent Arc machine absent from ARG | Relationships |
-| Database host | Host connection not confirmed or SQL extension absent/not Succeeded. Missing status and `AwaitingConnection` have distinct findings | Relationships |
-| Instance status | Status other than Connected on an existing Arc machine (inventory timestamp shown for context only) | Connectivity |
-| Instance without extension | Instance remains but its existing Arc machine has no SQL extension | Connectivity |
-| Extension health | Provisioning not Succeeded, no `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or last `timestampUTC` outside the last 3 days or absent (plugin-level statuses inside a Healthy message are not judged) | Connectivity |
-| FCI projections | Incomplete or inconsistent metadata (heuristic) | FCI |
-| FCI declared host | Host listed by the consolidated projection without a node projection | FCI |
-| FCI node projection | Node projection whose container is not among the declared hosts | FCI |
-| AG health | Unhealthy, missing or conflicting metadata | Availability Groups |
-| License metadata | Missing fields or provisioning not Succeeded | Licenses |
+| Relationships | Instance to container | Missing, unknown or absent container |
+| Relationships | Database/AG to instance | Parent instance absent, containerless, or on an absent machine (transitive orphan) |
+| Relationships | Extension to machine | Parent Arc machine absent from ARG |
+| Relationships | Database host | Host connection unconfirmed (missing status and `AwaitingConnection` are separate findings), or SQL extension absent or not Succeeded |
+| Connectivity | Instance status | Not Connected on an existing Arc machine (inventory time is context only) |
+| Connectivity | Instance without extension | Existing Arc machine has no SQL extension |
+| Connectivity | Extension health | Per [Microsoft's definition](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension) (verified 2026-11-13): provisioning not Succeeded, no `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or `timestampUTC` absent or older than 3 days (that query's default). Plugin statuses are not judged |
+| FCI | Projections | Incomplete metadata, absent referenced instance (`sqlInstanceId`), missing consolidated projection or inconsistent summary (heuristic) |
+| FCI | Declared host / node | Declared host without node projection, or node projection outside the declared hosts |
+| Availability Groups | AG health | Unhealthy, missing or conflicting metadata |
+| Licenses | License metadata | Missing fields or provisioning not Succeeded |
+| Validation guide | — | ARG versus direct provider checks; no resource-changing actions |
 
-### Classification and validation outcomes
+### Direct-read outcomes
 
-The workbook shows the initial classification. Direct provider (RP) reads are a manual step in the Validation guide; the workbook does not issue them and never concludes "strong orphan candidate" by itself.
+The workbook only shows the initial classification. Direct resource provider (RP) reads are a manual step from the Validation guide; the workbook never concludes "strong orphan candidate".
 
-| Discovered scenario | Initial classification | Covered |
-|---|---|---|
-| SQL instance without `containerResourceId`, unknown container, or container absent from ARG | Review (container absent: RP validation pending) | Yes |
-| Database or AG with absent instance | Parent review | Yes, plus dependents of an orphan instance |
-| SQL extension with absent machine | Parent review | Yes |
-| FCI host declared but absent, or `sqlInstanceId` absent | FCI topology review | Yes |
-| FCI without consolidated projection, or without node projection | FCI topology review | Yes (cluster level and per declared host) |
-| FCI node and container inconsistent | FCI topology review | Yes (heuristic, host names compared without domain suffix) |
-| Several AG projections | Correlate by `availabilityGroupId` | Yes |
-| Several FCI projections | Correlate by `failoverCluster.id` | Yes |
-| SQL license, physical cores, ESU | Licensing/billing review | Limited: missing metadata or ESU license not active (`activationState`) only |
-| Resource group or subscription move | Relationship review | No: ARG cannot tell a move from an absence |
-
-| Direct provider result | Classification |
+| Direct RP result | Classification |
 |---|---|
 | Child exists in ARG, child RP 404 | Stale ARG entry |
 | Parent absent in ARG, parent RP 200 | ARG consistency delay |
-| Parent RP 404 and child RP 200 | Strong orphan candidate |
-| Parent RP 404 and child RP 404 | Stale ARG entry |
+| Parent RP 404, child RP 200 | Strong orphan candidate |
+| Parent RP 404, child RP 404 | Stale ARG entry |
 | RP 403, timeout or transient failure | Inconclusive |
-
-### Scenario coverage
-
-Status as of 2026-11-06. "Executed" means the query ran without error against a lab subscription; it does not mean the scenario was exercised with real findings. The lab is a reference, not a limit.
-
-| Scenario | Handling | Status |
-|---|---|---|
-| Instance whose Arc machine was deleted (orphan) | Instance to container; databases/AGs flagged as dependents | Instance case seen in a tester-provided result; dependents not yet observed |
-| Windows and Linux SQL extension | Both extension types are matched (names per [Microsoft Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/delete-from-azure-arc), verified 2026-11-13) | Executed; no Linux host observed |
-| Several instances on one machine | One row per instance; not an exception by itself | Not tested |
-| Instance not Connected | Connectivity tab; documented status example is `Registered`, full list of values not verified. A stale-inventory check was removed in 1.2.2: in a real run, Connected instances on healthy hosts showed old inventory timestamps (cause not verified) | Executed |
-| Host disconnected/expired | Database host query | Observed in lab |
-| Extension health or upload errors | Follows the Microsoft definition in [Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension) (verified on 2026-11-13); the 3-day window is the default of that query | Microsoft Learn |
-| Extension removed, instance remains | Instance without extension | Executed; no positive case observed |
-| FCI (consolidated and per-node) | Heuristic projection checks | A declared host without node projection was observed in the lab; other topologies not verified |
-| AG: WSFC, distributed, contained, clusterless | AG health query; `isDistributed`, `isContained` and `clusterTypeDescription` exist in the [AG API](https://learn.microsoft.com/rest/api/arcdata/sql-server-availability-groups/get) but are not judged as exceptions | Only the basic WSFC case observed |
-| Proxy, Private Link, Arc gateway | Not judged. The host query only exposes whether a proxy URL is configured; Private Link and gateway are not read | Not verified |
-| Azure VM with SQL IaaS extension | Excluded by design (Arc only) | Not applicable |
-| Log shipping, replication | No Arc resource to reconcile | Out of scope |
 
 ## Requirements
 
-Reader access to the selected subscriptions. Parent and child scopes must both be accessible; restricted permissions and missing subscriptions can resemble missing resources. Saving/deploying needs additional workbook resource permissions. Optional local query lint uses PowerShell 7+; live harness execution needs Az.Accounts.
+- **Reader** on the selected subscriptions, covering both parent and child scopes (missing access looks like missing resources).
+- Deploy or save: permission on the workbook resource.
+- Optional checks: PowerShell 7+; Az.Accounts for live runs.
 
 ## Import
 
-Azure Monitor → Workbooks → New → **Advanced Editor** → paste the [workbook JSON](../arc-sql-resource-reconciliation-workbook.json) → Apply. Test without saving first. Use the [ARM template](../../templates/arc-sql-resource-reconciliation-azuredeploy.json) for deployment.
+- **Deploy to Azure** button above (published `main`, not local changes) or the [ARM template](../../templates/arc-sql-resource-reconciliation-azuredeploy.json).
+- Portal: Azure Monitor → Workbooks → New → **Advanced Editor** → paste the [workbook JSON](../arc-sql-resource-reconciliation-workbook.json) → Apply; test before saving.
 
-For an update, provide the existing workbook GUID instead of the default `newGuid()`, back up the existing resource, and pin remote template URLs to a reviewed commit. The Deploy button references published `main`, not uncommitted local content. See [ARM newGuid](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid), verified on 2026-11-06.
+**Update:** pass the existing GUID instead of the default [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) (verified 2026-11-06); back up first and pin remote templates to a reviewed commit.
 
 ## Validation performed
 
-Status as of 2026-11-06. Local: mock tests and workbook invariants pass; the 15 queries run without error (PT and EN, normal and burst) against a lab subscription via the harness. Portal: a tester pasted the rendered **Connectivity** tab (PT and EN, versions 1.2.1 to 1.2.2) and it showed no layout error; that output led to removing the stale-inventory check and the plugin-level extension check. The other tabs, the tab navigation and the Validation guide were **not verified in the portal**. Positive cases for transitive orphans, an extension removed with the instance remaining, and node/container inconsistencies were not observed. No Azure resources were changed.
+As of 2026-11-06, on a lab subscription: mock tests and invariants pass; the 15 queries run without error in PT and EN, normal and burst ("executed" = no error, not real findings). A tester's **Connectivity** tab (PT and EN) rendered correctly; only that tab was **verified in the portal**. Nothing in Azure was changed.
 
-From the repository root:
+- **Observed:** disconnected or expired host; FCI declared host without node projection; basic WSFC AG; instance whose Arc machine was deleted (dependents not observed).
+- **Executed, no positive case:** Linux SQL extension (name per [Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/delete-from-azure-arc), verified 2026-11-13); instance not Connected (documented example `Registered`; full value list not verified); extension removed, instance remaining.
+- **Not tested or not judged:** several instances per machine; distributed, contained and clusterless AGs (fields exist in the [AG API](https://learn.microsoft.com/rest/api/arcdata/sql-server-availability-groups/get)); proxy, Private Link, Arc gateway (only a proxy URL is shown).
+- **Out of scope:** Azure VMs with the SQL IaaS extension; log shipping; replication.
 
-```powershell
-pwsh -NoProfile -File .\scripts\Test-ArcWorkbookQueries.ps1 -WorkbookPath .\workbooks\arc-sql-resource-reconciliation-workbook.json -DryRun -Language PT
-pwsh -NoProfile -File .\scripts\Test-ArcWorkbookQueries.ps1 -WorkbookPath .\workbooks\arc-sql-resource-reconciliation-workbook.json -DryRun -Language EN
-```
+That tester output led to removing a stale-inventory check (Connected instances on healthy hosts showed old timestamps; cause not verified) and the plugin-level extension check.
 
-Portal acceptance checklist:
+### Run the checks yourself (optional)
 
-- Click all six tabs in PT and EN; confirm only the active tab loads queries.
-- Validate each of the fifteen queries separately; distinguish an empty result from a query error.
-- Use a healthy known case: it must not appear in exception grids.
-- Use known missing relationships, incomplete FCI metadata and unhealthy AGs: they must appear.
-- Verify matching healthy AG projections with different display names are correlated by ID.
-- Verify missing AG IDs remain separate resources.
-- Verify complete Paid/PAYG and Activated/Deactivated licenses are not automatically reported.
-- Compare child/parent GET results and record whether findings were confirmed, stale or inconclusive.
+From the repository root, in PowerShell 7:
+
+1. **Offline lint, both languages** (no Azure call).
+
+   ```powershell
+   $wb = './workbooks/arc-sql-resource-reconciliation-workbook.json'
+   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -DryRun -Language PT
+   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -DryRun -Language EN
+   ```
+
+   Check: `$LASTEXITCODE` is `0` after each run.
+
+2. **Queries in your tenant** (signed in with Az.Accounts; read-only).
+
+   ```powershell
+   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language PT
+   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language EN -Burst
+   ```
+
+   Result: `./workbook-test-results/results_<timestamp>.csv` (keep private). Check: "No failed queries or parameter failures." and exit code `0`.
+
+Then accept in the portal, in PT and EN: only the active tab loads queries; each of the 15 queries works (empty is not an error); known healthy cases and complete licenses stay hidden while known gaps appear; child/parent GETs are recorded as confirmed, stale or inconclusive.
 
 ## Official documentation
 
@@ -186,10 +141,9 @@ Verified on 2026-11-06 (ARG strategy, SQL instance API, ARG language) and 2026-1
 
 ## Known limits
 
-- ARG is eventually consistent. A 404 is inconclusive until resource ID, API version, access and scope are verified. Two successful GETs establish existence, not relationship validity.
-- FCI consolidated/node classification uses observed metadata arrays; the expected shape in the target environment is **not verified**. Hostname differences do not prove orphaning. Collection-time differences can produce transient discrepancies.
-- AG correlation does not establish replica completeness. No arbitrary inventory-age threshold or expected replica count is imposed.
-- Missing SQL license metadata is a review signal. ESU licenses are flagged only when `activationState` is not Active (documented values: Inactive, Active, Terminated); provisioning state is not used because it is not in the license API specs (verified on 2026-11-10 with `scripts/Test-ArcWorkbookContract.ps1`). ESU entitlement, intended activation and billing are not inferred. An active ESU row may return no findings even when further licensing review is needed; use the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
-- Each grid is limited to 1,000 rows. Summaries and expanded references may not support ARG continuation tokens; a successful portal view is not proof of exhaustive export.
-- Keep evidence of parent/child checks and validation reports in approved private storage. Use sanitized examples for public reports and discard generated files after review unless retention is required.
-- No delete/update commands, remediation buttons or full healthy inventory are included.
+- **ARG is eventually consistent.** A 404 is inconclusive until ID, API version, access and scope are checked; two successful GETs prove existence, not the relationship. A move between resource groups or subscriptions looks like an absence.
+- **FCI.** Classification uses observed metadata arrays; the expected shape is **not verified**. Host names are compared without domain suffix, and differences do not prove orphaning; collection timing can cause transient gaps. Projections correlate by `failoverCluster.id`.
+- **AGs.** Projections correlate by `availabilityGroupId`; that does not prove all replicas were found. No inventory-age threshold or replica count is imposed.
+- **Licenses.** Missing metadata is a review signal. ESU licenses are flagged only when `activationState` is not Active (documented: Inactive, Active, Terminated); provisioning state is not used because the license API specs lack it (verified 2026-11-10 with `scripts/Test-ArcWorkbookContract.ps1`). Entitlement, activation intent and billing are not inferred: see the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
+- **Rows.** Grids show up to 1,000 rows; summaries may not support continuation tokens, so a clean view is not an exhaustive export.
+- No delete/update commands, remediation buttons or full healthy inventory.

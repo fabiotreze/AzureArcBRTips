@@ -1,16 +1,15 @@
 # Changelog
 
-## 1.0.4 — English raw values, tolerant Windows coverage and scenario legend / Valores brutos em inglês, cobertura Windows tolerante e legenda dos cenários
+## 1.0.4 — 2026-12-20
 
+- **English raw values, tolerant Windows coverage and scenario legend**
 - Workbook (EN-US): Yes/No columns of 14 panels produce "No" instead of "Não" in the raw data, so CSV, JSON and Excel exports match what the portal shows. Comparisons on that value change with it. Not changed: the Key Vault panel (`e3`), where a prefix comparison also matches "Não (access policy)" and "Não informado".
 - Workbook: Telemetry → Windows server coverage (Defender × Heartbeat × SecurityEvent × Event) reads `DeviceInfo` through `union isfuzzy=true`, like the other tables of the panel, so it no longer fails when the workspace has no `DeviceInfo` table; the status row then says "DeviceInfo not found or no permission". Results are the same when the table exists.
 - Workbook: Overview → Environment shows a legend for scenarios A/B/C (A = Defender CSPM and Defender for Servers on · B = some paid plan, but not both · C = no paid plan), a Guidance note with the Microsoft Learn pages (Foundational CSPM is free; Defender CSPM adds attack path analysis and risk prioritization; Defender for Servers includes Defender for Endpoint and security alerts) and a distinct icon per scenario. The scenario is not a security score.
 - Workbook: Clickable rows marked with ▸ and a uniform title in every selectable grid (display only; queries and exported data unchanged).
 - Guides: how to get the tenant, management group, subscription and workspace IDs with read-only Az PowerShell; a maximum-coverage example with `-SelectionVariants 5`; the A/B/C legend in Interpretation.
 - Exporter 1.0.4: accepts the 1.0.4 templates and keeps the published 1.0.3 and 1.0.2 pairs; `-Release` defaults to 1.0.4; `-PrepareExcel` accepts 1.0.4 ZIPs. No new parameters or states.
-
----
-
+- **Português:** **Valores brutos em inglês, cobertura Windows tolerante e legenda dos cenários**
 - Workbook (EN-US): as colunas Sim/Não de 14 painéis produzem "No" em vez de "Não" nos dados brutos, então as exportações em CSV, JSON e Excel batem com o que o portal mostra. Comparações com esse valor mudam junto. Não alterado: o painel de Key Vault (`e3`), em que uma comparação por prefixo também casa com "Não (access policy)" e "Não informado".
 - Workbook: Telemetria → cobertura de servidores Windows (Defender × Heartbeat × SecurityEvent × Event) lê a `DeviceInfo` por `union isfuzzy=true`, como as outras tabelas do painel, e não falha mais quando o workspace não tem a tabela `DeviceInfo`; a linha de estado passa a dizer "DeviceInfo não encontrada ou sem permissão". Com a tabela presente, o resultado é o mesmo.
 - Workbook: Visão geral → Ambiente mostra a legenda dos cenários A/B/C (A = Defender CSPM e Defender for Servers ligados · B = algum plano pago, mas não os dois · C = nenhum plano pago), uma nota de Orientações com as páginas do Microsoft Learn (o Foundational CSPM é gratuito; o Defender CSPM acrescenta análise de caminho de ataque e priorização de risco; o Defender for Servers inclui o Defender for Endpoint e alertas de segurança) e um ícone distinto por cenário. O cenário não é nota de segurança.
@@ -18,8 +17,9 @@
 - Guias: como obter os IDs do locatário, do grupo de gerenciamento, das assinaturas e do workspace com Az PowerShell somente leitura; exemplo de cobertura máxima com `-SelectionVariants 5`; a legenda A/B/C em Interpretação.
 - Exportador 1.0.4: aceita os templates 1.0.4 e mantém os pares publicados 1.0.3 e 1.0.2; `-Release` usa 1.0.4 por padrão; o `-PrepareExcel` aceita ZIPs 1.0.4. Nenhum parâmetro ou estado novo.
 
-## 1.0.3 — Reference model, findable navigation and honest states / Modelo de referência, navegação encontrável e estados honestos
+## 1.0.3 — 2026-12-19
 
+- **Reference model, findable navigation and honest states**
 - Workbook: one reference model replaces the scattered reference lists: **CAF / Azure landing zones** (where a control applies and who operates it), **Zero Trust / Security Adoption Framework** (what to protect and why; DevSecOps and SecOps are SAF disciplines, not technology pillars) and the **Microsoft cloud security benchmark** (which control, only with a direct correspondence; never a compliance score). Compact with Guidance Off in Overview → References and in the Visibility map; per-tab mapping and details with Guidance On; one short mapping line at the end of each tab. Shared-responsibility link, legal/upstream notice and the independent-project notice kept. Redundant document lists and repeated "Open the sources" blocks removed (one copy stays in References).
 - Workbook: navigation. Overview → Visibility map lists "What do you want to check?" with Tab → Section paths (text paths). Telemetry → **Activity log** labels its three sources (Azure Activity Log via ARM, live · workspace events `AzureActivity` · Resource Graph change history) and keeps the "(todos)/(all) vs resource group" caption visible. Governance → **Recommendations and benchmark (Defender)**. Workloads → Defender coverage shows an always-visible AKS caption; the current × ideal detail is AKS only. MCSB shows the selected family in an always-visible caption.
 - Workbook: Overview gains a **Visibility map** section (each source with its effective read scope and what the workbook can surface). The search help states that Excel/download exports only the current panel result, with its filters and limits, and that the exporter's `-Full` does not bypass service limits or extend coverage.
@@ -48,9 +48,7 @@
 - Docs: "Running with fewer interruptions" in the README; the Copilot prompt maps throttled, transport-error and partial results to Not verified / Partial (never zero) and the not-applicable states to Not applicable.
 - Docs: Copilot prompt uses the reference model (ALZ area, Zero Trust pillar, MCSB family only when direct), requires IdItem, ArquivoOrigem, evidence, effective scope and state, separates reconciliation from coverage, and uses the states Read / No rows observed / Not verified / Partial / Not applicable; a missing item is "Not observed in this collection".
 - Docs: both guides follow one structure (what the workbook answers, guided path, requirements and permissions, import, interpretation, validation, official documentation, limits) with export, Excel, Copilot and the comparison with the previous collection as optional steps; the method (CAF Secure posture sustainment) is stated at the top; each guide has the Deploy buttons for both languages and lists both ARM templates and the comparison helper; permissions, effects of each step and costs cite Microsoft Learn (checked 2026-12-19); the common notice separates AI in the authoring from the optional Copilot in Excel step (a draft that needs human review); the guides record that both ARM templates deployed successfully in a test resource group; the lab screenshots state which labels differ in v1.0.3.
-
----
-
+- **Português:** **Modelo de referência, navegação encontrável e estados honestos**
 - Workbook: um modelo de referência único substitui as listas espalhadas: **CAF / zonas de destino do Azure** (onde o controle se aplica e quem opera), **Zero Trust / Security Adoption Framework** (o que proteger e por quê; DevSecOps e SecOps são disciplinas do SAF, não pilares de tecnologia) e **Microsoft cloud security benchmark** (qual controle, só com correspondência direta; nunca pontuação de conformidade). Compacto com Orientações Off em Visão geral → Referências e no Mapa de visibilidade; mapa por aba e detalhes com Orientações On; uma linha curta de mapeamento no fim de cada aba. Mantidos o link de responsabilidade compartilhada, o aviso legal e de origem e o aviso de projeto independente. Removidas listas de documentos redundantes e blocos “Abrir as fontes” repetidos (uma cópia fica em Referências).
 - Workbook: navegação. Visão geral → Mapa de visibilidade lista “O que você quer verificar?” com caminhos Aba → Seção (caminhos em texto). Telemetria → **Log de atividades** rotula as três fontes (Log de atividades do Azure via ARM, ao vivo · eventos no workspace `AzureActivity` · histórico de alterações do Resource Graph) e mantém visível a legenda “(todos) × grupo de recursos”. Governança → **Recomendações e benchmark (Defender)**. Cargas de trabalho → Cobertura do Defender mostra legenda AKS sempre visível; o detalhe atual × ideal vale só para AKS. O MCSB mostra a família selecionada numa legenda sempre visível.
 - Workbook: a Visão geral ganha a seção **Mapa de visibilidade** (cada fonte com o escopo efetivo de leitura e o que o workbook pode mostrar). A ajuda de busca diz que o Excel/download exporta só o resultado do painel atual, com os filtros e limites dele, e que o `-Full` do exportador não contorna limites do serviço nem amplia a cobertura.
@@ -80,8 +78,9 @@
 - Documentação: o prompt do Copilot usa o modelo de referência (área ALZ, pilar Zero Trust, família MCSB só quando direta), exige IdItem, ArquivoOrigem, evidência, escopo efetivo e estado, separa reconciliação de cobertura e usa os estados Lido / Sem linhas observadas / Não verificado / Parcial / Não aplicável; item que sumiu é “Não observado nesta coleta”.
 - Documentação: os dois guias seguem uma estrutura única (o que o workbook responde, caminho guiado, requisitos e permissões, importação, interpretação, validação, documentação oficial, limites), com exportação, Excel, Copilot e comparação com a coleta anterior como etapas opcionais; o método (sustentação de postura do CAF Secure) aparece no topo; cada guia traz os botões Implantar dos dois idiomas e lista os dois templates ARM e o auxiliar de comparação; permissões, efeitos de cada etapa e custos citam o Microsoft Learn (conferido em 19/12/2026); o aviso comum separa a IA na elaboração da etapa opcional do Copilot no Excel (rascunho que exige revisão humana); os guias registram que os dois templates ARM foram implantados com sucesso num grupo de recursos de teste; as capturas do laboratório informam quais rótulos diferem na v1.0.3.
 
-## 1.0.2 — Portal tabs and table standard / Abas do portal e padrão de tabelas
+## 1.0.2 — 2026-12-18
 
+- **Portal tabs and table standard**
 - Workbook: tabs and sections use the portal tab style. Guidance Off shows one sentence per tab; the positioning boxes, the questions table and the detailed panel notes appear with Guidance On. The selected-scope panel was removed (the top selectors already show the scope).
 - Workbook: table standard across all 351 panels: dates formatted, lists shown as text, native Defender, Advisor and Entra severity with the portal colors, public network access, Service Health level, states and totals with icons. Short titles without "up to 1,000 rows"; Service Health titles without HTML entities. Same sources, scopes and filters.
 - Workbook: unreachable highlight rules removed; the saved size dropped about 5% and stays below the 2 MB workbook limit.
@@ -89,9 +88,7 @@
 - Docs: illustrative screens replaced by real lab captures with identifiers hidden and descriptive alt text; portal dark-theme tip.
 - Docs: Copilot prompt aligned with the export values: every row gets one routing (Exemptions, Plans and Guardrails included), Configuration split by Leitura, tracking uses the source Status/Responsavel/DataConclusao columns.
 - Workbook: Plano reading labels shown in Portuguese in the PT-BR template; indicator values in the EN-US template use "of" instead of "de".
-
----
-
+- **Português:** **Abas do portal e padrão de tabelas**
 - Workbook: abas e seções no estilo de abas do portal. Orientações Off mostra uma frase por aba; as caixas de posicionamento, a tabela de perguntas e as notas detalhadas dos painéis aparecem com Orientações On. O painel de escopo selecionado foi removido (os seletores do topo já mostram o escopo).
 - Workbook: padrão de tabelas nos 351 painéis: datas formatadas, listas exibidas como texto, severidade nativa do Defender, Advisor e Entra com as cores do portal, acesso de rede público, nível do Service Health, estados e totais com ícones. Títulos curtos sem "até 1.000 linhas"; títulos do Service Health sem entidades HTML. Mesmas fontes, escopos e filtros.
 - Workbook: regras de destaque inalcançáveis removidas; o tamanho salvo caiu cerca de 5% e fica abaixo do limite de 2 MB do workbook.
@@ -100,17 +97,16 @@
 - Documentação: prompt do Copilot alinhado aos valores do export: toda linha recebe um encaminhamento (inclusive Isenções, Planos e Guardrails), Configuração separada pela Leitura, acompanhamento nas colunas de origem Status/Responsavel/DataConclusao.
 - Workbook: rótulos de Leitura do Plano em português no template PT-BR; valores dos indicadores no template EN-US usam "of" em vez de "de".
 
-## 1.0.1 — Complete export and native-signal ordering / Exportação completa e ordenação pelo sinal nativo
+## 1.0.1 — 2026-12-18
 
+- **Complete export and native-signal ordering**
 - Exporter: `-Full` drops the workbook grid cap (final `| take 1000`) in Resource Graph and Logs queries and pages Resource Graph to the end; the manifest notes record it. In v1.0.0, Defender, Advisor, Policy and Configuration could stop at 1,000 rows.
 - Exporter: Resource Graph quota headers are honored; HTTP 429/503 retried up to 5 times with `Retry-After`; default request budget 5000 with `-Full`.
 - Excel preparation: new `Origem_Resumo` sheet with each Plan source's total, to check completeness. v1.0.0 ZIPs remain accepted.
 - Workbook: Plan grids ordered by reading and native signal before the 1,000-row cap (Defender severity, Advisor impact; RBAC and Configuration by the export criterion). Overview shows what the workbook is and does not replace. Wording uses each source's native signal, not a common severity. Guardrails static query copy synced with the grid query.
 - Docs: positioning at the top of both READMEs, "How to interpret the results" section, revised Copilot prompt with completeness check and fixed routing rules.
 - Excel preparation: `-ValidateOnly` warns instead of failing when the target Excel file already exists.
-
----
-
+- **Português:** **Exportação completa e ordenação pelo sinal nativo**
 - Exportador: `-Full` remove o limite da grade do workbook (`| take 1000` final) nas consultas de Resource Graph e Logs e pagina o Resource Graph até o fim; as notas do manifest registram isso. Na v1.0.0, Defender, Advisor, Policy e Configuração podiam parar em 1.000 linhas.
 - Exportador: respeita os cabeçalhos de cota do Resource Graph; repete HTTP 429/503 até 5 vezes com `Retry-After`; orçamento padrão de 5000 requisições com `-Full`.
 - Preparação do Excel: nova planilha `Origem_Resumo` com o total de cada fonte do Plano, para conferir a completude. ZIPs da v1.0.0 continuam aceitos.
@@ -118,12 +114,11 @@
 - Documentação: posicionamento no topo dos dois READMEs, seção "Como interpretar os resultados", prompt do Copilot revisado (conferência de completude e regras fixas de encaminhamento).
 - Preparação do Excel: `-ValidateOnly` avisa, em vez de falhar, quando o Excel de destino já existe.
 
-## 1.0.0 — Initial public release / Versão pública inicial
+## 1.0.0 — 2026-12-17
 
+- **Initial public release**
 - Azure Monitor Workbook templates in English and Brazilian Portuguese for read-only security posture and exposure reviews.
 - Optional PowerShell exporter and offline Excel preparation; usage guides and an Excel Copilot prompt in both languages.
-
----
-
+- **Português:** **Versão pública inicial**
 - Templates do Azure Monitor Workbook em inglês e português do Brasil para revisão de postura de segurança e exposição em modo somente leitura.
 - Exportador PowerShell e preparação offline do Excel opcionais; guias de uso e prompt do Copilot no Excel nos dois idiomas.
