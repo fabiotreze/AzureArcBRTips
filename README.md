@@ -27,8 +27,8 @@ Projetos ordenados pela última revisão, da mais recente para a mais antiga. **
 
 | Recurso | O que ajuda a revisar | Observação | Criado em | Última revisão |
 |---|---|---|---|---|
-| 🔄 [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. | 2026-10-25 | [2026-12-20](workbooks/arc-agent-support/CHANGELOG.md) |
 | 🛡️ [Postura de segurança e exposição](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. | 2026-12-17 | [2026-12-20](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
+| 🔄 [Arc Agent Support Workbook](workbooks/arc-agent-support/README.pt-BR.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. | 2026-10-25 | [2026-12-20](workbooks/arc-agent-support/CHANGELOG.md) |
 | 💳 [Prontidão PAYG do SQL Server habilitado pelo Azure Arc](workbooks/arc-sql-payg-readiness/README.pt-BR.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. | 2026-11-02 | [2026-12-19](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
 | 🔗 [Reconciliação de recursos SQL no Azure Arc](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. | 2026-11-07 | [2026-12-19](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 
