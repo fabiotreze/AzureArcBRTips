@@ -6,11 +6,11 @@
 >
 > **Scope:** findings are evidence to check at the source; no data does not prove no exposure, and the results do not certify security or compliance.
 
-**Current version: 1.0.3** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource without changing the assessed resources ([permissions](#requirements-and-permissions)).
+**Current version: 1.0.4** · **Languages:** English / Português · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource without changing the assessed resources ([permissions](#requirements-and-permissions)).
 
-[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json)
+[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-en-us.json)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.4-en-us-azuredeploy.json)
 
 Azure Monitor workbook for reviewing security posture and exposure across selected subscriptions and, optionally, one Log Analytics workspace. The workbook runs predefined, read-only queries. An optional PowerShell exporter collects the same data into local files, prepares a text-only Excel file offline and supports an optional verification plan drafted with Copilot in Excel.
 
@@ -20,12 +20,12 @@ Azure Monitor workbook for reviewing security posture and exposure across select
 
 | File | Purpose |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json) | Workbook template, English (US) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
-| [`azure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json) | ARM template for the English (US) button; embeds the EN-US JSON unchanged |
-| [`azure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json) | ARM template for the Portuguese (Brazil) button; embeds the PT-BR JSON unchanged |
-| [`Export-AzureWorkbookData-v1.0.3.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.3.ps1) | Optional read-only exporter and offline Excel preparation |
-| [`New-ComparisonWorkbook-v1.0.3.ps1`](../../scripts/New-ComparisonWorkbook-v1.0.3.ps1) | Optional local helper that adds the previous collection to a new Excel file for the comparison step |
+| [`azure-security-posture-and-exposure-workbook-v1.0.4-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-en-us.json) | Workbook template, English (US) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.4-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-pt-br.json) | Workbook template, Portuguese (Brazil); same queries, panels and scope |
+| [`azure-security-posture-and-exposure-v1.0.4-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.4-en-us-azuredeploy.json) | ARM template for the English (US) button; embeds the EN-US JSON unchanged |
+| [`azure-security-posture-and-exposure-v1.0.4-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.4-pt-br-azuredeploy.json) | ARM template for the Portuguese (Brazil) button; embeds the PT-BR JSON unchanged |
+| [`Export-AzureWorkbookData-v1.0.4.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.4.ps1) | Optional read-only exporter and offline Excel preparation |
+| [`New-ComparisonWorkbook-v1.0.4.ps1`](../../scripts/New-ComparisonWorkbook-v1.0.4.ps1) | Optional local helper that adds the previous collection to a new Excel file for the comparison step |
 | `README.md`, `README.pt-BR.md`, [`CHANGELOG.md`](CHANGELOG.md), `media/` | This guide, the version history and lab screenshots |
 
 Earlier versions remain in the Git history and in the [changelog](CHANGELOG.md).
@@ -98,7 +98,7 @@ Use least privilege. A user sees only what their roles allow; missing permission
 | Exporter `-Execute` | Sends only read requests to Azure and writes CSV, JSON, `manifest.json`, `status.json`, `summary.csv`, `rerun-incompletos.txt` and, with `-Zip`, `workbook-export.zip` to `-OutputDirectory`. |
 | `-PrepareExcel -ValidateOnly` | Reads the ZIP. Writes nothing. |
 | `-PrepareExcel` | Reads the ZIP and writes one new local `.xlsx`. Never overwrites a file. |
-| `New-ComparisonWorkbook-v1.0.3.ps1` | Reads the two `.xlsx` files (A read-only, B only copied) and writes one new local `comparacao-<timestamp>.xlsx` next to B. Nothing is sent to Azure. |
+| `New-ComparisonWorkbook-v1.0.4.ps1` | Reads the two `.xlsx` files (A read-only, B only copied) and writes one new local `comparacao-<timestamp>.xlsx` next to B. Nothing is sent to Azure. |
 | Copilot in Excel | Edits the Excel file you open (new sheets). It does not change Azure. Saved changes are visible to anyone with access to the file. |
 
 **Costs.** Resource Graph is a free, throttled service ([overview](https://learn.microsoft.com/en-us/azure/governance/resource-graph/overview#throttling)). Azure Monitor does not charge for log queries except for Basic and Auxiliary logs and data in long-term retention, which are billed per GB scanned; it charges for retrieving metrics through the REST API ([Azure Monitor cost and usage](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/cost-usage); [Logs cost](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/cost-logs)). The workbook and the exporter read three metrics items. Copilot in Excel requires its own license. Check current pricing for your environment before running.
@@ -118,6 +118,7 @@ Some panels depend on tables, solutions or roles that may not exist in your envi
 - **Each source has its own signal.** Defender severity, Advisor impact and Policy state/effect are not the same scale. Advisor impact is not severity. Do not add up or equate scores from different sources.
 - **States.** *Read* = the source answered; *No rows observed* = a successful read with no matches (not proof of absence); *Not verified* = no workspace, denied, failed, blocked or a result that cannot tell a missing table from no data; *Partial* = incomplete source result; *Not applicable* = the panel is hidden in this state, the selection is a combination the workbook does not show, or the selection source has no selectable row (for example no AKS cluster); *Not collected in this run* (exporter `skipped-filtered`) = the unit was outside that run's `-Include`/`-Kind` filter (for example the `rerun-incompletos.txt` re-run), not a failure or a zero. A throttled (HTTP 429), failed or partial read is *Not verified* or *Partial*, never zero. Unknown properties are shown as *Not determined*, never as on or off.
 - **Current snapshot.** Inventory reflects the time of the query, not a historical series.
+- **Scenario A/B/C** (Overview → Environment): A = Defender CSPM and Defender for Servers on; B = some paid Defender plan, but not both; C = no paid plan (free Foundational CSPM only). It shows which Defender signals can exist, not a security score: in C, no attack paths, risk prioritization or server alerts means the source is not enabled ([CSPM plans](https://learn.microsoft.com/en-us/azure/defender-for-cloud/concept-cloud-security-posture-management) · [Defender for Servers](https://learn.microsoft.com/en-us/azure/defender-for-cloud/defender-for-servers-overview)).
 - **Backup** shows OK only when backup jobs were observed in the window; otherwise "No jobs observed in scope and period". Resource Graph keeps about 14 days of jobs; zero in one source is not "no backups".
 - **AI cost "Previous month"** uses an explicit Custom range (first to last day of the previous month, UTC); current month and current week use the Cost Management presets.
 - **Microsoft Graph** shows "/content GET 2xx requests": observed HTTP requests, not proof of a completed download. **Microsoft 365** file activity is limited to SharePoint and OneDrive.
@@ -126,7 +127,7 @@ Some panels depend on tables, solutions or roles that may not exist in your envi
 - **Service Health** follows Microsoft's [Resource Graph samples](https://learn.microsoft.com/en-us/azure/service-health/resource-graph-samples): advisories and planned maintenance count as active while their end time (`ImpactMitigationTime`) is in the future; service issues while `Status` is `Active`. For health advisories the end time is the advisory's end, not a retirement date (see Service retirements from Advisor). Emerging issues are not tied to subscriptions and are not in Resource Graph, so an empty list does not rule them out.
 - **Resource Graph freshness:** Resource Graph is eventually consistent; confirm with the resource provider before any irreversible action ([query strategy](https://learn.microsoft.com/en-us/azure/governance/resource-graph/choose-query-strategy)).
 
-**Lab screenshots.** Real portal captures from a lab environment with identifiers hidden. They were taken during v1.0.2 pre-release testing, so some labels differ from v1.0.3: the English indicator values read "de" where v1.0.3 shows "of", and the Portuguese Plan screen shows English source names and the reading "Observed" where v1.0.3 shows Portuguese labels. Lab counts are examples, not benchmarks.
+**Lab screenshots.** Real portal captures from a lab environment with identifiers hidden. They were taken during v1.0.2 pre-release testing, so some labels differ from the current version: the English indicator values read "de" where the current version shows "of", and the Portuguese Plan screen shows English source names and the reading "Observed" where the current version shows Portuguese labels. Lab counts are examples, not benchmarks.
 
 ![Overview, Key indicators: a table with Indicator, Value, Source and Availability; for example "Resources without an owner tag: 200 de 204" and "Workspaces with retention below 90 days: 4 de 4".](media/asp-indicators-en-us.png)
 
@@ -136,10 +137,10 @@ Some panels depend on tables, solutions or roles that may not exist in your envi
 
 **Validate the package before use.**
 
-- Review the JSON, ARM templates and script before running them. Each ARM template embeds the JSON of its language unchanged; `-Execute` accepts only the reviewed v1.0.3 templates (and the historical v1.0.2 pair), checked by SHA-256 (renamed copies are recognized). `-Release` defaults to `1.0.3`.
+- Review the JSON, ARM templates and script before running them. Each ARM template embeds the JSON of its language unchanged; `-Execute` accepts only the reviewed v1.0.4 templates (and the published v1.0.3 and v1.0.2 pairs), checked by SHA-256 (renamed copies are recognized). `-Release` defaults to `1.0.4`; `-Release 1.0.3` or `1.0.2` needs those JSON files next to the script or in `workbooks/` (or `-TemplatePath`).
 - Run the exporter self-test in both languages; it must end with `0 failed`.
 - Test outside production first, with the same language, subscriptions, workspace, period and selections when you compare the portal with an export.
-- Both v1.0.3 ARM templates (EN-US and PT-BR) were deployed successfully with Azure PowerShell in a test resource group, although the workbook resource is larger than the 1 MB per resource definition that Microsoft Learn recommends as a [best practice](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/best-practices#template-limits). Deploying through the buttons uses the same templates from GitHub.
+- Both ARM templates of v1.0.3 (EN-US and PT-BR; v1.0.4 keeps the same template structure) were deployed successfully with Azure PowerShell in a test resource group, although the workbook resource is larger than the 1 MB per resource definition that Microsoft Learn recommends as a [best practice](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/best-practices#template-limits). Deploying through the buttons uses the same templates from GitHub.
 
 **Validate each finding at its source.** The workbook and the export point to evidence; confirm it in the service that owns the signal (IAM at the scope; NSG › inbound rules › effective security rules on the NIC or subnet; Defender for Cloud › Recommendations; Policy › Compliance; Advisor › Recommendations) and in current Microsoft documentation before any change.
 
@@ -147,17 +148,41 @@ Some panels depend on tables, solutions or roles that may not exist in your envi
 
 Run the commands below from the repository root (the folder that contains `scripts/` and `workbooks/`). The script finds the templates in `workbooks/` automatically. If you download the files standalone, keep the script and both JSON files together in one folder; the script checks its own folder first. `-TemplatePath` still accepts an explicit file. The script does not sign in, prompt or change context, and sends only read requests.
 
+**How to get the IDs** (read-only Az PowerShell, after `Connect-AzAccount`):
+
+```powershell
+(Get-AzContext).Tenant.Id                                   # tenant ID
+Get-AzManagementGroup | Select-Object Name, DisplayName     # management group ID = Name; the Tenant root group ID is the tenant ID
+Get-AzSubscription -TenantId '<tenant-id>' | Select-Object Name, Id, State
+# Log Analytics workspace resource ID by name, across the tenant (module Az.ResourceGraph)
+Search-AzGraph -UseTenantScope -Query "resources | where type =~ 'microsoft.operationalinsights/workspaces' and name =~ '<workspace-name>' | project id"
+# Without Az.ResourceGraph: current subscription only (Set-AzContext -Subscription '<subscription-id>' changes only your local context)
+Get-AzResource -ResourceType 'Microsoft.OperationalInsights/workspaces' -Name '<workspace-name>' | Select-Object ResourceId
+```
+
+The root management group ID is the same value as the Microsoft Entra tenant ID ([management groups](https://learn.microsoft.com/en-us/azure/governance/management-groups/overview)).
+
 ```powershell
 Connect-AzAccount -Tenant '<tenant-id>'
 
 # Offline self-test (mock transport, no Azure calls)
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language en-us
 
 # Offline plan: inventory and predicted states, no Azure calls
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Language en-us -SubscriptionId '<subscription-id>' -WorkspaceResourceId '<workspace-resource-id>'
 
 # Complete read-only export to one private ZIP
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+  -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
+  -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
+  -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
+  -OutputDirectory '<new-private-folder>'
+```
+
+**Maximum coverage.** Add `-SelectionVariants 5` to the same command to also run the panels that depend on a selection (for example a cluster, an AI account or a subscription): the exporter picks up to five values from the selection source and labels those entries as variants (`parity = variant`), not as your workbook selection.
+
+```powershell
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Execute -Full -Zip -IncludeOnDemand -SelectionVariants 5 -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
@@ -166,7 +191,7 @@ Connect-AzAccount -Tenant '<tenant-id>'
 
 #### End-to-end flow
 
-1. **Self-test:** `./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language en-us` (and `pt-br`) must end with `0 failed`.
+1. **Self-test:** `./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language en-us` (and `pt-br`) must end with `0 failed`.
 2. **One export, with the workbook closed:** `-Execute -Full -Zip` with `-TenantId`, `-ManagementGroupId`, `-SubscriptionId`, `-WorkspaceResourceId` and `-Period` writes `workbook-export.zip` in `-OutputDirectory`.
 3. **Incomplete units:** run the command in `rerun-incompletos.txt` (next to the ZIP). It re-runs only `error-throttled`, `error-service`, `error-timeout` and `partial` units with `-Include`, in a separate `-rerun-` folder; other units show there as `skipped-filtered` (*Not collected in this run*), so keep the first ZIP for them. A `partial` whose only cause is a Log Analytics table the workspace does not have (`union isfuzzy` skipped it) is not re-run: re-running does not change the result.
 4. **Excel:** `-PrepareExcel -ValidateOnly -ZipPath <workbook-export.zip>` checks the ZIP on any OS without writing a file; `-PrepareExcel -ZipPath <workbook-export.zip>` (Windows with desktop Excel) writes `workbook-export-origens.xlsx` with `Origem_Execucao`, `Origem_Evidencias` and `Origem_Resumo`.
@@ -177,7 +202,7 @@ Connect-AzAccount -Tenant '<tenant-id>'
 
 #### Running with fewer interruptions
 
-1. **Self-test first:** `./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language en-us` (and `pt-br`) runs offline with a mock transport and must end with `0 failed`.
+1. **Self-test first:** `./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language en-us` (and `pt-br`) runs offline with a mock transport and must end with `0 failed`.
 2. **One main run, with the workbook closed.** The portal and the exporter draw on the same service quotas: Resource Graph counts queries per user in a time window ([throttling guidance](https://learn.microsoft.com/en-us/azure/governance/resource-graph/concepts/guidance-for-throttled-requests)); Azure Resource Manager uses token buckets per subscription and principal ([request limits and throttling](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/request-limits-and-throttling)); Logs and the Activity Log have per-user request limits ([Azure Monitor service limits](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/service-limits)); the Cost Management Query API throttles by query processing units with quotas per tenant ([rate limits](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/manage-automation)). Do not refresh the workbook, especially AI → Consumption and cost, while the exporter collects.
 3. **The exporter waits on throttling by itself.** Requests are sequential. HTTP 429/503 are retried at most 3 times after the wait the service asks for (`Retry-After`, `x-ms-user-quota-resets-after`, Cost Management `x-ms-ratelimit-microsoft.costmanagement-*-retry-after`); 400/401/403/404 are never retried; a transport error is retried once; each wait is capped at 120 s and a run spends at most 900 s in retry waits. Cost Management calls are spaced: at least 3 s apart, and 20 s apart for the same scope when the service returns no remaining-quota header. Microsoft documents the Query API quotas per tenant and the `x-ms-ratelimit-microsoft.costmanagement-qpu-*` headers ([rate limits](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/manage-automation)), not a per-call spacing: this spacing is an exporter heuristic, not a Microsoft value. A request still throttled after the retries is recorded as `error-throttled` (Not verified), never as zero.
 4. **Re-run only what is incomplete.** At the end of an `-Execute` run, `rerun-incompletos.txt` (next to the ZIP and inside it) has the exact command, with the same scope, period, language and options plus `-Include`, for the units that ended `error-throttled`, `error-service`, `error-timeout` or `partial`, and the selection sources and totals they need. `not-applicable-*` and `blocked-scope-widening` are not re-run, nor is a `partial` caused only by Log Analytics tables the workspace does not have. For Log Analytics, the reason says why: a missing table or column is named (`SEM0100`), and a `union isfuzzy` partial lists the tables it skipped (a coverage gap: the connector or solution is not enabled in that workspace).
@@ -202,8 +227,8 @@ Connect-AzAccount -Tenant '<tenant-id>'
 Runs without Azure sign-in or network and only reads the ZIP. Validate first on any OS; creating the `.xlsx` requires Windows with desktop Excel.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
 The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), has three text-only sheets:
@@ -212,7 +237,7 @@ The result, `workbook-export-origens.xlsx` next to the ZIP (or `-ExcelPath`), ha
 - `Origem_Evidencias`: every row of the nine Plan sources, with `ArquivoOrigem`;
 - `Origem_Resumo`: each Plan source's total rows in the environment, to check that the evidence is complete.
 
-Existing files are never overwritten. ZIPs from exporters 1.0.0, 1.0.1 and 1.0.2 are still accepted. For 1.0.3 ZIPs, `-PrepareExcel` removes the CSV neutralization prefix (and refuses values that are not in that form) before writing text-only cells, so the three sheets keep the raw values. The file is saved in automatic calculation mode; Copilot in Excel edits only workbooks whose Calculation Options are set to Automatic. In 1.0.0 runs, Defender, Advisor, Policy and Configuration may have stopped at 1,000 rows; `Origem_Resumo` shows the gap.
+Existing files are never overwritten. ZIPs from exporters 1.0.0, 1.0.1 and 1.0.2 are still accepted. For 1.0.3 and 1.0.4 ZIPs, `-PrepareExcel` removes the CSV neutralization prefix (and refuses values that are not in that form) before writing text-only cells, so the three sheets keep the raw values. The file is saved in automatic calculation mode; Copilot in Excel edits only workbooks whose Calculation Options are set to Automatic. In 1.0.0 runs, Defender, Advisor, Policy and Configuration may have stopped at 1,000 rows; `Origem_Resumo` shows the gap.
 
 ### Optional step 3 — verification plan with Copilot in Excel
 
@@ -221,7 +246,7 @@ Existing files are never overwritten. ZIPs from exporters 1.0.0, 1.0.1 and 1.0.2
 Open `workbook-export-origens.xlsx` in Excel with Copilot and use the prompt below. No manual import is needed: everything comes from the three source sheets. The result is a **draft**: review it with the owners and confirm each item at its official source before acting or sharing. Copilot in Excel may leave official references as text ("name — URL") instead of clickable links; copy the URL to open it. If Copilot does not finish (for example, it stays in "Thinking" without creating the sheets), stop it, open a new chat and send the prompt in two messages: first up to step 3, adding "Do only steps 1 to 3 now"; then "Now do steps 4 to 8 with the same rules".
 
 ````text
-Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Leitura holds the export keys "Observado" (observed), "Conferir" (review) and "Ver Defender" (see Defender); show them with that English meaning. Keep the sheet names above so the plan matches the Portuguese guide. The file comes from -PrepareExcel (exporter 1.0.3): values no longer carry the CSV formula-neutralization apostrophe; the raw evidence is the JSON in data/*.json inside the ZIP. Do not treat a leading apostrophe as data.
+Goal: create, in this same file, the sheets Comece_Aqui, Plano, Cobertura and Reconciliacao from Origem_Execucao, Origem_Evidencias and Origem_Resumo (a read-only export of the "Azure — Security Posture and Exposure" workbook). Do not change the source sheets. Use only the data in this file. Write in English and keep source values untranslated (for example "Assigned role: Owner", "Native Defender severity: High"). Leitura holds the export keys "Observado" (observed), "Conferir" (review) and "Ver Defender" (see Defender); show them with that English meaning. Keep the sheet names above so the plan matches the Portuguese guide. The file comes from -PrepareExcel (exporter 1.0.3 or later): values no longer carry the CSV formula-neutralization apostrophe; the raw evidence is the JSON in data/*.json inside the ZIP. Do not treat a leading apostrophe as data.
 
 The result is a verification checklist, not an assessment: it does not prove an incident, exploitation, impact, compliance or remediation. Every conclusion cites IdItem, ArquivoOrigem, the evidence (Evidencia or SinalFonte), the effective scope (Assinatura and Escopo/Recurso) and the query state; without them, write "Not verified". An item missing between runs is "Not observed in this collection", never "Fixed". Do not create a score, a common scale, waves, deadlines or priority across sources. Each source keeps its own native signal: Defender severity, Advisor impact (not severity), Policy state and effect.
 
@@ -300,7 +325,7 @@ Use this step after a new collection (B) to compare it with the previous one (A)
 2. Run the helper. It writes a new `comparacao-<timestamp>.xlsx` next to B: B's three source sheets plus A's as `Anterior_Execucao`, `Anterior_Evidencias` and `Anterior_Resumo`. A and B are not changed; the new file is saved in automatic calculation mode.
 
 ```powershell
-./scripts/New-ComparisonWorkbook-v1.0.3.ps1 -ExcelA '<A>/workbook-export-origens.xlsx' -ExcelB '<B>/workbook-export-origens.xlsx'
+./scripts/New-ComparisonWorkbook-v1.0.4.ps1 -ExcelA '<A>/workbook-export-origens.xlsx' -ExcelB '<B>/workbook-export-origens.xlsx'
 ```
 
 3. Save the new file in the location approved by your organization for that data (for example, its OneDrive), open it in Excel with Copilot and paste the same prompt from Step 3.

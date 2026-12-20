@@ -20,7 +20,7 @@
     Optional path of the new file. Default: comparacao-<yyyyMMdd-HHmmss>.xlsx in the folder of B. Must not exist.
 
 .EXAMPLE
-    ./scripts/New-ComparisonWorkbook-v1.0.3.ps1 -ExcelA .\coleta-A\workbook-export-origens.xlsx -ExcelB .\coleta-B\workbook-export-origens.xlsx
+    ./scripts/New-ComparisonWorkbook-v1.0.4.ps1 -ExcelA .\coleta-A\workbook-export-origens.xlsx -ExcelB .\coleta-B\workbook-export-origens.xlsx
 #>
 [CmdletBinding()]
 param(

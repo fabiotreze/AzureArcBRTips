@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.4 — English raw values, tolerant Windows coverage and scenario legend / Valores brutos em inglês, cobertura Windows tolerante e legenda dos cenários
+
+- Workbook (EN-US): Yes/No columns of 14 panels produce "No" instead of "Não" in the raw data, so CSV, JSON and Excel exports match what the portal shows. Comparisons on that value change with it. Not changed: the Key Vault panel (`e3`), where a prefix comparison also matches "Não (access policy)" and "Não informado".
+- Workbook: Telemetry → Windows server coverage (Defender × Heartbeat × SecurityEvent × Event) reads `DeviceInfo` through `union isfuzzy=true`, like the other tables of the panel, so it no longer fails when the workspace has no `DeviceInfo` table; the status row then says "DeviceInfo not found or no permission". Results are the same when the table exists.
+- Workbook: Overview → Environment shows a legend for scenarios A/B/C (A = Defender CSPM and Defender for Servers on · B = some paid plan, but not both · C = no paid plan), a Guidance note with the Microsoft Learn pages (Foundational CSPM is free; Defender CSPM adds attack path analysis and risk prioritization; Defender for Servers includes Defender for Endpoint and security alerts) and a distinct icon per scenario. The scenario is not a security score.
+- Workbook: Clickable rows marked with ▸ and a uniform title in every selectable grid (display only; queries and exported data unchanged).
+- Guides: how to get the tenant, management group, subscription and workspace IDs with read-only Az PowerShell; a maximum-coverage example with `-SelectionVariants 5`; the A/B/C legend in Interpretation.
+- Exporter 1.0.4: accepts the 1.0.4 templates and keeps the published 1.0.3 and 1.0.2 pairs; `-Release` defaults to 1.0.4; `-PrepareExcel` accepts 1.0.4 ZIPs. No new parameters or states.
+
+---
+
+- Workbook (EN-US): as colunas Sim/Não de 14 painéis produzem "No" em vez de "Não" nos dados brutos, então as exportações em CSV, JSON e Excel batem com o que o portal mostra. Comparações com esse valor mudam junto. Não alterado: o painel de Key Vault (`e3`), em que uma comparação por prefixo também casa com "Não (access policy)" e "Não informado".
+- Workbook: Telemetria → cobertura de servidores Windows (Defender × Heartbeat × SecurityEvent × Event) lê a `DeviceInfo` por `union isfuzzy=true`, como as outras tabelas do painel, e não falha mais quando o workspace não tem a tabela `DeviceInfo`; a linha de estado passa a dizer "DeviceInfo não encontrada ou sem permissão". Com a tabela presente, o resultado é o mesmo.
+- Workbook: Visão geral → Ambiente mostra a legenda dos cenários A/B/C (A = Defender CSPM e Defender for Servers ligados · B = algum plano pago, mas não os dois · C = nenhum plano pago), uma nota de Orientações com as páginas do Microsoft Learn (o Foundational CSPM é gratuito; o Defender CSPM acrescenta análise de caminho de ataque e priorização de risco; o Defender for Servers inclui o Defender for Endpoint e alertas de segurança) e um ícone distinto por cenário. O cenário não é nota de segurança.
+- Workbook: Linhas clicáveis marcadas com ▸ e título padronizado em todas as grades com seleção (só exibição; consultas e dados exportados inalterados).
+- Guias: como obter os IDs do locatário, do grupo de gerenciamento, das assinaturas e do workspace com Az PowerShell somente leitura; exemplo de cobertura máxima com `-SelectionVariants 5`; a legenda A/B/C em Interpretação.
+- Exportador 1.0.4: aceita os templates 1.0.4 e mantém os pares publicados 1.0.3 e 1.0.2; `-Release` usa 1.0.4 por padrão; o `-PrepareExcel` aceita ZIPs 1.0.4. Nenhum parâmetro ou estado novo.
+
 ## 1.0.3 — Reference model, findable navigation and honest states / Modelo de referência, navegação encontrável e estados honestos
 
 - Workbook: one reference model replaces the scattered reference lists: **CAF / Azure landing zones** (where a control applies and who operates it), **Zero Trust / Security Adoption Framework** (what to protect and why; DevSecOps and SecOps are SAF disciplines, not technology pillars) and the **Microsoft cloud security benchmark** (which control, only with a direct correspondence; never a compliance score). Compact with Guidance Off in Overview → References and in the Visibility map; per-tab mapping and details with Guidance On; one short mapping line at the end of each tab. Shared-responsibility link, legal/upstream notice and the independent-project notice kept. Redundant document lists and repeated "Open the sources" blocks removed (one copy stays in References).
