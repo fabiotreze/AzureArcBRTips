@@ -6,11 +6,11 @@
 >
 > **Escopo:** os achados são evidências para conferir na fonte; ausência de dados não prova ausência de exposição, e os resultados não certificam segurança nem conformidade.
 
-**Versão atual: 1.0.5** · **Idiomas:** English / Português · **Modo:** consultas somente leitura dos recursos avaliados. Implantar ou salvar cria ou atualiza um recurso de workbook; as consultas consomem cotas do Resource Graph, do Log Analytics e do Cost Management, e os arquivos exportados podem conter dados sensíveis ([permissões](#requisitos-e-permissões)).
+**Versão atual: 1.0.6** · **Idiomas:** English / Português · **Modo:** consultas somente leitura dos recursos avaliados. Implantar ou salvar cria ou atualiza um recurso de workbook; as consultas consomem cotas do Resource Graph, do Log Analytics e do Cost Management, e os arquivos exportados podem conter dados sensíveis ([permissões](#requisitos-e-permissões)).
 
-[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.5-compact-pt-br.json)
+[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.6-compact-pt-br.json)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.5-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.6-pt-br-azuredeploy.json)
 
 Workbook do Azure Monitor que reúne, com consultas predefinidas somente leitura, os sinais de postura e exposição das assinaturas selecionadas e, opcionalmente, de um workspace do Log Analytics. **Método:** fluxo operacional próprio, inspirado em orientações da Microsoft (não são etapas oficiais): coletar evidências disponíveis → revisar cobertura, limites e recomendações das fontes → encaminhar aos responsáveis para análise e decisão → reavaliar quando apropriado (sem comparação automática). A [metodologia Secure do Cloud Adoption Framework](https://learn.microsoft.com/pt-br/azure/cloud-adoption-framework/secure/overview) recomenda avaliação recorrente, remediação priorizada e relatórios baseados em evidências; o workbook, o exportador e o Copilot não implementam integralmente o CAF, o Zero Trust nem o Microsoft cloud security benchmark, não calculam risco e não certificam conformidade.
 
@@ -18,11 +18,11 @@ Workbook do Azure Monitor que reúne, com consultas predefinidas somente leitura
 
 | Arquivo | Finalidade |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.5-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.5-compact-pt-br.json) | Workbook PT-BR |
-| [`azure-security-posture-and-exposure-workbook-v1.0.5-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.5-compact-en-us.json) | Workbook EN-US (mesmas consultas) |
-| [`azure-security-posture-and-exposure-v1.0.5-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.5-pt-br-azuredeploy.json) | Template ARM do botão PT-BR |
-| [`azure-security-posture-and-exposure-v1.0.5-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.5-en-us-azuredeploy.json) | Template ARM do botão EN-US |
-| [`Export-AzureWorkbookData-v1.0.5.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.5.ps1) | Exportador somente leitura e preparação do Excel |
+| [`azure-security-posture-and-exposure-workbook-v1.0.6-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.6-compact-pt-br.json) | Workbook PT-BR |
+| [`azure-security-posture-and-exposure-workbook-v1.0.6-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.6-compact-en-us.json) | Workbook EN-US (mesmas consultas) |
+| [`azure-security-posture-and-exposure-v1.0.6-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.6-pt-br-azuredeploy.json) | Template ARM do botão PT-BR |
+| [`azure-security-posture-and-exposure-v1.0.6-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.6-en-us-azuredeploy.json) | Template ARM do botão EN-US |
+| [`Export-AzureWorkbookData-v1.0.6.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.6.ps1) | Exportador somente leitura e preparação do Excel |
 
 Histórico: [changelog](CHANGELOG.md).
 
@@ -100,9 +100,9 @@ Get-AzResource -ResourceType 'Microsoft.OperationalInsights/workspaces' -Name '<
 **O que faz:** autoteste offline e uma coleta com `-Full` (sem os limites do exportador), só com leituras. Feche o workbook no portal durante a coleta.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.5.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.6.ps1 -SelfTest -Language pt-br
 
-./scripts/Export-AzureWorkbookData-v1.0.5.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.6.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
@@ -120,8 +120,8 @@ Get-AzResource -ResourceType 'Microsoft.OperationalInsights/workspaces' -Name '<
 **O que faz:** valida o ZIP (qualquer sistema) e grava um Excel só com texto (Windows com Excel desktop).
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.5.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.5.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.6.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.6.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
 ```
 
 **O que você obtém:** `workbook-export-origens.xlsx` ao lado do ZIP, com `Origem_Execucao` (linhas do `summary.csv`), `Origem_Evidencias` (nove fontes do Plano) e `Origem_Resumo` (total por fonte).
