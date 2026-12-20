@@ -6,11 +6,11 @@
 >
 > **Escopo:** os achados são evidências para conferir na fonte; ausência de dados não prova ausência de exposição, e os resultados não certificam segurança nem conformidade.
 
-**Versão atual: 1.0.3** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar os recursos avaliados ([permissões](#requisitos-e-permissões)).
+**Versão atual: 1.0.4** · **Idiomas:** English / Português · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook, sem alterar os recursos avaliados ([permissões](#requisitos-e-permissões)).
 
-[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json)
+[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-pt-br.json)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.4-pt-br-azuredeploy.json)
 
 Workbook do Azure Monitor para revisar a postura de segurança e a exposição nas assinaturas selecionadas e, opcionalmente, em um workspace do Log Analytics. O workbook executa consultas predefinidas, somente leitura. Um exportador PowerShell opcional coleta os mesmos dados em arquivos locais, prepara offline um arquivo Excel só com texto e apoia um roteiro de verificação opcional rascunhado com o Copilot no Excel.
 
@@ -20,12 +20,12 @@ Workbook do Azure Monitor para revisar a postura de segurança e a exposição n
 
 | Arquivo | Finalidade |
 |---|---|
-| [`azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-pt-br.json) | Template do workbook, português (Brasil) |
-| [`azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.3-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
-| [`azure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.3-pt-br-azuredeploy.json) | Template ARM do botão em português (Brasil); contém o JSON PT-BR sem alteração |
-| [`azure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.3-en-us-azuredeploy.json) | Template ARM do botão em inglês (EUA); contém o JSON EN-US sem alteração |
-| [`Export-AzureWorkbookData-v1.0.3.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.3.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
-| [`New-ComparisonWorkbook-v1.0.3.ps1`](../../scripts/New-ComparisonWorkbook-v1.0.3.ps1) | Auxiliar local opcional que acrescenta a coleta anterior a um novo arquivo Excel para a etapa de comparação |
+| [`azure-security-posture-and-exposure-workbook-v1.0.4-compact-pt-br.json`](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-pt-br.json) | Template do workbook, português (Brasil) |
+| [`azure-security-posture-and-exposure-workbook-v1.0.4-compact-en-us.json`](../azure-security-posture-and-exposure-workbook-v1.0.4-compact-en-us.json) | Template do workbook, inglês (EUA); mesmas consultas, painéis e escopo |
+| [`azure-security-posture-and-exposure-v1.0.4-pt-br-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.4-pt-br-azuredeploy.json) | Template ARM do botão em português (Brasil); contém o JSON PT-BR sem alteração |
+| [`azure-security-posture-and-exposure-v1.0.4-en-us-azuredeploy.json`](../../templates/azure-security-posture-and-exposure-v1.0.4-en-us-azuredeploy.json) | Template ARM do botão em inglês (EUA); contém o JSON EN-US sem alteração |
+| [`Export-AzureWorkbookData-v1.0.4.ps1`](../../scripts/Export-AzureWorkbookData-v1.0.4.ps1) | Exportador opcional somente leitura e preparação offline do Excel |
+| [`New-ComparisonWorkbook-v1.0.4.ps1`](../../scripts/New-ComparisonWorkbook-v1.0.4.ps1) | Auxiliar local opcional que acrescenta a coleta anterior a um novo arquivo Excel para a etapa de comparação |
 | `README.md`, `README.pt-BR.md`, [`CHANGELOG.md`](CHANGELOG.md), `media/` | Este guia, o histórico de versões e as capturas do laboratório |
 
 As versões anteriores continuam no histórico do Git e no [changelog](CHANGELOG.md).
@@ -98,7 +98,7 @@ Use o menor privilégio. Cada pessoa vê só o que as próprias funções permit
 | `-Execute` do exportador | Envia só requisições de leitura ao Azure e grava CSV, JSON, `manifest.json`, `status.json`, `summary.csv`, `rerun-incompletos.txt` e, com `-Zip`, `workbook-export.zip` em `-OutputDirectory`. |
 | `-PrepareExcel -ValidateOnly` | Lê o ZIP. Não grava nada. |
 | `-PrepareExcel` | Lê o ZIP e grava um novo `.xlsx` local. Nunca sobrescreve arquivos. |
-| `New-ComparisonWorkbook-v1.0.3.ps1` | Lê os dois `.xlsx` (A só leitura, B só copiado) e grava um novo `comparacao-<data-hora>.xlsx` local ao lado de B. Nada é enviado ao Azure. |
+| `New-ComparisonWorkbook-v1.0.4.ps1` | Lê os dois `.xlsx` (A só leitura, B só copiado) e grava um novo `comparacao-<data-hora>.xlsx` local ao lado de B. Nada é enviado ao Azure. |
 | Copilot no Excel | Edita o arquivo Excel que você abrir (novas planilhas). Não altera o Azure. Alterações salvas ficam visíveis para quem tem acesso ao arquivo. |
 
 **Custos.** O Resource Graph é um serviço gratuito, com limitação de requisições ([visão geral](https://learn.microsoft.com/pt-br/azure/governance/resource-graph/overview#throttling)). O Azure Monitor não cobra consultas de logs, exceto em logs Basic e Auxiliary e em dados em retenção de longo prazo, cobrados por GB examinado; e cobra a recuperação de métricas pela API REST ([custo e uso do Azure Monitor](https://learn.microsoft.com/pt-br/azure/azure-monitor/fundamentals/cost-usage); [custo dos Logs](https://learn.microsoft.com/pt-br/azure/azure-monitor/logs/cost-logs)). O workbook e o exportador leem três itens de métricas. O Copilot no Excel exige licença própria. Confira os preços atuais para o seu ambiente antes de executar.
@@ -118,6 +118,7 @@ Alguns painéis dependem de tabelas, soluções ou funções que podem não exis
 - **Cada fonte tem o próprio sinal.** Severidade do Defender, impacto do Advisor e estado/efeito do Policy não são a mesma escala. Impacto do Advisor não é severidade. Não some nem equipare pontuações de fontes diferentes.
 - **Estados.** *Lido* = a fonte respondeu; *Sem linhas observadas* = leitura bem-sucedida sem correspondências (não prova ausência); *Não verificado* = sem workspace, negado, falhou, bloqueado ou resultado que não distingue tabela ausente de falta de dados; *Parcial* = resultado incompleto da fonte; *Não aplicável* = painel oculto neste estado, seleção que o workbook não mostra ou fonte de seleção sem linha selecionável (por exemplo, nenhum cluster AKS); *Não coletado nesta execução* (`skipped-filtered` do exportador) = a unidade ficou fora do filtro `-Include`/`-Kind` dessa execução (por exemplo, a reexecução do `rerun-incompletos.txt`), não é falha nem zero. Leitura com limitação (HTTP 429), falha ou parcial é *Não verificado* ou *Parcial*, nunca zero. Propriedade desconhecida aparece como *Não determinado*, nunca como ligada ou desligada.
 - **Retrato atual.** O inventário reflete o momento da consulta, não uma série histórica.
+- **Cenário A/B/C** (Visão geral → Ambiente): A = Defender CSPM e Defender for Servers ligados; B = algum plano pago do Defender, mas não os dois; C = nenhum plano pago (só o Foundational CSPM gratuito). Mostra quais sinais do Defender podem existir, não é nota de segurança: em C, não ver caminhos de ataque, priorização de risco ou alertas de servidores significa que a fonte não está habilitada ([planos de CSPM](https://learn.microsoft.com/pt-br/azure/defender-for-cloud/concept-cloud-security-posture-management) · [Defender for Servers](https://learn.microsoft.com/pt-br/azure/defender-for-cloud/defender-for-servers-overview)).
 - **Backup** só mostra OK quando há jobs observados na janela; caso contrário, "Sem jobs observados no escopo e período". O Resource Graph guarda cerca de 14 dias de jobs; zero numa fonte não é "sem backup".
 - **Custo de IA "Mês anterior"** usa um intervalo Custom explícito (do primeiro ao último dia do mês anterior, UTC); mês atual e semana atual usam os presets do Cost Management.
 - **Microsoft Graph** mostra "Requisições /content GET 2xx": requisições HTTP observadas, não prova de download concluído. A atividade de arquivos do **Microsoft 365** se limita a SharePoint e OneDrive.
@@ -126,7 +127,7 @@ Alguns painéis dependem de tabelas, soluções ou funções que podem não exis
 - **Service Health** segue as [amostras do Resource Graph](https://learn.microsoft.com/pt-br/azure/service-health/resource-graph-samples) da Microsoft: avisos e manutenções planejadas contam como ativos enquanto o fim (`ImpactMitigationTime`) está no futuro; problemas de serviço enquanto `Status` é `Active`. Em avisos de saúde, o fim é o fim do aviso, não a data de aposentadoria (veja Aposentadorias de serviço do Advisor). Problemas emergentes não ficam ligados a assinaturas e não estão no Resource Graph: lista vazia não os descarta.
 - **Atualidade do Resource Graph:** o Resource Graph tem consistência eventual; confirme no provedor do recurso antes de qualquer ação irreversível ([estratégia de consulta](https://learn.microsoft.com/pt-br/azure/governance/resource-graph/choose-query-strategy)).
 
-**Telas do laboratório.** Capturas reais do portal em um ambiente de laboratório, com identificadores ocultos. Foram feitas nos testes anteriores à publicação da v1.0.2, por isso alguns rótulos diferem da v1.0.3: na tela do Plano aparecem nomes de fonte em inglês e a leitura "Observed", que a v1.0.3 mostra em português (por exemplo, "Isenções" e "Observado"), e textos como "subscriptions" e "tag" aparecem onde a v1.0.3 usa "assinaturas" e "marca". Os números do laboratório são exemplos, não referência.
+**Telas do laboratório.** Capturas reais do portal em um ambiente de laboratório, com identificadores ocultos. Foram feitas nos testes anteriores à publicação da v1.0.2, por isso alguns rótulos diferem da versão atual: na tela do Plano aparecem nomes de fonte em inglês e a leitura "Observed", que a versão atual mostra em português (por exemplo, "Isenções" e "Observado"), e textos como "subscriptions" e "tag" aparecem onde a versão atual usa "assinaturas" e "marca". Os números do laboratório são exemplos, não referência.
 
 ![Visão geral, Indicadores principais: tabela com Indicador, Valor, Fonte e Disponibilidade; por exemplo, "Recursos sem tag de owner: 200 de 204" e "Workspaces com retenção abaixo de 90 dias: 4 de 4".](media/asp-indicadores-pt-br.png)
 
@@ -136,10 +137,10 @@ Alguns painéis dependem de tabelas, soluções ou funções que podem não exis
 
 **Valide o pacote antes de usar.**
 
-- Revise o JSON, os templates ARM e o script antes de executá-los. Cada template ARM contém, sem alteração, o JSON do seu idioma; o `-Execute` aceita só os templates v1.0.3 revisados (e o par histórico v1.0.2), conferidos por SHA-256 (cópias renomeadas são reconhecidas). `-Release` usa `1.0.3` por padrão.
+- Revise o JSON, os templates ARM e o script antes de executá-los. Cada template ARM contém, sem alteração, o JSON do seu idioma; o `-Execute` aceita só os templates v1.0.4 revisados (e os pares publicados v1.0.3 e v1.0.2), conferidos por SHA-256 (cópias renomeadas são reconhecidas). `-Release` usa `1.0.4` por padrão; `-Release 1.0.3` ou `1.0.2` precisa desses JSONs ao lado do script ou em `workbooks/` (ou `-TemplatePath`).
 - Execute o autoteste do exportador nos dois idiomas; ele deve terminar com `0 failed`.
 - Teste primeiro fora de produção e, ao comparar o portal com uma exportação, use o mesmo idioma, assinaturas, workspace, período e seleções.
-- Os dois templates ARM v1.0.3 (EN-US e PT-BR) foram implantados com sucesso pelo Azure PowerShell num grupo de recursos de teste, embora o recurso de workbook seja maior que o 1 MB por definição de recurso que o Microsoft Learn recomenda como [boa prática](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/templates/best-practices#template-limits). A implantação pelos botões usa os mesmos templates a partir do GitHub.
+- Os dois templates ARM da v1.0.3 (EN-US e PT-BR; a v1.0.4 mantém a mesma estrutura de template) foram implantados com sucesso pelo Azure PowerShell num grupo de recursos de teste, embora o recurso de workbook seja maior que o 1 MB por definição de recurso que o Microsoft Learn recomenda como [boa prática](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/templates/best-practices#template-limits). A implantação pelos botões usa os mesmos templates a partir do GitHub.
 
 **Valide cada achado na fonte.** O workbook e a exportação apontam evidências; confirme-as no serviço dono do sinal (IAM do escopo; NSG › regras de entrada › regras de segurança efetivas na NIC ou sub-rede; Defender for Cloud › Recomendações; Policy › Conformidade; Advisor › Recomendações) e na documentação atual da Microsoft antes de qualquer mudança.
 
@@ -147,17 +148,41 @@ Alguns painéis dependem de tabelas, soluções ou funções que podem não exis
 
 Execute os comandos abaixo a partir da raiz do repositório (a pasta que contém `scripts/` e `workbooks/`). O script localiza os templates em `workbooks/` automaticamente. Se baixar os arquivos isoladamente, mantenha o script e os dois JSONs juntos em uma pasta; o script verifica primeiro a própria pasta. `-TemplatePath` continua aceitando um arquivo explícito. O script não faz login, não pede dados, não troca o contexto e só envia requisições de leitura.
 
+**Como obter os IDs** (Az PowerShell, somente leitura, depois do `Connect-AzAccount`):
+
+```powershell
+(Get-AzContext).Tenant.Id                                   # ID do locatário
+Get-AzManagementGroup | Select-Object Name, DisplayName     # ID do grupo de gerenciamento = Name; o ID do Tenant root group é o ID do locatário
+Get-AzSubscription -TenantId '<id-do-locatario>' | Select-Object Name, Id, State
+# ID do recurso do workspace do Log Analytics pelo nome, em todo o locatário (módulo Az.ResourceGraph)
+Search-AzGraph -UseTenantScope -Query "resources | where type =~ 'microsoft.operationalinsights/workspaces' and name =~ '<nome-do-workspace>' | project id"
+# Sem o Az.ResourceGraph: só a assinatura atual (Set-AzContext -Subscription '<id-da-assinatura>' muda só o seu contexto local)
+Get-AzResource -ResourceType 'Microsoft.OperationalInsights/workspaces' -Name '<nome-do-workspace>' | Select-Object ResourceId
+```
+
+O ID do grupo de gerenciamento raiz é o mesmo valor do ID do locatário do Microsoft Entra ([grupos de gerenciamento](https://learn.microsoft.com/pt-br/azure/governance/management-groups/overview)).
+
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
 
 # Autoteste offline (transporte simulado, sem chamadas ao Azure)
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language pt-br
 
 # Planejamento offline: inventário e estados previstos, sem chamadas ao Azure
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Language pt-br -SubscriptionId '<id-da-assinatura>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Language pt-br -SubscriptionId '<id-da-assinatura>' -WorkspaceResourceId '<id-do-recurso-do-workspace>'
 
 # Exportação somente leitura e completa para um único ZIP privado
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+  -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
+  -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
+  -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
+  -OutputDirectory '<nova-pasta-privada>'
+```
+
+**Cobertura máxima.** Acrescente `-SelectionVariants 5` ao mesmo comando para executar também os painéis que dependem de uma seleção (por exemplo, um cluster, uma conta de IA ou uma assinatura): o exportador escolhe até cinco valores da fonte de seleção e rotula essas entradas como variantes (`parity = variant`), não como a seleção do seu workbook.
+
+```powershell
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -Execute -Full -Zip -IncludeOnDemand -SelectionVariants 5 -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
@@ -166,7 +191,7 @@ Connect-AzAccount -Tenant '<id-do-locatario>'
 
 #### Fluxo ponta a ponta
 
-1. **Autoteste:** `./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language pt-br` (e `en-us`) deve terminar com `0 failed`.
+1. **Autoteste:** `./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language pt-br` (e `en-us`) deve terminar com `0 failed`.
 2. **Uma exportação, com o workbook fechado:** `-Execute -Full -Zip` com `-TenantId`, `-ManagementGroupId`, `-SubscriptionId`, `-WorkspaceResourceId` e `-Period` grava `workbook-export.zip` em `-OutputDirectory`.
 3. **Unidades incompletas:** execute o comando do `rerun-incompletos.txt` (ao lado do ZIP). Ele reexecuta só as unidades `error-throttled`, `error-service`, `error-timeout` e `partial` com `-Include`, numa pasta `-rerun-` separada; as demais aparecem ali como `skipped-filtered` (*Não coletado nesta execução*), então guarde o primeiro ZIP para elas. Um `partial` cuja única causa é uma tabela do Log Analytics que o workspace não tem (o `union isfuzzy` a ignorou) não é reexecutado: reexecutar não muda o resultado.
 4. **Excel:** `-PrepareExcel -ValidateOnly -ZipPath <workbook-export.zip>` confere o ZIP em qualquer sistema, sem gravar arquivo; `-PrepareExcel -ZipPath <workbook-export.zip>` (Windows com Excel desktop) grava `workbook-export-origens.xlsx` com `Origem_Execucao`, `Origem_Evidencias` e `Origem_Resumo`.
@@ -177,7 +202,7 @@ Connect-AzAccount -Tenant '<id-do-locatario>'
 
 #### Como executar com menos interrupções
 
-1. **Autoteste primeiro:** `./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -SelfTest -Language pt-br` (e `en-us`) roda offline, com transporte simulado, e deve terminar com `0 failed`.
+1. **Autoteste primeiro:** `./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -SelfTest -Language pt-br` (e `en-us`) roda offline, com transporte simulado, e deve terminar com `0 failed`.
 2. **Uma execução principal, com o workbook fechado.** O portal e o exportador usam as mesmas cotas dos serviços: o Resource Graph conta consultas por usuário numa janela de tempo ([orientação sobre limitação](https://learn.microsoft.com/pt-br/azure/governance/resource-graph/concepts/guidance-for-throttled-requests)); o Azure Resource Manager usa baldes de tokens por assinatura e entidade de segurança ([limites de solicitações](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/management/request-limits-and-throttling)); os Logs e o log de atividades têm limites de requisições por usuário ([limites do Azure Monitor](https://learn.microsoft.com/pt-br/azure/azure-monitor/fundamentals/service-limits)); a Query API do Cost Management limita por unidades de processamento de consulta, com cotas por locatário ([limites](https://learn.microsoft.com/pt-br/azure/cost-management-billing/costs/manage-automation)). Não atualize o workbook, principalmente IA → Consumo e custo, enquanto o exportador coleta.
 3. **O exportador espera sozinho quando há limitação.** As requisições são sequenciais. HTTP 429/503 têm no máximo 3 novas tentativas depois da espera pedida pelo serviço (`Retry-After`, `x-ms-user-quota-resets-after`, `x-ms-ratelimit-microsoft.costmanagement-*-retry-after` do Cost Management); 400/401/403/404 nunca são repetidos; erro de transporte tem uma nova tentativa; cada espera tem teto de 120 s e a execução gasta no máximo 900 s em esperas. As chamadas do Cost Management são espaçadas: pelo menos 3 s entre elas e 20 s no mesmo escopo quando o serviço não devolve cabeçalho de cota restante. A Microsoft documenta as cotas da Query API por locatário e os cabeçalhos `x-ms-ratelimit-microsoft.costmanagement-qpu-*` ([limites](https://learn.microsoft.com/pt-br/azure/cost-management-billing/costs/manage-automation)), não um espaçamento por chamada: esse espaçamento é uma heurística do exportador, não um valor da Microsoft. Requisição ainda limitada depois das tentativas fica registrada como `error-throttled` (Não verificado), nunca como zero.
 4. **Reexecute só o que ficou incompleto.** Ao fim de uma execução `-Execute`, o `rerun-incompletos.txt` (ao lado do ZIP e dentro dele) traz o comando exato, com o mesmo escopo, período, idioma e opções mais `-Include`, para as unidades que terminaram `error-throttled`, `error-service`, `error-timeout` ou `partial`, e as fontes de seleção e totais de que dependem. `not-applicable-*` e `blocked-scope-widening` não são reexecutados, nem um `partial` causado só por tabelas do Log Analytics que o workspace não tem. No Log Analytics, o motivo (reason) diz por quê: a tabela ou coluna ausente é nomeada (`SEM0100`), e um parcial do `union isfuzzy` lista as tabelas ignoradas (lacuna de cobertura: o conector ou a solução não está habilitado nesse workspace).
@@ -202,8 +227,8 @@ Connect-AzAccount -Tenant '<id-do-locatario>'
 Roda sem login no Azure e sem rede, e só lê o ZIP. Valide antes em qualquer sistema; criar o `.xlsx` exige Windows com Excel desktop.
 
 ```powershell
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.3.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -PrepareExcel -ValidateOnly -ZipPath '<nova-pasta-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.4.ps1 -PrepareExcel -ZipPath '<nova-pasta-privada>/workbook-export.zip'
 ```
 
 O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), tem três planilhas só com texto:
@@ -212,7 +237,7 @@ O resultado, `workbook-export-origens.xlsx` ao lado do ZIP (ou `-ExcelPath`), te
 - `Origem_Evidencias`: todas as linhas das nove fontes do Plano, com `ArquivoOrigem`;
 - `Origem_Resumo`: total de linhas de cada fonte do Plano no ambiente, para conferir se as evidências estão completas.
 
-Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0, 1.0.1 e 1.0.2 continuam aceitos. Nos ZIPs 1.0.3, o `-PrepareExcel` remove o prefixo de neutralização do CSV (e recusa valores fora desse formato) antes de gravar as células como texto; as três planilhas ficam com os valores brutos. O arquivo é salvo em cálculo automático; o Copilot no Excel só edita pastas de trabalho com as Opções de Cálculo em Automático. Nas coletas da 1.0.0, Defender, Advisor, Policy e Configuração podem ter parado em 1.000 linhas; `Origem_Resumo` mostra a diferença.
+Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0, 1.0.1 e 1.0.2 continuam aceitos. Nos ZIPs 1.0.3 e 1.0.4, o `-PrepareExcel` remove o prefixo de neutralização do CSV (e recusa valores fora desse formato) antes de gravar as células como texto; as três planilhas ficam com os valores brutos. O arquivo é salvo em cálculo automático; o Copilot no Excel só edita pastas de trabalho com as Opções de Cálculo em Automático. Nas coletas da 1.0.0, Defender, Advisor, Policy e Configuração podem ter parado em 1.000 linhas; `Origem_Resumo` mostra a diferença.
 
 ### Etapa opcional 3 — roteiro de verificação com o Copilot no Excel
 
@@ -221,7 +246,7 @@ Arquivos existentes nunca são sobrescritos. ZIPs dos exportadores 1.0.0, 1.0.1 
 Abra `workbook-export-origens.xlsx` no Excel com o Copilot e use o prompt abaixo. O prompt não pede importação manual: tudo vem das três planilhas de origem. O resultado é um **rascunho**: revise-o com os responsáveis e confirme cada item na fonte oficial antes de agir ou compartilhar. O Copilot no Excel pode deixar as referências oficiais como texto ("nome — URL") em vez de links clicáveis; copie a URL para abri-la. Se o Copilot não concluir (por exemplo, fica em "Thinking" sem criar as planilhas), pare, abra um chat novo e envie o prompt em duas mensagens: primeiro até o passo 3, acrescentando "Faça agora só os passos 1 a 3"; depois, "Agora faça os passos 4 a 8 com as mesmas regras".
 
 ````text
-Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High"). Leitura vem como "Observado", "Conferir" ou "Ver Defender". O arquivo vem do -PrepareExcel (exportador 1.0.3): os valores já estão sem o apóstrofo de neutralização de fórmulas do CSV; a evidência bruta é o JSON em data/*.json do ZIP. Não trate um apóstrofo inicial como dado.
+Objetivo: criar, neste mesmo arquivo, as planilhas Comece_Aqui, Plano, Cobertura e Reconciliacao a partir de Origem_Execucao, Origem_Evidencias e Origem_Resumo (exportação somente leitura do workbook "Azure — Postura de segurança e exposição"). Não altere as planilhas de origem. Use somente os dados deste arquivo. Escreva em português do Brasil, sem traduzir valores da fonte (por exemplo, "Assigned role: Owner", "Native Defender severity: High"). Leitura vem como "Observado", "Conferir" ou "Ver Defender". O arquivo vem do -PrepareExcel (exportador 1.0.3 ou posterior): os valores já estão sem o apóstrofo de neutralização de fórmulas do CSV; a evidência bruta é o JSON em data/*.json do ZIP. Não trate um apóstrofo inicial como dado.
 
 O resultado é um roteiro de verificação, não uma avaliação: não comprova incidente, exploração, impacto, conformidade nem correção. Toda conclusão cita IdItem, ArquivoOrigem, a evidência (Evidencia ou SinalFonte), o escopo efetivo (Assinatura e Escopo/Recurso) e o estado da consulta; sem esses dados, escreva "Não verificado". Item que sumiu entre coletas é "Não observado nesta coleta", nunca "Corrigido". Não crie nota, escala comum, ondas, prazos ou prioridade entre fontes. Cada fonte mantém o próprio sinal nativo: severidade do Defender, impacto do Advisor (não é severidade), estado e efeito do Policy.
 
@@ -300,7 +325,7 @@ Use esta etapa depois de uma nova coleta (B) para compará-la com a anterior (A)
 2. Execute o auxiliar. Ele grava um novo `comparacao-<data-hora>.xlsx` ao lado de B: as três planilhas de origem de B mais as de A como `Anterior_Execucao`, `Anterior_Evidencias` e `Anterior_Resumo`. A e B não são alterados; o arquivo novo é salvo em cálculo automático.
 
 ```powershell
-./scripts/New-ComparisonWorkbook-v1.0.3.ps1 -ExcelA '<A>/workbook-export-origens.xlsx' -ExcelB '<B>/workbook-export-origens.xlsx'
+./scripts/New-ComparisonWorkbook-v1.0.4.ps1 -ExcelA '<A>/workbook-export-origens.xlsx' -ExcelB '<B>/workbook-export-origens.xlsx'
 ```
 
 3. Salve o arquivo novo no local aprovado pela organização para esses dados (por exemplo, o OneDrive dela), abra-o no Excel com o Copilot e cole o mesmo prompt da Etapa 3.
