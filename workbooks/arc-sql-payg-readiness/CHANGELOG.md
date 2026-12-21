@@ -1,4 +1,35 @@
-# Changelog – SQL Server enabled by Azure Arc – PAYG Readiness Workbook
+# Changelog — Azure Arc SQL Server PAYG Readiness
+
+## 2.6.3 — 2026-12-21
+
+- **Local cleanup candidate (not published):** hidden text, footer and Guidance parameter of the other language were removed from each edition. Visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Portal retest pending.
+- **Português:** **Candidato local de limpeza (não publicado):** textos, rodapé e parâmetro Orientações ocultos do outro idioma foram removidos de cada edição. Conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Reteste no portal pendente.
+
+## 2.6.2 — 2026-12-20
+
+- **Local navigation candidate (not published):** one native tab bar writes directly to hidden `SelectedTab`, the same state that controls the content. Filters, Guidance, queries and icons are unchanged. Portal retest pending for both editions.
+
+## 2.6.1 — 2026-12-20
+
+- **Local retest candidate (not published):** independent deployment in one language with no language switch or cross-edition link, one group of global controls, and one horizontal toolbar with a current-section label in the content. Removed the duplicate PAYG route links; the eight written steps remain under Guidance. No query or status icon changed. The portal retest is pending.
+- **Português:** **Candidato local para reteste (não publicado):** implantação independente em um idioma, sem troca nem link entre edições, com um grupo de controles globais e uma barra horizontal com indicação da seção atual no conteúdo. Removidos os links duplicados da rota PAYG; os oito passos em texto continuam em Orientações. Nenhuma consulta ou ícone de status foi alterado. Reteste no portal pendente.
+
+## 2.6.0 — 2026-12-20
+
+- **Own priority removed:** `PriorityNum`, the *Priority* column and the red/orange/green circle markers were removed from *PAYG review per host*, *Reconciliation backlog*, *Inventory*, *Architecture and core signals*, the *Summary* tiles and *LicenseType × review scope*; the unused `PriorityNum` in *Connected Enterprise/Standard active hosts* was removed too. The workbook computes no priority or score.
+- **Facts with workbook icons:** *ArcStatus* (`Connected` success; `Disconnected`/`Expired` warning; other or not reported unknown), *ExtensionState* (`Succeeded` success; `Failed` critical; other states warning; no extension unknown) and *ConversionRisk* (risk listed warning; *No risk signal* success; *Not selected by script* info), with the text next to the icon. New *ReviewReasons* column lists the facts that the former rule used. *PAYG review per host*, *Reconciliation backlog* and *Architecture* are ordered by *CoreEstimateNotBilling* (highest first), then *MachineName*.
+- **Reconciliation backlog:** the filter `PriorityNum <= 2` became the boolean *HasReviewReason* (*ReviewReasons* not empty), which selects the same rows (offline emulation over every combination of the conditions). Intermediate columns that no visible column used were dropped from the review and backlog queries.
+- **Summary and matrix:** the *High priority hosts* tile became *SQL extension missing or not Succeeded*; tile palette blue. *LicenseType × review scope*: *HighPriority* became *NoArcMachineHosts*, *ArcNotConnectedHosts* and *ExtensionNotSucceededHosts*.
+- **Validations:** *SQL 2014/2016 and ESU*, *Recurring PAYG consent and CSP* and *Hosts with pCore applied* show icons instead of emoji prefixes (documented requirement not met warning; unknown subscription type or no visible license unknown; matching plan or consent recorded success; other facts info).
+- **One language per screen:** titles and no-data messages follow *Language* (criteria parameters); one button bar per language (toolbar), each writing its own parameter (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` follows the bar of the selected language (criteria parameter); no tabs-style bar, as in the other Arc workbooks; the guided-path buttons write the parameter of their language. Long texts appear only with *Guidance* = On (default Off). One-line header and two-line footer with the independence and AI notices. In-workbook history shows the last five versions and links here; the placeholder revision column was removed.
+- **Name and deployment:** Azure Arc SQL Server PAYG Readiness. One template per language: `arc-sql-payg-readiness-azuredeploy.json` (same path, opens in English) and the new `arc-sql-payg-readiness-pt-br-azuredeploy.json` (opens in Portuguese; only the *Language* default differs). Guides follow the 12-section order. Core estimate rules and estimator queries are unchanged. Portal rendering not verified.
+- **Português:** **Prioridade própria removida:** `PriorityNum`, a coluna *Priority* e os marcadores de círculo vermelho/laranja/verde saíram de *Revisão PAYG por host*, *Pendências de reconciliação*, *Inventário*, *Sinais de arquitetura e núcleos*, dos blocos do *Resumo* e de *LicenseType × escopo de revisão*; o `PriorityNum` sem uso em *Hosts Enterprise/Standard ativos e conectados* também saiu. O workbook não calcula prioridade nem pontuação.
+- **Português:** **Fatos com ícones do workbook:** *ArcStatus* (`Connected` success; `Disconnected`/`Expired` warning; outro ou não reportado unknown), *ExtensionState* (`Succeeded` success; `Failed` critical; outros estados warning; sem extensão unknown) e *ConversionRisk* (risco listado warning; *Sem sinal de risco* success; *Não selecionado pelo script* info), com o texto ao lado do ícone. A nova coluna *ReviewReasons* lista os fatos que a regra anterior usava. *Revisão PAYG por host*, *Pendências de reconciliação* e *Arquitetura* são ordenadas por *CoreEstimateNotBilling* (maior primeiro) e depois por *MachineName*.
+- **Português:** **Pendências de reconciliação:** o filtro `PriorityNum <= 2` virou o booleano *HasReviewReason* (*ReviewReasons* preenchido), que seleciona as mesmas linhas (emulação offline em todas as combinações das condições). Colunas intermediárias que nenhuma coluna visível usava saíram das consultas de revisão e de pendências.
+- **Português:** **Resumo e matriz:** o bloco *Hosts prioridade alta* virou *Extensão SQL ausente ou diferente de Succeeded*; paleta dos blocos azul. *LicenseType × escopo de revisão*: *HighPriority* virou *NoArcMachineHosts*, *ArcNotConnectedHosts* e *ExtensionNotSucceededHosts*.
+- **Português:** **Validações:** *SQL 2014/2016 e ESU*, *Consentimento PAYG recorrente e CSP* e *Hosts com pCore aplicado* mostram ícones em vez de emojis no início do valor (requisito documentado não atendido warning; tipo de assinatura desconhecido ou nenhuma licença visível unknown; plano coincidente ou consentimento registrado success; demais fatos info).
+- **Português:** **Um idioma por tela:** títulos e mensagens sem dados seguem *Language* (parâmetros de critério); uma barra de botões por idioma (toolbar), cada uma gravando o próprio parâmetro (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` segue a barra do idioma escolhido (parâmetro de critério); sem barra no estilo abas, como nos outros workbooks Arc; os botões do caminho guiado gravam o parâmetro do seu idioma. Textos longos só aparecem com *Orientações* = On (padrão Off). Cabeçalho de uma linha e rodapé de duas linhas com os avisos de independência e de IA. O histórico dentro do workbook mostra as cinco últimas versões e aponta para este arquivo; a coluna de revisão com marcadores a preencher saiu.
+- **Português:** **Nome e implantação:** Azure Arc SQL Server PAYG Readiness. Um template por idioma: `arc-sql-payg-readiness-azuredeploy.json` (mesmo caminho, abre em inglês) e o novo `arc-sql-payg-readiness-pt-br-azuredeploy.json` (abre em português; só muda o padrão de *Language*). Os guias seguem a ordem de 12 seções. As regras da estimativa de núcleos e as consultas estimadoras não mudaram. Renderização no portal não verificada.
 
 ## 2.5.3 — 2026-12-19
 
@@ -108,7 +139,9 @@
 - Priority 🔴🟠🟢, tiles, charts, grids up to 10,000 rows with search.
 - References corrected. Read-only: no resource is changed.
 
-## Azure revision tracking
+### Azure revision tracking (historical, up to 2.5.3)
+
+Version 2.6.0 removed the *Previous published revision* column from the in-workbook history; the procedure below is kept as a record.
 
 The embedded editorial history uses **Previous published revision**: the Azure revision published immediately before a new editorial update. Azure assigns revision IDs automatically on save; they are not editorial version numbers, resource IDs or Git commits.
 

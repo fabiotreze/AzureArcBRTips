@@ -37,6 +37,9 @@ jobs:
       - name: Test Security Posture package
         run: .\scripts\Test-PosturePackage.Tests.ps1
 
+      - name: Test visual and text standard (four workbooks)
+        run: .\scripts\Test-WorkbookStandard.Tests.ps1
+
       - name: Security Posture exporter self-test (pt-br)
         run: |
           $exporter = Get-ChildItem .\scripts -Filter 'Export-AzureWorkbookData-v*.ps1' | Sort-Object { [version]($_.BaseName -replace '^.*-v', '') } | Select-Object -Last 1
