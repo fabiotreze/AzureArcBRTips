@@ -1,6 +1,33 @@
-# Changelog - Azure Arc SQL Resource Reconciliation
+# Changelog — Azure Arc SQL Resource Reconciliation
 
-Personal, independent project; see [DISCLAIMER](../../DISCLAIMER.md). Projeto pessoal e independente; veja o [aviso legal](../../DISCLAIMER.md#aviso-legal).
+## 1.3.3 — 2026-12-21
+
+- **Local layout candidate (not published):** the *History* switch was removed from the global filter row; the last 5 versions now appear with **Guidance** On (default Off), leaving two global controls so the row fits with long subscription names. Hidden text, footer and parameters of the other language were removed from each edition; queries, `SelectedTab` navigation and icons are unchanged. Portal retest pending.
+- **Português:** **Candidato local de layout (não publicado):** a chave *Histórico* saiu da linha de filtros globais; as 5 últimas versões aparecem com **Orientações** On (padrão Off), deixando dois controles globais para a linha caber com nomes longos de assinatura. Textos, rodapé e parâmetros ocultos do outro idioma foram removidos de cada edição; consultas, navegação por `SelectedTab` e ícones não mudaram. Reteste no portal pendente.
+
+## 1.3.2 — 2026-12-20
+
+- **Local navigation candidate (not published):** one native tab bar writes directly to hidden `SelectedTab`, the same state that controls the content. Filters, Guidance, queries and icons are unchanged. Portal retest pending for both editions.
+
+## 1.3.1 — 2026-12-20
+
+- **Local retest candidate (not published):** independent deployment in one language with no language switch or cross-edition link, one group of global controls, and one horizontal toolbar with a current-section label in the content. No query or status icon changed. The portal retest is pending.
+- **Português:** **Candidato local para reteste (não publicado):** implantação independente em um idioma, sem troca nem link entre edições, com um grupo de controles globais e uma barra horizontal com indicação da seção atual no conteúdo. Nenhuma consulta ou ícone de status foi alterado. Reteste no portal pendente.
+
+## 1.3.0 — 2026-12-20
+
+- **Status icons:** every grid starts with a factual `findingStatus` column: *Technical exception* (warning icon), *No data* (unknown), *Failure reported by source* (critical, only for `provisioningState` Failed) and *Informational* (info), with the text next to the icon. In 12 of the 15 grids the previous icon rule pointed to a `severity` column that the query did not return, so findings had no icon. In the FCI summary, AG summary and license grids, `severity` remains the internal filter and sort key and is hidden. Same filters: no row is added or removed.
+- **Language:** grid titles follow *Language* with faithful translations (six Portuguese titles did not translate the English one); one button bar per language (toolbar), each writing its own parameter (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` follows the bar of the selected language (criteria parameter); no tabs-style bar; no "EN / PT" titles, tabs or messages. The bilingual no-data message was removed (the portal shows its own). The *Subscriptions* and *Language* selectors, shared by both languages, keep a bilingual label.
+- **Guidance and parameters:** *Guidance* switch (Off by default) hides the long texts, so each tab shows one or two lines; *Version history* switch (Off) shows the last 5 versions and a link to this file. Every visible parameter has a label and a description.
+- **Header and footer:** one-line header (name, version, read-only queries, scope, Reader) and a two-line footer that is always visible (independence notice, minimum permission Reader, disclaimer, guide, history and the AI notice).
+- **Names and deployment:** the 15 queries have descriptive names (for example `fci-summary`, `ag-summary`) instead of GUIDs. Display name "Azure Arc SQL Resource Reconciliation". The Portuguese guide deploys the new `templates/arc-sql-resource-reconciliation-pt-br-azuredeploy.json`, which opens in Portuguese; the English template keeps its path.
+- **Guides:** 12-section order, AI notice at the top, "No preview items (checked on 2026-12-20)"; the Licenses row no longer mentions provisioning state (not used since 1.2.6). Offline tests pass; portal not verified.
+- **Português:** **Ícones de situação:** toda grade começa com a coluna factual `findingStatus`: *Exceção técnica* (ícone de aviso), *Sem dado* (desconhecido), *Falha informada pela fonte* (crítico, só para `provisioningState` Failed) e *Informativo* (info), com o texto ao lado do ícone. Em 12 das 15 grades a regra de ícone anterior apontava para uma coluna `severity` que a consulta não retornava, e os achados ficavam sem ícone. Nos resumos de FCI e de AG e na grade de licenças, `severity` continua como chave interna de filtro e ordenação e fica oculta. Mesmos filtros: nenhuma linha entra ou sai.
+- **Idioma:** os títulos das grades seguem *Language* com tradução fiel (seis títulos em português não traduziam o inglês); uma barra de botões por idioma (toolbar), cada uma gravando o próprio parâmetro (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` segue a barra do idioma escolhido (parâmetro de critério); sem barra no estilo abas; sem títulos, abas ou mensagens "EN / PT". A mensagem bilíngue de grade vazia foi removida (o portal mostra a dele). Os seletores *Assinaturas* e *Idioma*, comuns aos dois idiomas, mantêm rótulo bilíngue.
+- **Orientações e parâmetros:** chave *Orientações* (padrão Off) oculta os textos longos, e cada aba mostra uma ou duas linhas; chave *Histórico de versões* (Off) mostra as 5 últimas versões e o link para este arquivo. Todo parâmetro visível tem rótulo e descrição.
+- **Cabeçalho e rodapé:** cabeçalho de uma linha (nome, versão, consultas somente leitura, escopo, Leitor) e rodapé de duas linhas sempre visível (independência, permissão mínima Leitor, aviso legal, guia, histórico e aviso de IA).
+- **Nomes e implantação:** as 15 consultas têm nomes descritivos (por exemplo `fci-summary`, `ag-summary`) no lugar de GUIDs. Nome de exibição "Azure Arc SQL Resource Reconciliation". O guia em português implanta o novo `templates/arc-sql-resource-reconciliation-pt-br-azuredeploy.json`, que abre em português; o template em inglês mantém o caminho.
+- **Guias:** ordem de 12 seções, aviso de IA no topo, "Nenhum item em preview (verificado em 2026-12-20)"; a linha de Licenças não cita mais o estado de provisionamento (fora de uso desde a 1.2.6). Testes offline passam; portal não verificado.
 
 ## 1.2.12 — 2026-12-19
 
