@@ -1,6 +1,46 @@
-# Changelog – Arc Agent Support Workbook
+# Changelog — Azure Arc Connected Machine Agent Versions
 
-> Personal, independent project; not an official Microsoft product or documentation. / Projeto pessoal e independente; não é produto nem documentação oficial da Microsoft. [Disclaimer / Aviso legal](../../DISCLAIMER.md).
+## 5.4.3 — 2026-12-21
+
+- **Local layout candidate (not published):** the *Distribution charts* switch moved from the global filter row into **1-2 Overview** (the only tab it affects; default Off), leaving six global controls. Hidden text, footer and download parameters of the other language were removed from each edition; the visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Portal retest pending.
+- **Português:** **Candidato local de layout (não publicado):** a chave *Gráficos de distribuição* saiu da linha de filtros globais para a **1-2 Visão geral** (a única aba afetada; padrão Off), deixando seis controles globais. Textos, rodapé e parâmetros de download ocultos do outro idioma foram removidos de cada edição; conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Reteste no portal pendente.
+
+## 5.4.2 — 2026-12-20
+
+- **Local navigation candidate (not published):** one native tab bar writes directly to hidden `SelectedTab`, the same state that controls the content. Filters, Guidance, queries and icons are unchanged. Portal retest pending for both editions.
+
+## 5.4.1 — 2026-12-20
+
+- **Local retest candidate (not published):** independent deployment in one language with no language switch or cross-edition link, one group of global controls, and one horizontal toolbar with a current-section label in the content. No query or status icon changed. The portal retest is pending.
+- **Português:** **Candidato local para reteste (não publicado):** implantação independente em um idioma, sem troca nem link entre edições, com um grupo de controles globais e uma barra horizontal com indicação da seção atual no conteúdo. Nenhuma consulta ou ícone de status foi alterado. Reteste no portal pendente.
+
+## 5.4.0 — 2026-12-20
+
+- **Name:** one name, *Azure Arc Connected Machine Agent Versions*, in the template (`workbookDisplayName`, was “Azure Arc – Agent Version Compliance”), the workbook header, the guides and this changelog.
+- **Templates:** one template per language, because the portal *Deploy to Azure* link cannot pass parameter values: `arc-agent-support-azuredeploy.json` (opens in English) and the new `arc-agent-support-pt-br-azuredeploy.json` (opens in Portuguese; only the *Language* default differs). Template parameters gain descriptions; `contentVersion` 5.4.0.0.
+- **Language:** navigation, titles, parameter labels and descriptions, empty-grid hints and calculated values follow *Language*. In Portuguese the grids show Portuguese values while filters, icon rules and tests keep the English keys. No “EN / PT” label remains except *Language / Idioma*. Navigation is one button bar per language instead of one bilingual tab bar. Column names stay technical identifiers; states reported by Azure appear as reported.
+- **Guidance:** *Show guide* (Yes/No) becomes *Guidance* (Off/On, default Off). Long texts (about, rules, legends, OS tables, Advisor and extension notes, methodology, official sources, history) appear only with On; *Show changelog* was removed.
+- **Header and footer:** one-line header (name, read-only queries, scope, permissions: Reader); two-line footer always visible (independence, permissions, disclaimer, guide, history and the AI notice).
+- **Icons and colors:** numeric icons 2/3/4 replaced by official icon names. Configured rules (outside the window, below the floor or minimum, not published by Azure, disconnected or expired) are *warning*; *Ahead of reference* is *info*; *critical* only for errors and failures reported by Azure; values outside the list fall to *unknown*; Advisor High/Medium/Low map to critical/warning/info. Rules that never matched now use the values the queries emit (`DesiredVsOfficial`, `ReferenceCheck`, `UpgradeOutlook`, `AdvisorFreshness`). Charts: equal green, different orange, source error red, information blue, unknown grey; `BehindTarget` bar yellow → orange.
+- **History in the workbook:** last five versions and a link to this changelog; placeholders and the Azure revision column removed.
+- **Wording:** “compliance” → “version comparison” in the download-version descriptions.
+- **Navigation:** one button bar per language (toolbar), each writing its own parameter (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` follows the bar of the selected language (criteria parameter); no tabs-style bar; the same pattern is used in the three Arc workbooks.
+- **Tests:** `Test-ArcWorkbookQueries.Tests.ps1` now requires one navigation bar per language (no tabs style) and checks that the Portuguese template equals the workbook except the *Language* default.
+- No change to the version comparison, automatic upgrade, floor or extension diagnostic logic; translation runs after filtering and only when *Language* = PT. Portal not verified.
+
+**Português:**
+
+- **Nome:** um só nome, *Azure Arc Connected Machine Agent Versions*, no template (`workbookDisplayName`, era “Azure Arc – Agent Version Compliance”), no cabeçalho do workbook, nos guias e neste changelog.
+- **Templates:** um template por idioma, porque o link *Deploy to Azure* do portal não repassa valores de parâmetro: `arc-agent-support-azuredeploy.json` (abre em inglês) e o novo `arc-agent-support-pt-br-azuredeploy.json` (abre em português; só muda o padrão de *Language*). Os parâmetros do template ganham descrição; `contentVersion` 5.4.0.0.
+- **Idioma:** navegação, títulos, rótulos e descrições de parâmetros, dicas de grade vazia e valores calculados seguem *Language*. Em português as grades mostram valores em português, enquanto filtros, regras de ícone e testes mantêm as chaves em inglês. Não resta rótulo “EN / PT”, exceto *Language / Idioma*. A navegação passa a ser uma barra de botões por idioma, no lugar da barra de abas bilíngue. Os nomes de coluna continuam técnicos; estados reportados pelo Azure aparecem como reportados.
+- **Orientações:** *Mostrar guia* (Yes/No) vira *Orientações* (Off/On, padrão Off). Textos longos (sobre, regras, legendas, tabelas de SO, notas do Advisor e das extensões, metodologia, fontes oficiais, histórico) só aparecem com On; *Exibir histórico* foi removido.
+- **Cabeçalho e rodapé:** cabeçalho de uma linha (nome, consultas somente leitura, escopo, permissões: Leitor); rodapé de duas linhas sempre visível (independência, permissões, aviso legal, guia, histórico e aviso de IA).
+- **Ícones e cores:** ícones numéricos 2/3/4 trocados pelos nomes oficiais. Regras configuradas (fora da janela, abaixo do piso ou do mínimo, não publicada pelo Azure, desconectado ou expirado) são *warning*; *Acima da referência* é *info*; *critical* só para erros e falhas informados pelo Azure; valores fora da lista caem em *unknown*; Advisor High/Medium/Low viram critical/warning/info. Regras que nunca casavam passam a usar os valores emitidos pelas consultas (`DesiredVsOfficial`, `ReferenceCheck`, `UpgradeOutlook`, `AdvisorFreshness`). Gráficos: igual verde, diferente laranja, erro da fonte vermelho, informação azul, desconhecido cinza; barra `BehindTarget` amarela → laranja.
+- **Histórico no workbook:** só as cinco últimas versões e o link para este changelog; placeholders e a coluna de revisão do Azure removidos.
+- **Texto:** “compliance” → “comparação de versões” nas descrições da versão de download.
+- **Navegação:** uma barra de botões por idioma (toolbar), cada uma gravando o próprio parâmetro (`SelectedTabEN` / `SelectedTabPT`); `SelectedTab` segue a barra do idioma escolhido (parâmetro de critério); sem barra no estilo abas; o mesmo padrão vale nos três workbooks Arc.
+- **Testes:** `Test-ArcWorkbookQueries.Tests.ps1` passa a exigir uma barra de navegação por idioma (sem estilo de abas) e confere que o template em português é igual ao workbook, exceto o padrão de *Language*.
+- Sem mudança na lógica de comparação de versões, upgrade automático, piso ou diagnóstico de extensões; a tradução ocorre depois dos filtros e só quando *Language* = PT. Portal não verificado.
 
 ## 5.3.5 — 2026-12-20
 
@@ -221,7 +261,10 @@
 
 - Fleet-based latest detection (superseded).
 
-## Azure revision tracking
+### Azure revision tracking (historical, until 5.3.5)
+
+From 5.4.0 the in-workbook history shows only the last five versions and no Azure revision column.
+
 
 The embedded editorial history uses **Previous published revision**: the Azure revision published immediately before a new editorial update. Azure assigns revision IDs automatically on save; they are not editorial version numbers, resource IDs or Git commits.
 

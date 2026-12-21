@@ -1,141 +1,111 @@
-# SQL Server habilitado pelo Azure Arc – Workbook de prontidão PAYG
+# Azure Arc SQL Server PAYG Readiness
 
-> **Projeto pessoal e independente**: não é produto nem documentação oficial da Microsoft e não tem endosso institucional ([aviso legal](../../DISCLAIMER.md#aviso-legal) · [política de segurança](../../SECURITY.md#política-de-segurança)). O GitHub Copilot no VS Code auxiliou na elaboração, com revisão humana; o workbook executa consultas predefinidas, sem IA generativa. Confira os resultados nas fontes oficiais e teste fora de produção. Os números de núcleos são estimativas: confirme os direitos no seu processo de licenciamento e os valores no Cost Management. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
+> Conteúdo criado com assistência de IA; o conteúdo gerado por IA pode conter imprecisões. Revise os resultados antes de compartilhar ou usar. A análise dos resultados, o destino e a forma de uso são responsabilidade de quem os utiliza.
+>
+> Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.5.3** · **Idiomas:** English / Português · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.6.3** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
-[English](README.md) · [Português](README.pt-BR.md) · [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
+[Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Farc-sql-payg-readiness-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Farc-sql-payg-readiness-pt-br-azuredeploy.json)
 
 ## O que ele responde
 
 O quanto as **instâncias do SQL Server habilitadas pelo Azure Arc** estão prontas para o **pagamento conforme o uso (PAYG)**:
 
-- Tipos de licença em uso (LicenseOnly, Paid, PAYG).
-- Quais hosts o exemplo fixado `manage-payg-transition.ps1` da Microsoft poderia selecionar e quais precisam de revisão antes.
+- Tipos de licença em uso (LicenseOnly, Paid, PAYG) e hosts sem máquina Arc, sem conexão Arc ou sem extensão SQL.
+- Quais hosts o exemplo fixado `manage-payg-transition.ps1` da Microsoft poderia selecionar e o que mudaria neles.
 - Pré-requisitos: extensão SQL, ESU (SQL Server 2014/2016), **consentimento CSP para cobrança PAYG recorrente**, conectividade, plano pCore, tags de implantação automática.
-- Uma estimativa de núcleos por host (não é requisito de licenciamento nem medidor de cobrança):
-
-| Host | Estimativa |
-|---|---|
-| Qualquer | Mínimo 4; valores desconhecidos preservados |
-| VM ou formato desconhecido, Standard | Até 24 até o SQL Server 2022, 32 no 2025 ([capacidade computacional do mecanismo](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server), não teto de cobrança) |
-| Físico | Todos os núcleos físicos (Learn: host sem VMs é cobrado por todos eles na maior edição; verificado em 2026-11-13) |
-| Só edições gratuitas | 0 |
-
-Hosts mistos usam o limite das instâncias Standard; sockets não são avaliados. Reconcilie com o [Microsoft Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing) e o Cost Management (verificado em 2026-11-06).
-
-Status ausente ou `AwaitingConnection` exige validação e não é achado de desconexão (o [inventário do Configuration Manager](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) não tem telemetria de agente). Dias em um estado do Arc não são o intervalo de cobrança ([FAQ de cobrança](https://learn.microsoft.com/sql/sql-server/azure-arc/faq#pay-as-you-go-billing)).
+- Uma estimativa de núcleos por host (não é requisito de licenciamento nem medidor de cobrança).
 
 ## Caminho rápido
 
-1. Selecione as assinaturas e siga os 8 passos de **Como usar** (os botões abrem cada aba).
-2. **Simulação**: script oficial com `-ReportOnly`, comparado com *Script selecionaria (ARG)*.
-3. **Piloto e confirmação**: `-WaitForCompletion` em um conjunto pequeno, Cost Management, tag de implantação automática.
-
-### Snapshot antes/depois (opcional)
-
-`resourcechanges` guarda 14 dias de histórico ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), verificado em 2026-12-19) e pode omitir registros. Para registrar uma mudança para PAYG direto ou licença de núcleos físicos, execute o [exportador](../../scripts/Export-ArcSqlPaygSnapshot.ps1) somente leitura e o [comparador](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) offline a partir da raiz do repositório, em uma sessão do PowerShell 7 com Az.Accounts.
-
-1. **Antes**: uma linha por host.
-
-   ```powershell
-   $subscriptionId = '<subscription-id>'
-   $before = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label Before -Subscriptions $subscriptionId
-   ```
-
-   Resultado: `./arc-payg-snapshots/snapshot_Before_<timestamp>.csv`. Confira: sem o aviso "Some subscriptions returned no Arc data".
-
-2. **Depois**: quando a mudança, autorizada separadamente, aparecer no ARG.
-
-   ```powershell
-   $after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $subscriptionId
-   ```
-
-   Resultado: `snapshot_After_<timestamp>.csv`. Confira: o mesmo do passo 1.
-
-3. **Comparar** (offline).
-
-   ```powershell
-   ./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
-   ```
-
-   Resultado: transições de cenário na tela e `compare_<timestamp>.csv`. Confira: hosts convertidos mostram `NotPAYG -> DirectPAYG` ou `NotPAYG -> PhysicalCoreLicense`; revise cada host *ATTENTION*.
-
-<details>
-<summary>Colunas, opções e casos de borda</summary>
-
-| Item | Significado |
-|---|---|
-| `Scenario` | `DirectPAYG` (LicenseType PAYG), `PhysicalCoreLicense` (UsePhysicalCoreLicense aplicado), `NotPAYG`, `Unknown` (sem máquina Arc ou extensão) |
-| `Check` | `OK` ou `ATTENTION`; códigos informativos em `Findings`, como `CONSENT_NOT_REPORTED`, não o alteram |
-| `-PlannedHostsCsv <arquivo>` | Comparador: os hosts planejados (coluna `MachineName` ou `HostId`) recebem `CONVERTED`, `CONVERTED_WITH_ATTENTION`, `NOT_CONVERTED` ou `NOT_FOUND_AFTER` |
-
-Nenhum snapshot parcial é gravado; o ARG pode estar defasado e as quatro leituras não são atômicas. Use a mesma versão do exportador nas duas capturas. Os CSV têm nomes de hosts e IDs de assinaturas: mantenha-os fora do Git e exclua-os após o uso ([testes offline](../../scripts/Test-ArcSqlPaygSnapshot.Tests.ps1)).
-
-</details>
+1. Selecione as assinaturas e abra **Como usar**; use a barra superior para seguir os passos descritos no guia. Ligue **Orientações** (On) para ver o texto completo.
+2. **Revisão PAYG:** leia *ArcStatus*, *ExtensionState*, *ConversionRisk* e *ReviewReasons* de cada host.
+3. **Simulação:** script oficial com `-ReportOnly`, comparado com *Script selecionaria (ARG)*.
+4. **Piloto e confirmação:** `-WaitForCompletion` em um conjunto pequeno, Cost Management, tag de implantação automática.
 
 ## Abas
 
 | Aba | Uso |
 |---|---|
-| Como usar | Caminho de 8 passos, limites |
-| Resumo | Hosts SQL x máquinas Arc, conexões, distribuição de licenças, versões, suporte |
-| Revisão PAYG / exportações | Prioridade, seleção do script, próxima ação |
-| Inventário completo / exportação | Evidências por host, busca, exportação |
-| Arquitetura / dimensionamento | VM x físico, núcleos, pCore, virtualização ilimitada |
-| SQL em VMs Azure | `Microsoft.SqlVirtualMachine` (não Arc): PAYG / AHUB / DR por edição; ausente, `NotSet` e `Unknown` aparecem como Not reported (os dois últimos não são [enums da API](https://learn.microsoft.com/azure/templates/microsoft.sqlvirtualmachine/2023-10-01/sqlvirtualmachines)) |
-| Validações externas | ESU, consentimento CSP, conectividade, pCore, tags, extensão, histórico de mudanças PAYG (até 10 consultas) |
-| Referências / execução | Fontes |
+| Como usar | Caminho de 8 passos e botões |
+| Resumo | Hosts SQL x máquinas Arc, conexão, extensão, distribuição de licenças, versões, suporte |
+| Revisão PAYG | Fatos por host, seleção do script, risco da conversão, próxima ação; pendências de reconciliação |
+| Inventário | Evidências por host, busca, exportação |
+| Arquitetura e núcleos | VM x físico, núcleos, pCore, virtualização ilimitada |
+| SQL em VMs do Azure | `Microsoft.SqlVirtualMachine` (não Arc): PAYG, AHUB e DR por edição |
+| Validações | ESU, consentimento CSP, conectividade, pCore, tags, extensão, histórico de mudanças PAYG |
+| Referências | Roteiro de execução, fontes, cinco últimas versões |
 
-## Requisitos
+## Requisitos e permissões
 
 - **Leitor** (Reader) ou superior nas assinaturas selecionadas, para o Azure Resource Graph; sem outro provedor nem agente.
 - Instâncias do SQL Server no Azure Arc com a extensão do SQL Server.
 - Scripts opcionais: PowerShell 7 e Az.Accounts.
 
-## Importação
+## Implantação e importação
 
-- Botão **Deploy to Azure** acima, ou
-- Portal: **Monitor** (ou **Azure Arc**) → **Workbooks** → **Novo** → **Editor avançado** (`</>`) → **Modelo da galeria** → cole [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json) → **Aplicar** → **Salvar**.
+- O botão **Deploy to Azure** acima usa o [template ARM em português](../../templates/arc-sql-payg-readiness-pt-br-azuredeploy.json). Esta edição funciona de forma independente; não requer outra implantação nem permite trocar de idioma.
+- Portal: **Monitor** (ou **Azure Arc**) → **Workbooks** → **Novo** → **Editor avançado** (`</>`) → **Modelo da galeria** → cole [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json) → **Aplicar** → **Salvar**.
 
-**Atualizar via ARM:** reutilize o GUID; sem ele, [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) cria outro workbook (verificado em 2026-11-06). Faça backup antes; fixe templates remotos em um commit revisado.
+**Atualizar via ARM:** reutilize o GUID desta edição; sem ele, [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) cria outro workbook. Faça backup antes; fixe templates remotos em um commit revisado. Um push no GitHub não atualiza um workbook implantado.
 
 ```azurecli
-az deployment group create --resource-group <resource-group> --template-file templates/arc-sql-payg-readiness-azuredeploy.json --parameters workbookId=<existing-workbook-guid>
+az deployment group create --resource-group <resource-group> --template-file templates/arc-sql-payg-readiness-pt-br-azuredeploy.json --parameters workbookId=<existing-workbook-guid>
 ```
 
-**Publicar:** registre a revisão publicada no Azure na nova linha editorial **antes** de salvar ([registro de revisões](CHANGELOG.md#azure-revision-tracking)). Um push no GitHub não atualiza o Azure.
+## Interpretação
+
+- **Sem prioridade nem pontuação próprias.** As linhas são ordenadas por *CoreEstimateNotBilling* (maior primeiro) e depois por *MachineName*.
+- **Ícones** (o texto sempre aparece ao lado): *success* = estado esperado (`Connected`, `Succeeded`, sem sinal de risco, requisito documentado atendido); *warning* = diferente do esperado ou requisito documentado não atendido; *critical* = falha informada pela própria fonte (`Failed`); *info* = fato registrado; *unknown* = sem dado ou não visível.
+- **ReviewReasons** lista os fatos encontrados no host: sem máquina Arc, conexão Arc não confirmada, extensão SQL ausente ou diferente de Succeeded, conversão com risco, HA/DR, edição gratuita/teste, LicenseType não definido, descoberta SQL diferente de true, SQL 2014/2016 sem ESU, VM em outro provedor, Server+CAL. As *Pendências de reconciliação* listam os hosts com motivo de revisão e os hosts que o script não selecionaria e que não estão em PAYG.
+- **Estimativa de núcleos** (não é cobrança):
+
+| Host | Estimativa |
+|---|---|
+| Qualquer | Mínimo 4; valores desconhecidos preservados |
+| VM ou formato desconhecido, Standard | Até 24 até o SQL Server 2022, 32 no 2025 ([capacidade computacional do mecanismo](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server), não é teto de cobrança) |
+| Físico | Todos os núcleos físicos (Learn: host sem VMs é cobrado por todos eles na maior edição; verificado em 2026-11-13) |
+| Só edições gratuitas | 0 |
+
+- Status ausente ou `AwaitingConnection` exige validação e não é achado de desconexão. Dias em um estado do Arc não são o intervalo de cobrança ([FAQ de cobrança](https://learn.microsoft.com/sql/sql-server/azure-arc/faq#pay-as-you-go-billing)).
+
+## Etapas opcionais
+
+**Snapshot antes/depois.** `resourcechanges` guarda 14 dias de histórico ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), verificado em 2026-12-19) e pode omitir registros. Para registrar uma mudança para PAYG ou licença de núcleos físicos, execute o [exportador](../../scripts/Export-ArcSqlPaygSnapshot.ps1) somente leitura antes e depois e, em seguida, o [comparador](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) offline, a partir da raiz do repositório, no PowerShell 7 com Az.Accounts:
+
+```powershell
+$subscriptionId = '<subscription-id>'
+$before = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label Before -Subscriptions $subscriptionId
+# depois que a mudança, autorizada separadamente, aparecer no ARG:
+$after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $subscriptionId
+./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
+```
+
+Confira: sem o aviso "Some subscriptions returned no Arc data"; hosts convertidos mostram `NotPAYG -> DirectPAYG` ou `NotPAYG -> PhysicalCoreLicense`; revise cada host *ATTENTION*. `-PlannedHostsCsv <arquivo>` marca os hosts planejados como `CONVERTED`, `CONVERTED_WITH_ATTENTION`, `NOT_CONVERTED` ou `NOT_FOUND_AFTER`. Nenhum snapshot parcial é gravado. Os CSV têm nomes de hosts e IDs de assinaturas: mantenha-os fora do Git e exclua-os após o uso.
+
+**Execute as verificações de consulta.** Comece pelo lint offline e rode as consultas desta edição (HTTP 429 tem nova tentativa):
+
+```powershell
+$wb = './workbooks/arc-sql-payg-readiness-workbook-pt-br.json'
+./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -DryRun -Language PT
+./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language PT
+./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Burst -Language PT
+```
+
+Confira: "No failed queries or parameter failures." e código de saída `0`. Os resultados ficam em `./workbook-test-results/` (mantenha privados).
+
+## Recursos em preview
+
+Nenhum item em preview (verificado em 2026-12-20).
 
 ## Validação realizada
 
-O [validador](../../scripts/Test-ArcWorkbookQueries.ps1) compartilhado executa as consultas somente leitura; resultados **INCOMPLETE** reprovam (também no Burst), e as consultas por host preservam `id` para a paginação. Um laboratório pequeno não comprova o comportamento em escala.
-
-### Execute as verificações (opcional)
-
-A partir da raiz do repositório, no PowerShell 7 com Az.Accounts:
-
-1. **Lint offline** (sem chamar o Azure).
-
-   ```powershell
-   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath ./workbooks/arc-sql-payg-readiness-workbook.json -DryRun
-   ```
-
-   Confira: `$LASTEXITCODE` é `0`.
-
-2. **Consultas em EN, PT e em paralelo** (`-Burst`; HTTP 429 tem nova tentativa, veja as [orientações sobre limitação](https://learn.microsoft.com/pt-br/azure/governance/resource-graph/concepts/guidance-for-throttled-requests)).
-
-   ```powershell
-   $wb = './workbooks/arc-sql-payg-readiness-workbook.json'
-   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language EN
-   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language PT
-   ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Burst
-   ```
-
-   Resultado: um `./workbook-test-results/results_<timestamp>.csv` por execução (mantenha privado). Confira: "No failed queries or parameter failures." e código de saída `0`; **Skipped (aguarda seleção)** só aguarda a seleção de uma linha.
-
-Depois, clique em todas as abas e botões do caminho guiado no portal: testes de API não verificam renderização nem navegação.
+- Candidato local: comparação offline da incorporação no template, dos filtros, da navegação, das consultas e dos ícones com a base. Verificações anteriores cobriram simulação e mocks e mostraram que o filtro das *Pendências de reconciliação* selecionava as mesmas linhas da 2.5.3 na emulação offline.
+- O [validador](../../scripts/Test-ArcWorkbookQueries.ps1) compartilhado executa as consultas somente leitura; resultados **INCOMPLETE** reprovam. Um laboratório pequeno não comprova o comportamento em escala.
+- Não verificado neste candidato: renderização no portal dos nomes das abas, títulos, ícones e da chave Orientações, e execução das consultas em um tenant. Clique em todas as abas e botões depois de implantar.
 
 ## Documentação oficial
 
@@ -145,12 +115,17 @@ Depois, clique em todas as abas e botões do caminho guiado no portal: testes de
 - [Gerenciar o tipo de licença em escala](https://learn.microsoft.com/sql/sql-server/manage-license-type-at-scale)
 - [Atualizações de Segurança Estendidas](https://learn.microsoft.com/sql/sql-server/azure-arc/extended-security-updates)
 - [`manage-payg-transition.ps1` (sql-server-samples)](https://github.com/microsoft/sql-server-samples/blob/e1163bff690ef8b3109d83dd139ffdf1a40219da/samples/manage/manage-payg-transition/manage-payg-transition.ps1)
+- [Renderizadores e nomes de ícones dos workbooks](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-renderers)
 
-## Limites conhecidos
+## Limites
 
 - *Script selecionaria (ARG)* aproxima o exemplo fixado no commit `e1163bf`; não o executa nem prevê o resultado. Revise o [fluxo separado de consentimento de cobrança recorrente](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) e obtenha aprovação antes de qualquer mudança.
 - Direitos (Software Assurance), cobrança e contratos CSP não são visíveis.
-- As dicas de ESU não têm datas. Segundo o Learn (verificado em 2026-11-10), o suporte estendido terminou para o [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) em 2024-07-09 e para o [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) em 2026-07-14; os limites dos anos de ESU não foram verificados.
-- `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` ([exemplos de configuração](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)) e `ConsentToRecurringPAYG.Consented` ([orientação sobre consentimento](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent), verificado em 2026-12-19) são livres (validador: `DOCUMENTED`), não propriedades tipadas do ARM; o ARG pode omiti-las. `Unknown`/`NotSet` são `DEFENSIVE`, não enums.
+- As dicas de ESU não têm datas. Segundo o Learn (verificado em 2026-11-10), o suporte estendido terminou para o [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) em 2024-07-09 e para o [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) em 2026-07-14.
+- `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` e `ConsentToRecurringPAYG.Consented` são configurações livres ([configuração](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)), não propriedades tipadas do ARM; o ARG pode omiti-las.
 - O pCore compara os planos dos [recursos SQLServerLicense](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) em `Activated` na mesma assinatura; coincidência não comprova cobertura.
-- O ARG retorna no máximo 1.000 registros por requisição; a paginação até as 10.000 linhas configuradas na grade não foi verificada ([paginação do ARG](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data), [limites de workbooks](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-limits); verificado em 2026-11-06). Confirme a completude antes de usar uma exportação.
+- O ARG retorna no máximo 1.000 registros por requisição; a paginação até as 10.000 linhas configuradas na grade não foi verificada ([limites de workbooks](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-limits)). Confirme a completude antes de usar uma exportação.
+
+## Aviso, uso de IA e atribuições
+
+O aviso de IA está no topo deste guia e no rodapé do workbook; os detalhes das ferramentas estão no [aviso legal](../../DISCLAIMER.md#aviso-legal). O workbook executa consultas predefinidas e não usa IA generativa durante a execução. Nomes e marcas de terceiros pertencem aos seus titulares. Código: [LICENSE](../../LICENSE); documentação: [LICENSE-DOCS](../../LICENSE-DOCS).

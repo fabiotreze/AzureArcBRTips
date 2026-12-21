@@ -6,15 +6,17 @@ Personal, independent repository (owner: Fabio Rodrigues Vieira Costa). It is **
 Each project is a self-contained unit with the same layout:
 
 ```
-workbooks/<project>-workbook.json            # the Azure Workbook (Gallery Template JSON)
+workbooks/<project>-workbook.json            # English Azure Workbook (stable Gallery Template JSON path)
+workbooks/<project>-workbook-pt-br.json      # independent Portuguese Gallery Template JSON
 workbooks/<project>/README.md                # English guide
 workbooks/<project>/README.pt-BR.md          # Portuguese (Brazil) guide
 workbooks/<project>/CHANGELOG.md             # per-project versions (independent of the repo)
-templates/<project>-azuredeploy.json         # ARM template embedding the workbook ("Deploy to Azure" button)
+templates/<project>-azuredeploy.json         # ARM template embedding the workbook; opens in English ("Deploy to Azure" button of the English guide)
+templates/<project>-pt-br-azuredeploy.json   # embeds the standalone Portuguese workbook (Portuguese guide only)
 scripts/                                      # shared tooling (Test-ArcWorkbookQueries.ps1 and its offline mock tests Test-ArcWorkbookQueries.Tests.ps1, which must pass after any change to the harness; Test-ArcWorkbookContract.ps1 checks queries against public Microsoft metadata, with offline tests Test-ArcWorkbookContract.Tests.ps1)
 README.md / README.en-US.md                  # root catalog in pt-BR (landing page) and English
 ```
-Current projects: `arc-agent-support` (Connected Machine agent compliance), `arc-sql-payg-readiness` (SQL Server enabled by Azure Arc – PAYG readiness), `arc-sql-resource-reconciliation` (SQL resource relationship and metadata exceptions) and `azure-security-posture-and-exposure` (security posture and exposure).
+Current projects (folder → single name): `arc-agent-support` → Azure Arc Connected Machine Agent Versions; `arc-sql-payg-readiness` → Azure Arc SQL Server PAYG Readiness; `arc-sql-resource-reconciliation` → Azure Arc SQL Resource Reconciliation; `azure-security-posture-and-exposure` → Azure Security Posture and Exposure.
 
 The three Arc projects use the stable names above. `azure-security-posture-and-exposure` uses versioned names: `workbooks/azure-security-posture-and-exposure-workbook-v<version>-compact-<en-us|pt-br>.json`, `templates/azure-security-posture-and-exposure-v<version>-<en-us|pt-br>-azuredeploy.json` and `scripts/Export-AzureWorkbookData-v<version>.ps1`. Each release renames them and updates the exporter allowlist and `-Release` default; kept by owner decision; revisit at a future major change.
 
@@ -22,9 +24,9 @@ The three Arc projects use the stable names above. `azure-security-posture-and-e
 1. **Bilingual.** Every user-facing doc exists in English and Portuguese (pt-BR). Change one, change the other in the same commit.
 2. **Independent versions.** A project version is not a repo version. The version appears only in: the "Current version" / "Versão atual" line of both project guides, `workbooks/<project>/CHANGELOG.md`, the editorial changelog or version parameter inside the workbook JSON, the ARM template `contentVersion` (`X.Y.Z.0`) and, for the posture project, the versioned file names. Update them together. Never put a version number in the root catalogs, the profile repository (fabiotreze/fabiotreze), video or media file names, or video content.
 3. **Do not hand-edit workbook JSON** (90 KB to 1.9 MB). Change it with a script or ask for the change to be generated; never let a tool reformat or truncate it. Always validate it parses as JSON afterwards.
-4. **The ARM template is generated from the workbook.** After any workbook change, regenerate `templates/<project>-azuredeploy.json` (clone the existing template, replace `serializedData`; set contentVersion to `X.Y.Z.0`; workbookId stays [newGuid()]) and commit both together.
+4. **The ARM template is generated from the workbook.** Embed each edition’s matching workbook JSON byte for byte in its own template. Keep existing English and Portuguese template paths, set `contentVersion` to `X.Y.Z.0`, and keep `workbookId` as `[newGuid()]`.
 5. **Catalog.** One table, same rows in the root `README.md` (pt-BR), `README.en-US.md` and the profile repository (absolute `https://github.com/fabiotreze/AzureArcBRTips/blob/main/...` links there). Format and ordering: [docs instructions](instructions/docs.instructions.md).
-6. **CHANGELOG.** Every project uses `## X.Y.Z — YYYY-MM-DD` headings (em dash), newest first, the English bullet(s) and then a `**Português:**` bullet. Keep any preamble short so the top heading stays within the first 8 lines (CI reads them).
+6. **CHANGELOG.** H1 `# Changelog — {name}` and no preamble; `## X.Y.Z — YYYY-MM-DD` headings (em dash), newest first, the English bullet(s) and then a `**Português:**` bullet. The top heading stays within the first 8 lines (CI reads them); older entries are kept as they are.
 7. **Files:** UTF-8 without BOM; LF line endings (`.gitattributes` keeps `*.json`, `*.ps1`, `*.md`, `*.yml` as LF in every working tree; do not change it, the exporter hashes the workbook files as checked out); Markdown tables start after a blank line; relative links only; no secrets, subscription IDs, tenant IDs or tokens anywhere (examples use placeholders).
 8. **Facts need a source.** Licensing, support and API statements must be checked against Microsoft Learn (or the cited script/CVE record) and linked. If something could not be verified, write "not verified" instead of asserting it. Do not copy Microsoft documentation text; summarize and link. Cite only generally available versions (for example the GA Microsoft cloud security benchmark); label preview content as preview or leave it out.
 9. **Read-only by design.** Workbooks only read (Azure Resource Graph / ARM GET). Never add actions that change customer resources.
@@ -38,10 +40,26 @@ The three Arc projects use the stable names above. `azure-security-posture-and-e
 ## Workbook design limits (learned in testing)
 - Azure Resource Graph throttles at about **15 queries per 5 seconds per user**. Keep **≤ 8–10 ARG queries visible per tab**; hide inactive tabs with conditional visibility (hidden items do not run).
 - Keep each query **≤ ~12,000 characters**; 15–17k character queries failed in the portal.
-- One bilingual tab bar ("EN / PT" labels) driven by a single parameter. Two tab bars break navigation. `linkLabel` does not resolve `{parameters}` in the portal (the braces are shown literally), so labels cannot follow `Language`; tested 2026-11-13 and reverted.
+- **One navigation bar per Arc deployment.** Use one native `tabs` bar with literal labels in the edition’s language and `link` actions that set the hidden, writable `SelectedTab` directly. Each group reads that same state and starts with a localized current-section label. The fixed, hidden `Language` value gates translations only. Portal navigation, row fit and any overflow require real testing.
 - Grids: set `rowLimit` explicitly (default 250); `tiles` stack vertically, so prefer compact tables for KPIs.
 - Use ARG-supported KQL only (no `let`, limited `join`/`union`); every query must run in both languages.
 - ARG limits (Microsoft Learn, "Understand the query language", checked 2026-11-12): at most 3 `join`/`union` in total (only one may be a cross-table join, unless all cross-table joins are Resources↔ResourceContainers); at most 3 `mv-expand`; `union` only inside one table or between Resources and ResourceContainers; a table cannot be the right side more than once (`DisallowedMaxNumberOfRemoteTables`). `policyresources` and `resourcechanges` cannot be combined with each other in a `union` (portal error `UnsupportedRemoteTableScenario`): use one query each.
+
+## Visual and text standard
+Owner-approved on 2026-12-20 for every workbook; `scripts/Test-WorkbookStandard.Tests.ps1` checks it offline (palette exceptions in `scripts/WorkbookStandard.Allowlist.json`).
+- **Names** (same in PT and EN: `workbookDisplayName`, workbook header, guide H1, `# Changelog — {name}`, catalogs, `DISCLAIMER.md`): Azure Security Posture and Exposure · Azure Arc Connected Machine Agent Versions · Azure Arc SQL Server PAYG Readiness · Azure Arc SQL Resource Reconciliation.
+- **AI notice** (exact text; always-visible workbook footer, top of each guide, `DISCLAIMER.md` item 9, root READMEs, profile). EN: "Created with AI assistance; AI-generated content may be inaccurate. Review the results before you share or use them. Whoever uses the results is responsible for analyzing them and for where and how they are used." PT: "Conteúdo criado com assistência de IA; o conteúdo gerado por IA pode conter imprecisões. Revise os resultados antes de compartilhar ou usar. A análise dos resultados, o destino e a forma de uso são responsabilidade de quem os utiliza."
+- **Independence** (footer, guides, root docs): "Independent project, not affiliated with or endorsed by Microsoft." / "Projeto independente, não afiliado nem endossado pela Microsoft."
+- **Ideal**: "Ideal = initial reference for review; confirm in the Microsoft Learn documentation before deciding." / "Ideal = referência inicial para revisão; confirme na documentação do Microsoft Learn antes de decidir." Column headers "(ideal: …)" are allowed.
+- **Icons** (official names, text always next to the icon): `success` = matches the ideal or expected state; `warning` = differs from the ideal; `info` = recorded fact; `critical`/`error` = error or failure reported by the source; `unknown` = no data, not visible or no permission. Native severity: Critical/High `critical`, Medium `warning`, Low `info`. No own scale: no 🔴🟠🟢, `PriorityNum`, numeric icons 1–4, `Sev*` on our own labels or emoji as status.
+- **Colors**: red/orange bars and heatmaps only for counts of findings or failures reported by the source or items outside the ideal (listed in the allowlist); inventory, cost and volume are blue; no green bars; tiles blue.
+- **Selection**: every grid that exports a parameter has the "▸" column (formatter 18 `Blank` "▸ {0}"), the title "select a row (▸) to…" / "clique numa linha (▸) para…", and child panels say what is selected and how to clear it.
+- **Language**: Arc editions have one language per deployment, one visible global control group, no language switch and no links to the other edition. The root catalog may offer a choice before deployment. Paired runs are for QA coverage only.
+- **Guidance** Off/On (type 10, default Off): long texts only with On; with Off, 1–2 lines per tab; descriptions ("i") on visible parameters.
+- **Header** (1 line): "{Name} · read-only queries · scope: {selected subscriptions} · permissions: Reader". **Footer** (2 lines, always visible): independence · [disclaimer] · [guide] · [history] + AI notice. **History** in the workbook: last 5 versions (version, date, 1 sentence) + link to the CHANGELOG.
+- **Templates**: Each Arc guide points only to its own independent template: `templates/<project>-azuredeploy.json` for English or `templates/<project>-pt-br-azuredeploy.json` for Portuguese. Posture keeps one versioned template per language.
+- **Guides**: 12 sections in this order: what it answers · quick path · tabs · requirements and permissions · deployment/import · interpretation · optional steps (if any) · preview features · validation performed · official documentation · limits · notice, AI use and attributions. At most 1,500 words; AI notice at the top; version line in the first 12 lines; Portuguese Learn links without `/en-us/`; "Preview (checked on YYYY-MM-DD)" or "No preview items (checked on YYYY-MM-DD)"; MCSB v1, with v2 in preview (never "GA").
+- Own short legal notice (do not copy Microsoft text); never translate strings compared by exporters, Excel or prompts; no Microsoft architecture icons embedded in workbooks.
 
 ## Lessons learned (evidence discipline)
 - Never assume a table, property or value. Confirm it on Microsoft Learn, the REST spec, the SDK reference or Azure Policy aliases (`Get-AzPolicyAlias`) and record the source and date. If it cannot be confirmed, keep it UNVERIFIED and defer to Microsoft support; do not state it as fact.
@@ -59,7 +77,7 @@ The three Arc projects use the stable names above. `azure-security-posture-and-e
 2. `scripts/Test-ArcWorkbookQueries.ps1` passes: `-DryRun`, `-Language PT`, `-Language EN`, `-Burst` (an occasional `OK_AFTER_429` is acceptable; failures are not).
 3. Imported in the portal (Advanced Editor), tabs and buttons clicked in PT and EN.
 4. Version, changelogs, READMEs (EN/PT), template and catalog updated (rules 2, 4, 5, 6).
-5. Posture project: `scripts/Test-PosturePackage.Tests.ps1` and the exporter `-SelfTest -Language pt-br` and `en-us` pass offline.
+5. Posture project: `scripts/Test-PosturePackage.Tests.ps1` and the exporter `-SelfTest -Language pt-br` and `en-us` pass offline. Every project: `scripts/Test-WorkbookStandard.Tests.ps1` passes offline.
 6. Commit message: imperative, English, mentions project and version, e.g. `Update SQL PAYG readiness workbook to v2.3.0 (...)`.
 
 ## Branches and pull requests
@@ -68,7 +86,7 @@ The three Arc projects use the stable names above. `azure-security-posture-and-e
 
 ## GitHub CI
 
-The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1` and the posture exporter `-SelfTest` in both languages (expected `147 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
+The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1`, `Test-WorkbookStandard.Tests.ps1` (visual and text standard, four projects) and the posture exporter `-SelfTest` in both languages (expected `147 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
 
 ## How to answer in this repo
 - Reply in the language of the file or of the user's message (Portuguese for pt-BR files).

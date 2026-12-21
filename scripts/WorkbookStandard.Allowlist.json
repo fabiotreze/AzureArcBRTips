@@ -1,0 +1,452 @@
+{
+  "description": "Red, orange and yellow palettes allowed by the visual and text standard (counts of findings or failures reported by the source, or items outside the ideal). Every other palette in the four workbooks must be neutral (blue). Checked by scripts/Test-WorkbookStandard.Tests.ps1.",
+  "palettes": [
+    {
+      "project": "arc-agent-support",
+      "item": "adv-summary",
+      "column": "PctAffected",
+      "palette": "orangeRed"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "ext-detail",
+      "column": "BehindTarget",
+      "palette": "orange"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "ext-issues",
+      "column": "Servers",
+      "palette": "orangeRed"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "extensions",
+      "column": "AutoUpgradePct",
+      "palette": "redGreen"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "extensions",
+      "column": "Failed",
+      "palette": "orangeRed"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "policy",
+      "column": "CompliancePct",
+      "palette": "redGreen"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "policy",
+      "column": "NonCompliantMachines",
+      "palette": "orangeRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "advs",
+      "column": "^Score$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "aisum",
+      "column": "^(SemPrivateEndpointAprovado|PEPendenteOuRejeitado)$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "aisum",
+      "column": "^AutenticacaoLocalLigada$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "aisum",
+      "column": "^RedeAberta$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "aisum",
+      "column": "^SemIdentidade$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "azfail",
+      "column": "^Falhas$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ca1",
+      "column": "^CANaoAplicado$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ca1",
+      "column": "^FatorUnico$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ca1",
+      "column": "^PctSemCA$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ca3",
+      "column": "^Falhas$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ctk",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "d1",
+      "column": "^Percentual$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "d8t",
+      "column": "^Alto$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "d8t",
+      "column": "^Baixo$",
+      "palette": "yellow"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "d8t",
+      "column": "^Medio$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "dfr",
+      "column": "^RecursosSemPlano$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "dgcov",
+      "column": "^Cobertura$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "dgcov",
+      "column": "^SemLog$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "dgpol",
+      "column": "^NaoConformes$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^Anonimo$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^AutenticacaoLocal$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^HTTPPermitido$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^PublicoComPE$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^PublicoHabilitado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^RedeAberta$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^SemPrivateEndpoint$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "exps",
+      "column": "^TLSAbaixo12$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f1a",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f1b",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f1c",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f2a",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f2b",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f3a",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f3b",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f3c",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f3d",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f3e",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f4a",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "f4b",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "la1",
+      "column": "^Falha$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "la2",
+      "column": "^Falha$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "lk",
+      "column": "^Resultado$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "mcsb1",
+      "column": "^AvaliacoesReprovadas$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "mcsb1",
+      "column": "^ControlesReprovados$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "mcsb2",
+      "column": "^AvaliacoesReprovadas$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "mcsb2",
+      "column": "^Reprovado$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "misum",
+      "column": "^SemTagResponsavel$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "nsgsum",
+      "column": "^Regras$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ownmg",
+      "column": "^PctSemOwner$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ownmg",
+      "column": "^SemOwner$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "ownrg",
+      "column": "^SemOwner$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pa1",
+      "column": "^Criticas$",
+      "palette": "redBright"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pa1",
+      "column": "^Seguranca$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pesum",
+      "column": "^Ausente$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pesum",
+      "column": "^Cobertura$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pesum",
+      "column": "^Desconectado$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pol1",
+      "column": "^Conformidade$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pol1",
+      "column": "^NaoConformes$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pol2",
+      "column": "^Conformidade$",
+      "palette": "redGreen"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pol2_rnc",
+      "column": "^PctRecursosNaoConformes$",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "pol3",
+      "column": "^Recursos$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "privsub",
+      "column": "^RecomendacoesIdentidade$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "sig1",
+      "column": "^Eventos$",
+      "palette": "orange"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "spd",
+      "column": "^Tentativas$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "spf",
+      "column": "^Tentativas$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "std",
+      "column": "^ControlesReprovados$",
+      "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "wid2",
+      "column": "^Deteccoes$",
+      "palette": "orange"
+    }
+  ],
+  "bilingualLabels": [
+    "Language / Idioma"
+  ]
+}

@@ -44,7 +44,7 @@
 
 .EXAMPLE
   Connect-AzAccount -Tenant <tenant-id>
-  ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook.json -Language PT -Burst
+  ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook-pt-br.json -Burst
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-agent-support-workbook.json -Language EN -FilterCombos OneFactor -ExtensionDrill 3
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-agent-support-workbook.json -DryRun
 #>
@@ -70,6 +70,16 @@ $querySupportPath = Join-Path $PSScriptRoot 'ArcQuerySupport.ps1'
 . $querySupportPath
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $wb = Get-Content -Raw -Path $WorkbookPath -Encoding utf8 | ConvertFrom-Json -Depth 100
+$fixedEdition = @($wb.items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters } |
+  Where-Object { $_.name -ceq 'Language' -and $_.type -eq 1 -and $_.isHiddenWhenLocked -and $_.value -cin 'EN','PT' })
+if ($fixedEdition.Count -eq 1) {
+  $edition = $fixedEdition[0].value
+  if (($PSBoundParameters.ContainsKey('Language') -and $Language -ne $edition) -or
+      ($SetParam.ContainsKey('Language') -and $SetParam['Language'] -ne $edition)) {
+    throw "This workbook edition is fixed to $edition. Use the JSON for the edition you want to test."
+  }
+  $Language = $edition
+}
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
 $results = [System.Collections.Concurrent.ConcurrentBag[object]]::new()
 $queryCache = @{}
