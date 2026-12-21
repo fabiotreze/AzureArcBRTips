@@ -110,9 +110,10 @@ As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiV
 | 2026-11-12 | 28 máquinas, PT e EN | 719 consultas com sucesso por idioma; DryRun e Burst aprovados; 73 casos semânticos; contrato 0 FAIL |
 | 2026-11-13 | Diagnóstico de extensões, 612 máquinas | 57 linhas agrupadas em 7; condições SQL não saudáveis forçadas numa cópia de teste |
 | 2026-12-20 | 5.4.0, offline | Emulação em Python das verificações offline do CI em PT e EN; PowerShell indisponível |
-| 2026-12-20 | Candidato local, offline | Comparação do ARM, dos padrões de escopo e filtros, das consultas, dos ícones e das rotas desta edição com a base. |
+| 2026-12-20 | Candidato local, offline (histórico, antes da publicação) | Comparação do ARM, dos padrões de escopo e filtros, das consultas, dos ícones e das rotas desta edição com a base. |
+| 2026-12-21 | 5.4.3, publicada, PT e EN | Implantada pelo usuário com o botão público **Deploy to Azure** do guia de cada edição; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Visão geral → Inventário, escopo mantido em All); não exaustiva. |
 
-Não verificado neste candidato: renderização no portal, cliques de navegação, valores traduzidos e casos semânticos ao vivo. Detalhes por mudança: [CHANGELOG](CHANGELOG.md).
+Esta evidência cobre a implantação e a navegação por amostragem, não todos os painéis, consultas ou casos semânticos. Detalhes por mudança: [CHANGELOG](CHANGELOG.md).
 
 ## Documentação oficial
 
