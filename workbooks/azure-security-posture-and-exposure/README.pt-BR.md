@@ -4,15 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.8** · **Candidato final PT-BR, ainda não publicado** · consultas somente leitura
+**Versão atual: 1.0.8** · **PT-BR** · consultas somente leitura
 
 [Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.8-pt-br-azuredeploy.json)
 
 [Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.8-pt-br-azuredeploy.json) · [Anexo 1.0.8](REFERENCIAS-v1.0.8.pt-BR.md)
-
-O botão implanta o template PT-BR da branch main do repositório; ele só funciona depois que esta versão for publicada. Até lá, implante o arquivo de template local em laboratório autorizado, com GUID novo. Os links do workbook para o anexo também só funcionam após a publicação.
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -110,10 +108,13 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Validação realizada
 
-**Candidato final, ainda não publicado.** As duas evidências abaixo ficam separadas.
+**1.0.8 publicada (2026-12-21).** As evidências abaixo ficam separadas.
 
-- **Verificado em laboratório (build 1.0.8 anterior, não estes arquivos finais):** no laboratório FDPO, os templates PT-BR e EN-US foram implantados (os templates 1.0.7 tinham sido rejeitados por tamanho), o workbook abriu e Visão geral → Telemetria trocou de aba. Os filtros globais ocuparam duas linhas a 1024 px. Os painéis de custo não foram validados: o custo da assinatura retornou erro 429 (limitação) e o custo do grupo de gerenciamento retornou RBACAccessDenied. Logs e exportação não foram validados.
-- **Candidato final (só verificações offline):** a coluna ▸ passa a ser a primeira nas grades seletoras estreitas, os rótulos dos filtros ficaram mais curtos e o cabeçalho não mostra mais o rótulo de candidato. Verificado offline nos dois idiomas: só as mudanças previstas, navegação (11 abas, 59 links de seção), inventário de consultas, tamanhos e hashes do exportador. Estes arquivos finais não foram implantados nem abertos no portal; o `-SelfTest` do exportador e o `scripts/Test-PosturePackage.Tests.ps1` não foram executados com eles.
+- **Arquivos publicados:** as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes.
+- **Verificações por amostragem em laboratório (arquivos 1.0.8 finais, antes da publicação; não exaustivas):** as duas edições abriram e chegaram a IA → Consumo e custo; a célula ▸ selecionou a assinatura sem seguir o link do recurso. O painel de custo mostrou um estado informativo (sem custo de IA no período ou sem permissão de leitura de custos), o que não comprova custo zero.
+- **Exportador:** o `-SelfTest` passou nos dois idiomas (147 aprovados, 0 falhas). Uma exportação real de amostra do Resource Graph (cobertura parcial) passou na verificação oficial `-PrepareExcel -ValidateOnly`. Logs, valores de custo e geração do Excel não foram verificados.
+- **Histórico (build 1.0.8 anterior, não os arquivos publicados):** em laboratório, os templates PT-BR e EN-US foram implantados (os templates 1.0.7 tinham sido rejeitados por tamanho), o workbook abriu e Visão geral → Telemetria trocou de aba. Os filtros globais ocuparam duas linhas a 1024 px. Os painéis de custo não foram validados: o custo da assinatura retornou erro 429 (limitação) e o custo do grupo de gerenciamento retornou RBACAccessDenied. Logs e exportação não foram validados.
+- **Histórico, antes da publicação (verificações offline):** a coluna ▸ passa a ser a primeira nas grades seletoras estreitas, os rótulos dos filtros ficaram mais curtos e o cabeçalho não mostra mais o rótulo de candidato. Verificado offline nos dois idiomas: só as mudanças previstas, navegação (11 abas, 59 links de seção), inventário de consultas, tamanhos e hashes do exportador.
 
 ## Documentação oficial
 
@@ -125,7 +126,7 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 - As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas. Ordenar não é priorizar.
 - O Resource Graph aceita 1.000 assinaturas por consulta; alguns painéis ARM leem só a primeira página.
-- O template fica abaixo de 2.000.000 bytes, com tamanho próximo ao do build 1.0.8 anterior que foi implantado em laboratório; o limite exato do serviço não é documentado, então estes arquivos finais ainda precisam da própria implantação.
+- O template fica abaixo de 2.000.000 bytes e os templates 1.0.8 publicados foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
 
 ## Aviso, uso de IA e atribuições
 

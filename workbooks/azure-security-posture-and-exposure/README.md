@@ -4,15 +4,13 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 1.0.8** · **EN-US final candidate, not yet published** · read-only queries
+**Current version: 1.0.8** · **EN-US** · read-only queries
 
 [Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.8-en-us-azuredeploy.json)
 
 [ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.8-en-us-azuredeploy.json) · [1.0.8 annex](REFERENCES-v1.0.8.md)
-
-The button deploys the EN-US template from the repository's main branch, so it works only after this release is published; until then, deploy the local template file in an approved lab with a new GUID. The workbook's annex links also resolve only after publication.
 
 Azure Monitor workbook with predefined read-only queries over the selected subscriptions and, optionally, one Log Analytics workspace. It shows posture and exposure evidence to confirm at each source; it does not compute risk, rank findings or certify compliance.
 
@@ -110,10 +108,13 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Validation performed
 
-**Final candidate, not yet published.** The two kinds of evidence below are kept apart.
+**Published 1.0.8 (2026-12-21).** The kinds of evidence below are kept apart.
 
-- **Verified in the lab (earlier 1.0.8 build, not these final files):** in the FDPO lab, the EN-US and PT-BR templates deployed (the 1.0.7 templates had been rejected for size), the workbook opened, and Overview → Telemetry switched tabs. Global filters wrapped to two lines at 1024 px. Cost panels were not validated: subscription cost returned error 429 (throttling) and management group cost returned RBACAccessDenied. Logs and export were not validated.
-- **Final candidate (offline checks only):** the ▸ column moves first in the narrow selector grids, the filter labels are shorter, and the header no longer shows the candidate label. Checked offline in both languages: only the intended changes, navigation (11 tabs, 59 section links), query inventory, sizes and exporter hashes. These final files have not been deployed or opened in the portal; the exporter `-SelfTest` and `scripts/Test-PosturePackage.Tests.ps1` have not run on them.
+- **Published files:** both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present.
+- **Lab spot checks (final 1.0.8 files, before publication; not exhaustive):** both editions opened and reached AI → Consumption and cost; the ▸ cell selected the subscription without following the resource link. The cost panel showed an informational state (no AI cost for the period, or no cost-reader permission), which does not prove zero cost.
+- **Exporter:** `-SelfTest` passed in both languages (147 passed, 0 failed). A real Resource Graph sample export (partial coverage) passed the official `-PrepareExcel -ValidateOnly` check. Logs, cost values and Excel generation were not verified.
+- **Historical (earlier 1.0.8 build, not the published files):** in the lab, the EN-US and PT-BR templates deployed (the 1.0.7 templates had been rejected for size), the workbook opened, and Overview → Telemetry switched tabs. Global filters wrapped to two lines at 1024 px. Cost panels were not validated: subscription cost returned error 429 (throttling) and management group cost returned RBACAccessDenied. Logs and export were not validated.
+- **Historical, before publication (offline checks):** the ▸ column moves first in the narrow selector grids, the filter labels are shorter, and the header no longer shows the candidate label. Checked offline in both languages: only the intended changes, navigation (11 tabs, 59 section links), query inventory, sizes and exporter hashes.
 
 ## Official documentation
 
@@ -125,7 +126,7 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 - Grids show up to 1,000 rows; the exporter with `-Full` reads every row. Ordering is not prioritizing.
 - Resource Graph accepts 1,000 subscriptions per query; some ARM panels read only the first page.
-- The template is below 2,000,000 bytes and close in size to the earlier 1.0.8 build that deployed in the lab; the exact service limit is not documented, so these final files still need their own deployment.
+- The template is below 2,000,000 bytes and the published 1.0.8 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
 
 ## Notice, AI use and attributions
 

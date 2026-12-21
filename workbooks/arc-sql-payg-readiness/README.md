@@ -103,9 +103,10 @@ No preview items (checked on 2026-12-20).
 
 ## Validation performed
 
-- Local candidate: offline comparison of template embedding, filters, navigation, queries and icons against the baseline. Earlier checks covered the harness in dry-run and mock mode and showed the *Reconciliation backlog* filter selected the same rows as 2.5.3 in the offline emulation.
+- Published 2.6.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (How to use → Inventory, scope kept at All, Arc SQL host rows returned); not exhaustive.
+- Historical, before publication — local candidate: offline comparison of template embedding, filters, navigation, queries and icons against the baseline. Earlier checks covered the harness in dry-run and mock mode and showed the *Reconciliation backlog* filter selected the same rows as 2.5.3 in the offline emulation.
 - The shared [harness](../../scripts/Test-ArcWorkbookQueries.ps1) runs the queries read-only; **INCOMPLETE** results fail. A small lab does not prove behavior at scale.
-- Not verified in this candidate: portal rendering of tab labels, titles, icons and the Guidance switch, and query runs in a tenant. Click every tab and button after deploying.
+- This evidence covers deployment and sampled navigation, not every tab, query or the CSV export.
 
 ## Official documentation
 
