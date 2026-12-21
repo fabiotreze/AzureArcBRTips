@@ -2,8 +2,8 @@
 
 ## 5.4.3 — 2026-12-21
 
-- **Local layout candidate (not published):** the *Distribution charts* switch moved from the global filter row into **1-2 Overview** (the only tab it affects; default Off), leaving six global controls. Hidden text, footer and download parameters of the other language were removed from each edition; the visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Portal retest pending.
-- **Português:** **Candidato local de layout (não publicado):** a chave *Gráficos de distribuição* saiu da linha de filtros globais para a **1-2 Visão geral** (a única aba afetada; padrão Off), deixando seis controles globais. Textos, rodapé e parâmetros de download ocultos do outro idioma foram removidos de cada edição; conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Reteste no portal pendente.
+- **Layout:** the *Distribution charts* switch moved from the global filter row into **1-2 Overview** (the only tab it affects; default Off), leaving six global controls. Hidden text, footer and download parameters of the other language were removed from each edition; the visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Published on 2026-12-21: both editions were deployed from their own public Deploy to Azure buttons and the workbook resources were present; navigation was spot-checked separately in a lab (not exhaustive).
+- **Português:** **Layout:** a chave *Gráficos de distribuição* saiu da linha de filtros globais para a **1-2 Visão geral** (a única aba afetada; padrão Off), deixando seis controles globais. Textos, rodapé e parâmetros de download ocultos do outro idioma foram removidos de cada edição; conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Publicada em 2026-12-21: as duas edições foram implantadas com os próprios botões públicos Deploy to Azure e os recursos de workbook estavam presentes; a navegação foi verificada por amostragem, separadamente, em laboratório (não exaustiva).
 
 ## 5.4.2 — 2026-12-20
 

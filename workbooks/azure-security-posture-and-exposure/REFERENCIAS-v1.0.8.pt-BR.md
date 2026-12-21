@@ -1,6 +1,6 @@
 # Referências e exemplos — Postura 1.0.8 (PT-BR)
 
-Candidato local, não publicado. Material estático; abrir este anexo não executa consultas.
+Material estático; abrir este anexo não executa consultas.
 
 ## ideal-fontes
 

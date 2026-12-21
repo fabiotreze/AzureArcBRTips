@@ -122,7 +122,9 @@ Nenhum item em preview (verificado em 2026-12-20). As consultas leem só o ARG (
 
 Em 2026-11-06, numa assinatura de laboratório, as 15 consultas rodaram sem erro em PT e EN, normal e burst (sem erro, não achados reais); só a aba **Conectividade** foi **verificada no portal**. Nada foi alterado no Azure. A versão 1.3.0 passou nas verificações offline em 2026-12-20; a renderização no portal não foi verificada.
 
-O candidato local foi comparado offline com a base quanto à incorporação no template, aos filtros, à navegação, às consultas e aos ícones. O comportamento no portal não foi verificado.
+Histórico, antes da publicação: o candidato local foi comparado offline com a base quanto à incorporação no template, aos filtros, à navegação, às consultas e aos ícones.
+
+1.3.3 publicada (2026-12-21): as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Relacionamentos → Conectividade, escopo mantido em All); não exaustiva.
 
 - **Observado:** host desconectado ou expirado; host declarado de FCI sem projeção de nó; AG WSFC básico; instância cuja máquina Arc foi excluída.
 - **Executado, sem caso positivo:** extensão SQL para Linux; instância fora de Connected (exemplo documentado `Registered`); extensão removida com a instância remanescente.

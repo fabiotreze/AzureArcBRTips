@@ -122,7 +122,9 @@ No preview items (checked on 2026-12-20). The queries read only ARG (no `api-ver
 
 On 2026-11-06, in a lab subscription, the 15 queries ran without error in PT and EN, normal and burst (no error, not real findings); only the **Connectivity** tab was **verified in the portal**. Nothing in Azure was changed. Version 1.3.0 passed the offline checks on 2026-12-20; its portal rendering is not verified.
 
-The local candidate was compared offline with the baseline for template embedding, filters, navigation, queries and icons. Its portal behavior is not verified.
+Historical, before publication: the local candidate was compared offline with the baseline for template embedding, filters, navigation, queries and icons.
+
+Published 1.3.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Relationships → Connectivity, scope kept at All); not exhaustive.
 
 - **Observed:** disconnected or expired host; FCI declared host without node projection; basic WSFC AG; instance whose Arc machine was deleted.
 - **Executed, no positive case:** Linux SQL extension; instance not Connected (documented example `Registered`); extension removed, instance remaining.
