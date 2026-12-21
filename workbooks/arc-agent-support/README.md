@@ -110,9 +110,10 @@ The queries use api-versions without `-preview` (`ApiVersion` 2025-01-13, `ExtAp
 | 2026-11-12 | 28 machines, EN and PT | 719 successful queries per language; DryRun and Burst passed; 73 semantic cases; contract 0 FAIL |
 | 2026-11-13 | Extension diagnostics, 612 machines | 57 rows grouped into 7; SQL unhealthy conditions forced in a test copy |
 | 2026-12-20 | 5.4.0, offline | Python emulation of the offline CI checks in EN and PT; PowerShell was not available |
-| 2026-12-20 | Local candidate, offline | Compared the edition's ARM, scope and filter defaults, queries, icons and routes with the baseline. |
+| 2026-12-20 | Local candidate, offline (historical, before publication) | Compared the edition's ARM, scope and filter defaults, queries, icons and routes with the baseline. |
+| 2026-12-21 | 5.4.3, published, EN and PT | Deployed by the user from each edition's own public **Deploy to Azure** button; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Overview → Inventory, scope kept at All); not exhaustive. |
 
-Not verified in this candidate: portal rendering, navigation clicks, translated values and live semantic cases. Details per change: [CHANGELOG](CHANGELOG.md).
+This evidence covers deployment and sampled navigation, not every panel, query or semantic case. Details per change: [CHANGELOG](CHANGELOG.md).
 
 ## Official documentation
 

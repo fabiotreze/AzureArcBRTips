@@ -103,9 +103,10 @@ Nenhum item em preview (verificado em 2026-12-20).
 
 ## Validação realizada
 
-- Candidato local: comparação offline da incorporação no template, dos filtros, da navegação, das consultas e dos ícones com a base. Verificações anteriores cobriram simulação e mocks e mostraram que o filtro das *Pendências de reconciliação* selecionava as mesmas linhas da 2.5.3 na emulação offline.
+- 2.6.3 publicada (2026-12-21): as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Como usar → Inventário, escopo mantido em All, linhas de hosts SQL do Arc retornadas); não exaustiva.
+- Histórico, antes da publicação — candidato local: comparação offline da incorporação no template, dos filtros, da navegação, das consultas e dos ícones com a base. Verificações anteriores cobriram simulação e mocks e mostraram que o filtro das *Pendências de reconciliação* selecionava as mesmas linhas da 2.5.3 na emulação offline.
 - O [validador](../../scripts/Test-ArcWorkbookQueries.ps1) compartilhado executa as consultas somente leitura; resultados **INCOMPLETE** reprovam. Um laboratório pequeno não comprova o comportamento em escala.
-- Não verificado neste candidato: renderização no portal dos nomes das abas, títulos, ícones e da chave Orientações, e execução das consultas em um tenant. Clique em todas as abas e botões depois de implantar.
+- Esta evidência cobre a implantação e a navegação por amostragem, não todas as abas, consultas nem a exportação CSV.
 
 ## Documentação oficial
 

@@ -2,8 +2,8 @@
 
 ## 1.3.3 — 2026-12-21
 
-- **Local layout candidate (not published):** the *History* switch was removed from the global filter row; the last 5 versions now appear with **Guidance** On (default Off), leaving two global controls so the row fits with long subscription names. Hidden text, footer and parameters of the other language were removed from each edition; queries, `SelectedTab` navigation and icons are unchanged. Portal retest pending.
-- **Português:** **Candidato local de layout (não publicado):** a chave *Histórico* saiu da linha de filtros globais; as 5 últimas versões aparecem com **Orientações** On (padrão Off), deixando dois controles globais para a linha caber com nomes longos de assinatura. Textos, rodapé e parâmetros ocultos do outro idioma foram removidos de cada edição; consultas, navegação por `SelectedTab` e ícones não mudaram. Reteste no portal pendente.
+- **Layout:** the *History* switch was removed from the global filter row; the last 5 versions now appear with **Guidance** On (default Off), leaving two global controls so the row fits with long subscription names. Hidden text, footer and parameters of the other language were removed from each edition; queries, `SelectedTab` navigation and icons are unchanged. Published on 2026-12-21: both editions were deployed from their own public Deploy to Azure buttons and the workbook resources were present; navigation was spot-checked separately in a lab (not exhaustive).
+- **Português:** **Layout:** a chave *Histórico* saiu da linha de filtros globais; as 5 últimas versões aparecem com **Orientações** On (padrão Off), deixando dois controles globais para a linha caber com nomes longos de assinatura. Textos, rodapé e parâmetros ocultos do outro idioma foram removidos de cada edição; consultas, navegação por `SelectedTab` e ícones não mudaram. Publicada em 2026-12-21: as duas edições foram implantadas com os próprios botões públicos Deploy to Azure e os recursos de workbook estavam presentes; a navegação foi verificada por amostragem, separadamente, em laboratório (não exaustiva).
 
 ## 1.3.2 — 2026-12-20
 

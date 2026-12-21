@@ -2,8 +2,8 @@
 
 ## 2.6.3 — 2026-12-21
 
-- **Local cleanup candidate (not published):** hidden text, footer and Guidance parameter of the other language were removed from each edition. Visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Portal retest pending.
-- **Português:** **Candidato local de limpeza (não publicado):** textos, rodapé e parâmetro Orientações ocultos do outro idioma foram removidos de cada edição. Conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Reteste no portal pendente.
+- **Cleanup:** hidden text, footer and Guidance parameter of the other language were removed from each edition. Visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Published on 2026-12-21: both editions were deployed from their own public Deploy to Azure buttons and the workbook resources were present; navigation was spot-checked separately in a lab (not exhaustive).
+- **Português:** **Limpeza:** textos, rodapé e parâmetro Orientações ocultos do outro idioma foram removidos de cada edição. Conteúdo visível, filtros, navegação por `SelectedTab`, consultas e ícones não mudaram. Publicada em 2026-12-21: as duas edições foram implantadas com os próprios botões públicos Deploy to Azure e os recursos de workbook estavam presentes; a navegação foi verificada por amostragem, separadamente, em laboratório (não exaustiva).
 
 ## 2.6.2 — 2026-12-20
 
