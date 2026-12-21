@@ -280,9 +280,10 @@ if ($Worker) {
       if ($Case -like 'selection-drill-*') { $arguments.ExtensionDrill = 1 }
     }
     { $_ -like 'workbook-*' } {
-      $project = if ($Case -like 'workbook-agent-*') { 'arc-agent-support' } else { 'arc-sql-payg-readiness' }
-      $workbookPath = Join-Path $PSScriptRoot "..\workbooks\$project-workbook.json"
+      $project = if ($Case -like 'workbook-agent-*') { 'arc-agent-support' } elseif ($Case -like 'workbook-recon-*') { 'arc-sql-resource-reconciliation' } else { 'arc-sql-payg-readiness' }
       $arguments.Language = if ($Case -like '*-en') { 'EN' } else { 'PT' }
+      $suffix = if ($arguments.Language -eq 'PT') { '-pt-br' } else { '' }
+      $workbookPath = Join-Path $PSScriptRoot "..\workbooks\$project-workbook$suffix.json"
       if ($Case -like '*-dry-*') { $arguments.DryRun = $true }
     }
     { $_ -in 'lazy-arg-failure', 'lazy-arm-failure', 'lazy-override' } {
@@ -385,7 +386,11 @@ $cases = @(
   @{ Name = 'workbook-sql-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-sql-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-sql-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
-  @{ Name = 'workbook-sql-default-en'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' }
+  @{ Name = 'workbook-sql-default-en'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-default-en'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' }
 )
 $root = Join-Path ([IO.Path]::GetTempPath()) "arc-workbook-mocks-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $root | Out-Null
@@ -472,25 +477,82 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
   if ($template.resources[0].properties.serializedData.Replace("`r`n", "`n") -cne $raw.Replace("`r`n", "`n")) {
     throw "Embedded workbook mismatch: $project"
   }
-  foreach ($file in $path,$templatePath) {
+  $ptTemplatePath = Join-Path $PSScriptRoot "..\templates\$project-pt-br-azuredeploy.json"
+  if (-not (Test-Path -LiteralPath $ptTemplatePath)) { throw "Missing Portuguese template: $ptTemplatePath" }
+  $ptPath = Join-Path $PSScriptRoot "..\workbooks\$project-workbook-pt-br.json"
+  foreach ($file in $path,$ptPath,$templatePath,$ptTemplatePath) {
     $bytes = [IO.File]::ReadAllBytes($file)
     if ($bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) { throw "Unexpected UTF-8 BOM: $file" }
   }
-  $items = @(Get-WorkbookItems $workbook.items)
-  $parameters = @($items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
-  $names = @($parameters.name) + @($items | Where-Object type -eq 3 | ForEach-Object {
-    $_.content.exportedParameters.parameterName; $_.content.exportParameterName
-  })
-  foreach ($match in [regex]::Matches($raw, '\{([A-Za-z][A-Za-z0-9_]*)\}')) {
-    if ($match.Groups[1].Value -notin $names) { throw "Undefined parameter in ${project}: $($match.Value)" }
+  $ptTemplate = Get-Content -LiteralPath $ptTemplatePath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
+  $ptRaw = [IO.File]::ReadAllText($ptPath)
+  if ($ptTemplate.contentVersion -ne $template.contentVersion -or
+      $ptTemplate.resources[0].properties.serializedData -cne $ptRaw) {
+    throw "Portuguese template must embed its own workbook JSON at the same candidate version: $project"
   }
-  $tabs = @($workbook.items | Where-Object type -eq 12 | ForEach-Object { $_.conditionalVisibility } |
-    Where-Object parameterName -eq 'SelectedTab' | ForEach-Object value)
-  foreach ($link in $items | Where-Object type -eq 11 | ForEach-Object { $_.content.links }) {
-    if ($link.linkTarget -eq 'parameter' -and $link.cellValue -eq 'SelectedTab' -and $link.subTarget -notin $tabs) {
-      throw "Broken tab target in ${project}: $($link.subTarget)"
+  foreach ($edition in @(@{ Lang = 'EN'; Raw = $raw }, @{ Lang = 'PT'; Raw = $ptRaw })) {
+    $language = $edition.Lang
+    $editionWorkbook = $edition.Raw | ConvertFrom-Json -Depth 100
+    $editionItems = @(Get-WorkbookItems $editionWorkbook.items)
+    $editionParameters = @($editionItems | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
+    $globalBlock = $editionWorkbook.items[0]
+    $lang = @($editionParameters | Where-Object name -eq 'Language')
+    if ($lang.Count -ne 1 -or $lang[0].value -cne $language -or $lang[0].type -ne 1 -or
+        -not $lang[0].isHiddenWhenLocked -or $lang[0].jsonData) {
+      throw "Expected a fixed hidden Language value in $project/$language"
+    }
+    $otherLanguage = if ($language -eq 'PT') { 'EN' } else { 'PT' }
+    $crossEdition = @($editionItems | Where-Object {
+        @(@($_.conditionalVisibility) + @($_.conditionalVisibilities) | Where-Object {
+            $_ -and $_.parameterName -eq 'Language' -and $_.value -ceq $otherLanguage }).Count })
+    if ($crossEdition.Count) {
+      throw "Hidden items of the other language remain in $project/${language}: $(($crossEdition.name | Select-Object -First 5) -join ', ')"
+    }
+    $visibleControls = @($editionWorkbook.items | Where-Object {
+        $_.type -eq 9 -and (-not $_.conditionalVisibility -or $_.conditionalVisibility.value -ceq $language) -and
+        @($_.content.parameters | Where-Object { -not $_.isHiddenWhenLocked }).Count })
+    if ($visibleControls.Count -ne 1 -or $globalBlock.name -ne 'global-controls' -or
+        $visibleControls[0].name -ne $globalBlock.name -or $globalBlock.content.style -ne 'pills') {
+      throw "Expected one global controls block in $project/$language"
+    }
+    $groups = @($editionWorkbook.items | Where-Object { $_.type -eq 12 -and $_.conditionalVisibility.parameterName -eq 'SelectedTab' })
+    $bars = @($editionItems | Where-Object type -eq 11)
+    $targets = @($bars | ForEach-Object { $_.content.links } | ForEach-Object subTarget)
+    if ($bars.Count -ne 1 -or $bars[0].conditionalVisibility -or $bars[0].conditionalVisibilities -or
+        $bars[0].content.style -cne 'tabs' -or -not $targets.Count -or
+        @($targets | Sort-Object -Unique).Count -ne $targets.Count -or
+        @($bars[0].content.links | Where-Object {
+          $_.cellValue -cne 'SelectedTab' -or $_.linkTarget -cne 'parameter' -or $_.style -cne 'link'
+        }).Count -or ($targets -join ',') -cne ($groups.conditionalVisibility.value -join ',')) {
+      throw "Expected one native tab bar with all direct targets in $project/$language"
+    }
+    $selectedTab = @($editionParameters | Where-Object name -ceq 'SelectedTab')
+    if ($edition.Raw -match 'SelectedTab(?:EN|PT)' -or $selectedTab.Count -ne 1 -or
+        $selectedTab[0].type -ne 1 -or -not $selectedTab[0].isHiddenWhenLocked -or
+        $selectedTab[0].criteriaData -or $selectedTab[0].query -or
+        $selectedTab[0].value -cne $targets[0] -or $selectedTab[0].defaultValue -cne $targets[0]) {
+      throw "Expected one hidden writable SelectedTab initialized to the first tab in $project/$language"
+    }
+    $prefix = if ($language -eq 'PT') { 'Seção atual' } else { 'Current section' }
+    for ($i = 0; $i -lt $groups.Count; $i++) {
+      $group = $groups[$i]
+      $section = $group.conditionalVisibility.value
+      $marker = $group.content.items[0]
+      $label = $bars[0].content.links[$i].linkLabel
+      if ($group.conditionalVisibility.comparison -cne 'isEqualTo' -or
+          $marker.name -cne "current-section-$section" -or $marker.content.json -cne "**${prefix}: $label**") {
+        throw "Section visibility or localized marker mismatch: $project/$language/$section"
+      }
+    }
+    $names = @($editionParameters.name) + @($editionItems | Where-Object type -eq 3 | ForEach-Object {
+      $_.content.exportedParameters.parameterName; $_.content.exportParameterName
+    })
+    foreach ($match in [regex]::Matches($edition.Raw, '\{([A-Za-z][A-Za-z0-9_]*)\}')) {
+      if ($match.Groups[1].Value -cnotin $names) { throw "Undefined parameter in $project/${language}: $($match.Value)" }
     }
   }
+  $items = @(Get-WorkbookItems $workbook.items)
+  $parameters = @($items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
   $version = $template.contentVersion -replace '\.0$',''
   $projectDir = Join-Path $PSScriptRoot "..\workbooks\$project"
   foreach ($readme in 'README.md','README.pt-BR.md') {
@@ -499,7 +561,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     if (-not $m.Success -or $m.Groups[1].Value -ne $version) { throw "Version mismatch in ${project}/${readme}: expected $version" }
   }
   $changelogHead = (Get-Content -LiteralPath (Join-Path $projectDir 'CHANGELOG.md') -Encoding utf8 -TotalCount 8) -join "`n"
-  if ($changelogHead -notmatch "(?m)^(\|v|## )$([regex]::Escape($version))\b") { throw "CHANGELOG.md top entry is not $version in $project" }
+  if ($changelogHead -notmatch "(?m)^## $([regex]::Escape($version)) \u2014 \d{4}-\d{2}-\d{2}$") { throw "CHANGELOG.md top entry is not '## $version - YYYY-MM-DD' (em dash) in $project" }
   $versionRow = "(?m)^\|[^\r\n]{0,40}\bv?$([regex]::Escape($version))\b"
   if (-not ($items | Where-Object { $_.type -eq 1 -and $_.content.json -match $versionRow })) {
     throw "In-workbook changelog has no row for $version in $project"
@@ -543,10 +605,6 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     }
     if (-not ($items | Where-Object name -eq 'extensions').content.query.Contains('by Publisher, ExtensionType, location')) {
       throw 'Extension grouping lost its region.'
-    }
-    $tabBars = @($items | Where-Object { $_.type -eq 11 -and $_.content.style -eq 'tabs' })
-    if ($tabBars.Count -ne 1 -or $tabBars[0].conditionalVisibility) {
-      throw 'The workbook must have exactly one always-visible bilingual tab bar (two tab bars did not navigate in the portal).'
     }
     $inventoryQuery = ($items | Where-Object name -eq 'inventory').content.query
     foreach ($required in 'OSName = osName','OSSku = osSku','OSVersion = osVersion','p.detectedProperties.architecture',"'Ahead of reference'","'Outside configured window'") {
@@ -609,6 +667,28 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         -not $architectureQuery.Contains('not a billing cap') -or
         -not $architectureQuery.Contains('teto de cobran')) {
       throw 'Architecture recommendations must not describe Standard capacity as a billing cap.'
+    }
+    foreach ($token in @('PriorityNum') + @(0x1F534, 0x1F7E0, 0x1F7E2 | ForEach-Object { [char]::ConvertFromUtf32($_) })) {
+      if ($raw.Contains($token)) { throw "The PAYG workbook must not compute or show its own priority scale: $token" }
+    }
+    $backlogQuery = ($items | Where-Object name -eq 'firstwave_table').content.query
+    if (-not $backlogQuery.Contains('| extend HasReviewReason = isnotempty(ReviewReasons)') -or
+        -not $backlogQuery.Contains("| where HasReviewReason or (ScriptCode != 'MATCH' and Lic != 'PAYG')")) {
+      throw 'Reconciliation backlog must keep the factual review-reason filter.'
+    }
+    foreach ($name in 'review_table','firstwave_table','architecture_options') {
+      if (-not ($items | Where-Object name -eq $name).content.query.TrimEnd().EndsWith('| order by CoreEstimateNotBilling desc, MachineName asc')) {
+        throw "Rows must be ordered by facts (estimated cores, then name): $name"
+      }
+    }
+    foreach ($footerCase in @(
+        @{ Raw = $raw; Notice = 'Created with AI assistance; AI-generated content may be inaccurate.'; Other = 'footer-pt' },
+        @{ Raw = $ptRaw; Notice = [regex]::Unescape('Conte\u00fado criado com assist\u00eancia de IA; o conte\u00fado gerado por IA pode conter imprecis\u00f5es.'); Other = 'footer-en' })) {
+      $footers = @(Get-WorkbookItems ($footerCase.Raw | ConvertFrom-Json -Depth 100).items | Where-Object { $_.type -eq 1 -and $_.name -like 'footer-*' })
+      if ($footers.Count -ne 1 -or $footers[0].conditionalVisibilities -or $footers[0].name -ceq $footerCase.Other -or
+          -not $footers[0].content.json.Contains($footerCase.Notice)) {
+        throw "Each edition needs exactly one always-visible footer in its own language with the AI notice: $($footerCase.Notice)"
+      }
     }
   } else {
     $queries = @($items | Where-Object type -eq 3)

@@ -7,14 +7,14 @@
 
 A collection of Azure and Azure Arc workbooks, scripts, deployment templates and practical guides.
 
-> Personal, independent project by Fabio Rodrigues Vieira Costa. It does not represent Microsoft or the author's employer and has no institutional endorsement. It is not official Microsoft software or documentation. Read the [disclaimer](DISCLAIMER.md) before use.
+> Independent project, not affiliated with or endorsed by Microsoft. Personal collection by Fabio Rodrigues Vieira Costa; it does not represent the author's employer and is not official Microsoft software or documentation. Read the [disclaimer](DISCLAIMER.md) before use.
 
 ## Responsible use of AI
 
-GitHub Copilot in VS Code assisted with PowerShell, KQL, tests and documentation. Any optional use of AI when running a project is described in its guide.
+> Created with AI assistance; AI-generated content may be inaccurate. Review the results before you share or use them. Whoever uses the results is responsible for analyzing them and for where and how they are used.
 
-- **Maintainers** are responsible for reviewing changes before publication. Automated checks do not replace human review.
-- **Users** are responsible for checking results against official sources and testing outside production before acting on them.
+Any optional use of AI when running a project is described in its guide. Automated checks do not replace review: check results against official sources and test outside production before acting on them.
+
 - **Data protection:** Keep exports, reports and screenshots with environment data private. Before processing that data with AI, confirm authorization and use only organizational accounts and services approved for that data. Do not share credentials with AI tools or send corporate or customer data through personal accounts, public repositories or unapproved services.
 
 ## Project catalog
@@ -23,10 +23,10 @@ Projects are listed by last revision, newest first. **Created** is the date of t
 
 | Resource | What it helps review | Note | Created | Last revision |
 |---|---|---|---|---|
-| 🛡️ [Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.md) | Inventory, posture and exposure signals, and telemetry coverage | Optional PowerShell export and Copilot in Excel workflow to prepare a verification plan. | 2026-12-17 | [2026-12-20](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
-| 🔄 [Arc Agent Support Workbook](workbooks/arc-agent-support/README.md) | Agent versions, automatic upgrades, Azure Advisor, Azure Policy and extensions | Version comparisons do not determine support. Configuration Manager inventory is separate from agent telemetry. | 2026-10-25 | [2026-12-20](workbooks/arc-agent-support/CHANGELOG.md) |
-| 💳 [SQL Server enabled by Azure Arc PAYG Readiness](workbooks/arc-sql-payg-readiness/README.md) | Licensing, ESU, CSP consent and connectivity | Does not determine license entitlement or billing. | 2026-11-02 | [2026-12-19](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
-| 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. | 2026-11-07 | [2026-12-19](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
+| 🛡️ [Azure Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.md) | Inventory, posture and exposure signals, and telemetry coverage | Optional PowerShell export and Copilot in Excel workflow to prepare a verification plan. | 2026-12-17 | [2026-12-21](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
+| 🔄 [Azure Arc Connected Machine Agent Versions](workbooks/arc-agent-support/README.md) | Agent versions, automatic upgrades, Azure Advisor, Azure Policy and extensions | Version comparisons do not determine support. Configuration Manager inventory is separate from agent telemetry. | 2026-10-25 | [2026-12-21](workbooks/arc-agent-support/CHANGELOG.md) |
+| 💳 [Azure Arc SQL Server PAYG Readiness](workbooks/arc-sql-payg-readiness/README.md) | Licensing, ESU, CSP consent and connectivity | Does not determine license entitlement or billing. | 2026-11-02 | [2026-12-21](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
+| 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. | 2026-11-07 | [2026-12-21](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 
 ## Get started
 
@@ -50,8 +50,9 @@ Directories group files by artifact type. Start at the project guide in the cata
 
 ### Validation and optional snapshots
 
-- **Azure Arc workbooks** (agent, PAYG and reconciliation): the [query harness](scripts/Test-ArcWorkbookQueries.ps1) runs the queries in Azure, the [contract checker](scripts/Test-ArcWorkbookContract.ps1) compares the fields used with Microsoft public metadata, and the [semantic fixtures](scripts/Test-ArcAgentSemantics.ps1) test the agent workbook's KQL in Azure Resource Graph. The `*.Tests.ps1` suites use mocks, without access to Azure, to test the harness, the contract checker, the snapshot scripts and the invariants of the three workbooks.
+- **Azure Arc workbooks** (Azure Arc Connected Machine Agent Versions, Azure Arc SQL Server PAYG Readiness and Azure Arc SQL Resource Reconciliation): the [query harness](scripts/Test-ArcWorkbookQueries.ps1) runs the queries in Azure, the [contract checker](scripts/Test-ArcWorkbookContract.ps1) compares the fields used with Microsoft public metadata, and the [semantic fixtures](scripts/Test-ArcAgentSemantics.ps1) test the agent workbook's KQL in Azure Resource Graph. The `*.Tests.ps1` suites use mocks, without access to Azure, to test the harness, the contract checker, the snapshot scripts and the invariants of the three workbooks.
 - **Security Posture and Exposure:** the [package suite](scripts/Test-PosturePackage.Tests.ps1) checks templates, versions, reviewed hashes and deployment buttons without access to Azure. The exporter has its own offline self-test (`-SelfTest`), described in the project guide.
+- **Visual and text standard:** the [standard suite](scripts/Test-WorkbookStandard.Tests.ps1) checks the four workbooks (PT and EN) without access to Azure: icons, palettes, the ▸ marker, AI and independence notices, names, versions and templates.
 - **CI:** the [workflow](.github/workflows/workbook-ci.yml) runs the offline suites and the exporter self-test on every pull request to `main` and every push to `main`. Live Azure and portal validation remains manual.
 - **PAYG snapshots (optional):** the [snapshot exporter](scripts/Export-ArcSqlPaygSnapshot.ps1) and [offline comparator](scripts/Compare-ArcSqlPaygSnapshot.ps1) support before/after comparisons. Workbooks do not depend on these scripts or their generated files.
 
