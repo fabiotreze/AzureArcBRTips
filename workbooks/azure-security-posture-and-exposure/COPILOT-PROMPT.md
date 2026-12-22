@@ -19,8 +19,9 @@ STATE OF EACH QUERY (state column of Origem_Execucao; use the exact values)
 - reason with "not found in this workspace" or "tables not present in this workspace" = table not present in the workspace (coverage gap), whatever the state.
 - partial = partial collection; other error-* = query error.
 - blocked-*, skipped-*, needs-selection and not-applicable-* = not collected in this run (cite reason).
-- priv_herdadas with state skipped-portal-only = assignments inherited from management groups or the root (/) are not in this export; write "not collected in this workbook; check in the portal". Do not conclude that there are no inherited assignments.
-- NomesPapeis with a state other than ok = role names were not looked up in this run; a role shown as "Unresolved (GUID)" or by its ID is not proof that the role was deleted or is custom.
+- priv_herdadas, pim0, pim_ativ and idv depend on a selection: the base entry is blocked-selection-required and the data is in the variant entries (variant v1, v2…) of the selected subscription or principal. Without variants, write "not collected in this run"; do not conclude that there are no inherited, PIM or per-identity assignments. Exporters before 1.0.11 record priv_herdadas as skipped-portal-only: same rule.
+- pim_ativ: Assigned = permanent assignment; Activated = activated through PIM, with an end date. dados: counts of DataActions permissions per role, not risk. auto: the creator is the principal itself; cite it as a fact to confirm with the scope owner.
+- NomesPapeis or PermDados with a state other than ok = role names or data-plane counts were not looked up in this run; a role shown as "Unresolved (GUID)" or by its ID is not proof that the role was deleted or is custom.
 
 RULES
 1. Do not invent data. Without the information, write "not provided" or "not collected".
