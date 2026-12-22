@@ -4,13 +4,13 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 1.0.9** · **EN-US** · read-only queries
+**Current version: 1.0.10** · **EN-US** · read-only queries
 
-[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
+[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.10-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.9-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.10-en-us-azuredeploy.json)
 
-[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.9-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
+[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.10-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
 
 Azure Monitor workbook with predefined read-only queries over the selected subscriptions and, optionally, one Log Analytics workspace. It shows posture and exposure evidence to confirm at each source; it does not compute risk, rank findings or certify compliance.
 
@@ -55,8 +55,8 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ## Deployment and import
 
-- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.9.0); it does not depend on another edition.
-- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
+- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.10.0); it does not depend on another edition.
+- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.10-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
 
 <a name="how-to-interpret-the-results"></a>
 
@@ -80,18 +80,18 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ```powershell
 Connect-AzAccount -Tenant '<tenant-id>'
-./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -SelfTest -Language en-us
-./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
   -OutputDirectory '<new-private-folder>'
-./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
-- **Expected:** `SelfTest: 156 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. The inherited-assignment grid is not exported (`skipped-portal-only`); check it in the portal.
-- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Full`.
+- **Expected:** `SelfTest: 161 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. The inherited-assignment grid is not exported (`skipped-portal-only`); check it in the portal.
+- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -Full`.
 - **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it summarizes the exported evidence without priority or score, as a draft for human review.
 
 ## Preview features
@@ -109,12 +109,12 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Validation performed
 
-**1.0.9 (2026-12-21).** The kinds of evidence below are kept apart.
+**1.0.10 (2026-12-22).** The kinds of evidence below are kept apart.
 
-- **Portal (a lab and a second authorized environment; not exhaustive):** the inherited-assignment grid matched the Azure API counts in both (57 = 31 direct + 26 management group; 116 = 93 direct + 22 management group + 1 root (/)). Principal search, in both editions: found for an assignee, not found for an identity that only created assignments.
-- **Exporter:** `-SelfTest` 156/156 in pt-br and en-us; in both languages a real Resource Graph export, `-PrepareExcel -ValidateOnly` and Excel generation passed (385 entries, 0 errors).
-- **Not verified:** paging of the inherited grid (no `nextLink` observed), Logs and cost values.
-- **1.0.8 (published 2026-12-21):** deployed from the public buttons; lab spot checks; `-SelfTest` 147/147.
+- **Portal, before the build (a lab and a second authorized environment):** the role-name lookup named 35 of 35 and 73 of 73 roles in use, with no "Unresolved (GUID)".
+- **Exporter:** `-SelfTest` 161/161 in pt-br and en-us; in both languages a real Resource Graph export named 35 of 35 roles in use (`NomesPapeis` ok, reads only on the approved subscription), with no "Unresolved" in the role-name grids; `-PrepareExcel -ValidateOnly` and Excel generation passed (387 entries, 0 errors).
+- **Not verified:** Logs and cost values.
+- **1.0.9 (published 2026-12-21):** deployed from the public buttons; the inherited-assignment grid matched the Azure API counts in a lab and a second environment (57 = 31 direct + 26 management group; 116 = 93 direct + 22 management group + 1 root (/)); `-SelfTest` 156/156; paging of the inherited grid not exercised.
 
 ## Official documentation
 

@@ -20,6 +20,7 @@ STATE OF EACH QUERY (state column of Origem_Execucao; use the exact values)
 - partial = partial collection; other error-* = query error.
 - blocked-*, skipped-*, needs-selection and not-applicable-* = not collected in this run (cite reason).
 - priv_herdadas with state skipped-portal-only = assignments inherited from management groups or the root (/) are not in this export; write "not collected in this workbook; check in the portal". Do not conclude that there are no inherited assignments.
+- NomesPapeis with a state other than ok = role names were not looked up in this run; a role shown as "Unresolved (GUID)" or by its ID is not proof that the role was deleted or is custom.
 
 RULES
 1. Do not invent data. Without the information, write "not provided" or "not collected".

@@ -1,6 +1,6 @@
 # Referências e exemplos — Postura 1.0.8 (PT-BR)
 
-Material estático; abrir este anexo não executa consultas. Vale também para a 1.0.9: as consultas e fontes listadas aqui não mudaram.
+Material estático; abrir este anexo não executa consultas. Vale também para a 1.0.9 e a 1.0.10: as consultas e fontes listadas aqui não mudaram.
 
 ## ideal-fontes
 
