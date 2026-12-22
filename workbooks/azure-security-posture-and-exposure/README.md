@@ -93,7 +93,7 @@ Connect-AzAccount -Tenant '<tenant-id>'
 
 - **Expected:** `SelfTest: 173 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP: the sources Origem_Execucao, Origem_Evidencias and Origem_Resumo, plus `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados` (run scope, alerts, attack paths and identity grids, with Variante and Selecao). Grids that depend on a selection (inherited assignments, PIM, per-identity view) are exported with `-SelectionVariants 1–5` (first rows of the source) or `-Override '{"Sel_pnf":"<principal-id>"}'`; requests stay on the approved subscriptions.
 - **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Full`.
-- **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it summarizes the exported evidence (including alerts, attack paths and the identity samples) without priority or score, as a draft for human review.
+- **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it builds a draft verification plan by team (action, Microsoft Learn link, where to confirm, owner and status columns) and summarizes the evidence, including alerts, attack paths and the identity samples, without priority or score, for human review.
 
 ## Preview features
 

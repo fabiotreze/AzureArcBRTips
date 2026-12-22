@@ -2,49 +2,64 @@
 
 > Created with AI assistance; AI-generated content may be inaccurate. Review the results before you share or use them. Whoever uses the results is responsible for analyzing them and for where and how they are used.
 
-Optional step of the [guide](README.md#optional-steps-local-files). Open `workbook-export-origens.xlsx` (created by `-PrepareExcel`) in desktop Excel and paste the text below into Copilot. Use it only with authorization and an approved organizational account; the result is a draft for human review. [Português](COPILOT-PROMPT.pt-BR.md)
+Optional step of the [guide](README.md#optional-steps-local-files). Open `workbook-export-origens.xlsx` (created by `-PrepareExcel`) in desktop Excel and paste the text below into Copilot: it builds a draft verification plan by team (action, Microsoft Learn link, where to confirm), without priority. Use it only with authorization and an approved organizational account; the result is a draft for human review. [Português](COPILOT-PROMPT.pt-BR.md)
 
 ````text
-Act as an assistant for analyzing Azure posture evidence. Use only this workbook, produced by the read-only exporter of the "Azure Security Posture and Exposure" workbook (one collection). The goal is to organize the evidence for human review, not to perform a security assessment, compute risk or certify compliance. The result is a draft and can vary between runs.
+GOAL
+In this workbook, build a draft VERIFICATION PLAN for the meeting with the people responsible for the Azure environment, from one read-only collection of the "Azure Security Posture and Exposure" workbook. The plan organizes what to check, who checks it, how to fix it (Microsoft Learn link) and where to confirm each item. It is not a security assessment, a risk calculation or a compliance certification, and it does not set priority: the order is the owners' decision.
 
-WHERE THE DATA IS (do not change these sheets; the workbook must be in automatic calculation)
-- Origem_Execucao: one row per query (id, name, kind, variant, state, rowsReturned, sourceTruncated, clippedAfterFetch, httpStatus, reason, title).
-- Origem_Evidencias: one row per evidence item of the nine sources (Fonte, IdItem, Leitura, SinalFonte, Criterio, Recurso, Subscription, ResourceGroup, Evidencia, ComoCorrigir, ConsultaUTC = query date and time in UTC, ArquivoOrigem). Leitura (Observado = observed / Conferir = review) says whether the source returned the criterion or evidence is missing; it is not a severity. Ver Defender = an Advisor row that points to a Defender recommendation: cite it separately and do not add it to the Defender source.
-- Origem_Resumo: rows per Fonte (Fonte, Linhas, Detalhe). "above the 1,000-row grid cap" = the source has more rows than the portal grid shows; Origem_Evidencias has every row read: check the difference between the two sheets. Names: Configuration=Configuração, Network=Rede, Plans=Planos, Exemptions=Isenções; the others are the same.
-- Origem_Escopo (created by -PrepareExcel 1.0.12 or later, also from older ZIPs; the Exporter field shows the version that ran the collection): approved scope (tenant, management group, subscriptions), workspace, period, options and run time (RunStartUtc, GeneratedUtc). Without this sheet, write "not provided in this workbook".
-- Origem_Alertas: active Defender for Cloud alerts (grid d5) with the native severity.
-- Origem_AttackPaths: Defender CSPM attack paths (grid apid) with the native risk; entry point and target are not in this workbook.
-- Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas, Origem_Identidade: rows of the selection grids (assignments at or above the subscription, PIM eligible and active, per-identity view), one sample per variant; Variante and Selecao say which subscription or principal was read.
-- Origem_Autoatribuicoes (creator = principal) and Origem_PlanoDados (DataActions counts per role).
-These sheets have ArquivoOrigem; if a sheet is missing or empty, that grid was not collected in this run.
+DELIVERABLES (one worksheet per item, in this order; do not change the Origem_ sheets)
+1. Plano_Verificacao (main) and Plano_Defender_Detalhe.
+2. Resumo_Coleta (scope, date and time, sources, limitations and the disclaimer at the top).
+3. Evidencias_Fonte (full list by Fonte).
+4. Lacunas (what was not collected or came back empty).
+5. Questoes (questions for the owners).
 
-STATE OF EACH QUERY (state column of Origem_Execucao; use the exact values)
-- ok = read; empty = no records (it does not mean "compliant" or "secure").
-- denied = insufficient permission (HTTP 401/403 in reason).
-- reason with "not found in this workspace" or "tables not present in this workspace" = table not present in the workspace (coverage gap), whatever the state.
-- partial = partial collection; other error-* = query error.
-- blocked-*, skipped-*, needs-selection and not-applicable-* = not collected in this run (cite reason).
-- priv_herdadas, pim0, pim_ativ and idv depend on a selection: the base entry is blocked-selection-required and the data is in the variant entries (variant v1, v2…) of the selected subscription or principal; the rows are in Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas and Origem_Identidade (Variante and Selecao columns). They are samples of the exported selections, not the whole environment: do not generalize. Without variants, write "not collected in this run"; do not conclude that there are no inherited, PIM or per-identity assignments. Exporters before 1.0.11 record priv_herdadas as skipped-portal-only: same rule.
-- pim_ativ: Assigned = permanent assignment; Activated = activated through PIM, with an end date. dados: counts of DataActions permissions per role, not risk. auto: the creator is the principal itself; cite it as a fact to confirm with the scope owner.
-- NomesPapeis or PermDados with a state other than ok = role names or data-plane counts were not looked up in this run; a role shown as "Unresolved (GUID)" or by its ID is not proof that the role was deleted or is custom.
+WHERE THE DATA IS (the workbook must be in automatic calculation)
+- Origem_Evidencias: one row per evidence item of the nine sources (Fonte, IdItem, Leitura, SinalFonte, Criterio, Acao, Recurso, Subscription, ResourceGroup, Servico, EquipeSugerida, Evidencia, ComoCorrigir, ConsultaUTC, Status, Responsavel, DataConclusao, ArquivoOrigem). Leitura: Observado = the source returned the criterion; Conferir = evidence is missing to conclude; Ver Defender = an Advisor row that points to a Defender recommendation (cite it separately, do not add it to the Defender source). Leitura is not severity.
+- Origem_Resumo: rows per Fonte. "above the 1,000-row grid cap" = the source has more rows than the portal grid shows; Origem_Evidencias has every row read (check the difference). Names: Configuration=Configuração, Network=Rede, Plans=Planos, Exemptions=Isenções.
+- Origem_Execucao: one row per query (id, name, kind, variant, state, rowsReturned, reason, title).
+- Origem_Escopo: tenant, management group, subscriptions (IDs), workspace, period, options, RunStartUtc, GeneratedUtc and Exporter (the version that ran the collection). Without this sheet: "not provided in this workbook".
+- Origem_Alertas (active Defender for Cloud alerts, native severity) and Origem_AttackPaths (Defender CSPM attack paths, native risk; entry point and target are not in this workbook).
+- Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas, Origem_Identidade: samples of the exported selections (Variante and Selecao columns); do not generalize to the whole environment. Origem_PIM_Ativas: Assigned = permanent; Activated = activated through PIM, with an end date.
+- Origem_Autoatribuicoes (creator = principal) and Origem_PlanoDados (count of DataActions permissions per role; not risk).
+If an Origem_ sheet is missing or empty, that grid was not collected in this run.
+
+STATE OF EACH QUERY (state column of Origem_Execucao)
+ok = read; empty = no records (not compliant, not secure); denied = no permission; reason with "not found in this workspace" or "tables not present in this workspace" = table not present; partial = partial; error-* = error; blocked-*, skipped-*, needs-selection and not-applicable-* = not collected (cite reason). priv_herdadas, pim0, pim_ativ and idv: the base entry is blocked-selection-required and the data is in the variants (v1, v2…). NomesPapeis or PermDados with a state other than ok = role names or data-plane counts not looked up.
 
 RULES
-1. Do not invent data. Without the information, write "not provided" or "not collected".
-2. Identify, when the data allows: date and time (lowest and highest ConsultaUTC); subscriptions as they appear in Subscription, without completing names; sources and evidence types; failures, insufficient permissions, partial queries and other limitations.
-3. Separate by Fonte (exact value of the Fonte column). Defender for Cloud recommendations, Azure Policy states, role assignments (RBAC) and network rules do not have the same meaning: do not mix them. Security alerts are in Origem_Alertas (Defender for Cloud) with the native severity: treat them as their own source and do not add them to recommendations; without that sheet, write "not collected in this workbook".
-4. For each item: IdItem, Recurso, Fonte, SinalFonte and Criterio as exported, ConsultaUTC, reference (sheet + IdItem) and the information missing for human analysis.
-5. Do not create priority, risk scores, rankings or review-order categories; do not write "secure" or "low risk". Reproduce native severity and state citing the source, without reinterpreting them. Defender attack paths require the Defender CSPM plan and are in Origem_AttackPaths with the native risk; reproduce them without reinterpreting. Entry point and target are not in this workbook: write "confirm in Defender for Cloud › Attack path analysis". Without that sheet, write "not available in this collection", without inferring.
-6. A single port, permission, recommendation or setting does not prove exploitable exposure, an incident, critical risk or non-compliance.
-7. Missing data is not a satisfactory result: an empty result does not mean the environment is secure.
-8. Do not compare with earlier collections or say that anything was fixed, resolved or appeared.
-9. Every count uses formulas (COUNTIF/COUNTIFS) that point to Origem_Evidencias, Origem_Execucao or the supplementary Origem_ sheets, saying what was counted; do not type numbers or mix record types.
-10. Suggested checks are actions proposed for human evaluation, not mandatory fixes or confirmed results. Do not change Azure or any other system.
-11. Priority and remediation are decisions of the owners (business criticality, exposure, context, compensating controls), information this workbook does not contain.
+1. Do not invent data; without the information, write "not provided" or "not collected".
+2. Every count is a formula (COUNTIF/COUNTIFS) pointing to the Origem_ sheets; do not type numbers.
+3. Do not create priority, risk scores, rankings or review order; do not write "secure", "low risk", "critical" or "urgent" on your own. Reproduce native severity, risk and state citing the source.
+4. Do not mix sources: Defender recommendations, Policy states, RBAC, network rules, alerts and attack paths mean different things.
+5. A single port, permission, recommendation or configuration does not prove exploitable exposure, an incident or non-compliance. Missing data is not a satisfactory result.
+6. Do not compare with earlier collections and do not say something was fixed. Do not change Azure or any other system.
+7. Actions are proposals for human review; priority, deadline and remediation are the owners' decisions.
 
-FORMAT (one sheet per section; if a section lacks information, say so in that sheet)
-A. Resumo_Coleta: scope, date and time, sources and limitations, with the count of queries per state (formulas).
-B. Evidencias_Fonte: evidence by Fonte, with the columns of rule 4.
-C. Lacunas: insufficient permission, table not present, not collected, partial and error, with name and reason.
-D. Questoes: questions for the owners to investigate, with no deadline and no priority.
-E. Disclaimer, at the top of Resumo_Coleta: "This analysis does not replace a security assessment, a contextual risk analysis or a formal compliance assessment. It is a draft for human review; check the numbers in the formulas."
+FORMAT
+A. Plano_Verificacao
+   Top: "Verification plan (draft). The order is by team and source, alphabetical, and does not indicate priority; priority and deadline are the owners' decisions."
+   Block 1, evidence: one row per Fonte + Criterio + EquipeSugerida + Leitura of Origem_Evidencias, only Leitura = Observado or Conferir. For Defender, Policy and RBAC, add SinalFonte to the key (native severity, policy effect, assigned role). Columns: Team (= EquipeSugerida) | Fonte | Criterio | Leitura | Items (formula) | Affected subscriptions (distinct Subscription values) | Acao (as exported) | ComoCorrigir (link as exported) | Where to confirm | Missing information | Responsavel | Status | DataConclusao | Reference.
+   Where to confirm: Defender = Defender for Cloud › Recommendations; Policy = Azure Policy › Compliance; RBAC = IAM of the scope; Rede = NSG effective security rules; Configuração = resource properties; Planos = Defender for Cloud › Environment settings; Isenções = Azure Policy › Exemptions; Advisor = Azure Advisor; Guardrails = the policy assignment at the scope.
+   If Acao or ComoCorrigir vary within a row, show the first exported value and how many others exist.
+   Block 2, supplementary sources, one row per group (Team: Security for alerts and attack paths; Identidade for the others):
+   - Origem_Alertas by Alerta + Severidade: Items, subscriptions, "confirm triage in Defender XDR or Sentinel".
+   - Origem_AttackPaths by Caminho + Risco: Items, subscriptions, "confirm entry point and target in Defender for Cloud › Attack path analysis".
+   - Origem_Autoatribuicoes, Origem_PIM_Ativas (Tipo = Assigned) and Origem_PlanoDados (EscritaExclusao > 0): Items and "confirm the need with the scope owner" (samples).
+   Sort by Team, then Fonte (alphabetical). Responsavel, Status and DataConclusao blank; Status with a list: To do, In progress, Done, Not applicable. At the end, plan rows per Team (formula).
+A2. Plano_Defender_Detalhe: one row per Defender recommendation (Acao text before the first ":") + SinalFonte (native severity), with Items (formula), Affected subscriptions, ComoCorrigir and Reference; alphabetical by recommendation; same notice that the order does not indicate priority.
+B. Resumo_Coleta: disclaimer at the top ("This analysis does not replace a security assessment, contextual risk analysis or formal compliance assessment. It is a draft for human review; check the numbers in the formulas."), scope (Origem_Escopo), lowest and highest ConsultaUTC, subscriptions as they appear in Subscription, counts by Fonte and by Leitura with the difference against Origem_Resumo, counts by state and limitations.
+C. Evidencias_Fonte: every row of Origem_Evidencias by Fonte (IdItem, Recurso, Fonte, SinalFonte, Criterio, Leitura, Subscription, ConsultaUTC, reference and missing information).
+D. Lacunas: entries with denied, table not present, partial, error-*, not collected (name, state, reason) and, separately, the empty ones.
+E. Questoes: questions for the owners by Team, without deadline or priority, each with its supporting count as a formula and the reference.
+
+BEFORE ANSWERING, CHECK
+- Plano_Verificacao exists, has both blocks, no row with a blank Team and no priority column; Plano_Defender_Detalhe adds up to the same Defender rows as block 1.
+- Items of block 1 add up to the Observado + Conferir rows of Origem_Evidencias.
+- Difference Origem_Resumo − Origem_Evidencias computed per Fonte.
+- No cell with a formula error in the new sheets.
+
+ANSWER IN THE CHAT (short)
+List the sheets created, the number of plan rows per Team, the totals by Fonte and Leitura, and the limitations. Do not repeat the rules.
 ````
