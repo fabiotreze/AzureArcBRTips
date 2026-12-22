@@ -18,7 +18,7 @@ jobs:
       run:
         shell: pwsh
     env:
-      POSTURE_SELFTEST_EXPECTED: '156 passed, 0 failed'
+      POSTURE_SELFTEST_EXPECTED: '161 passed, 0 failed'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
