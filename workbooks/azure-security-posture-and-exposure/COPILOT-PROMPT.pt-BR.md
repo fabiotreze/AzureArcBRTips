@@ -19,10 +19,12 @@ ONDE ESTÃO OS DADOS (a pasta precisa estar em cálculo automático)
 - Origem_Evidencias: uma linha por evidência das nove fontes (Fonte, IdItem, Leitura, SinalFonte, Criterio, Acao, Recurso, Subscription, ResourceGroup, Servico, EquipeSugerida, Evidencia, ComoCorrigir, ConsultaUTC, Status, Responsavel, DataConclusao, ArquivoOrigem). Leitura: Observado = a fonte retornou o critério; Conferir = falta evidência para concluir; Ver Defender = linha do Advisor que remete a uma recomendação do Defender (citar à parte, não somar com a Fonte Defender). Leitura não é severidade.
 - Origem_Resumo: linhas por Fonte. "above the 1,000-row grid cap" = a fonte tem mais linhas do que a grade do portal mostra; Origem_Evidencias traz todas as linhas lidas (confira pela diferença). Nomes: Configuration=Configuração, Network=Rede, Plans=Planos, Exemptions=Isenções.
 - Origem_Execucao: uma linha por consulta (id, name, kind, variant, state, rowsReturned, reason, title).
-- Origem_Escopo: tenant, grupo de gerenciamento, assinaturas (IDs), workspace, período, opções, RunStartUtc, GeneratedUtc e Exporter (versão que fez a coleta). Sem essa planilha: "não informado nesta pasta".
-- Origem_Alertas (alertas ativos do Defender for Cloud, severidade nativa) e Origem_AttackPaths (caminhos de ataque do Defender CSPM, risco nativo; ponto de entrada e alvo não estão na pasta).
+- Origem_Escopo: tenant, grupo de gerenciamento, assinaturas (IDs), workspace, período, opções, RunStartUtc, GeneratedUtc, Exporter (versão que fez a coleta) e, a partir da 1.0.13, SubscriptionName (nome = ID de cada assinatura; use para relacionar com a coluna Subscription). Sem essa planilha: "não informado nesta pasta".
+- Origem_Alertas (alertas ativos do Defender for Cloud, severidade nativa) e Origem_AttackPaths (caminhos de ataque do Defender CSPM, risco nativo; a partir da 1.0.13, PontoEntrada e AlvoFinal como tipo: nome; sem essas colunas, o ponto de entrada e o alvo não estão na pasta).
 - Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas, Origem_Identidade: amostras das seleções exportadas (colunas Variante e Selecao); não generalize para o ambiente inteiro. Origem_PIM_Ativas: Assigned = permanente; Activated = ativada por PIM, com data de fim.
 - Origem_Autoatribuicoes (criador = principal) e Origem_PlanoDados (contagem de permissões DataActions por função; não é risco).
+- Origem_KVAccessPolicies (1.0.13 ou posterior): access policies de cofres sem RBAC (Principal, LeSegredos, Purge e as permissões de segredos, chaves e certificados); fatos a confirmar com o dono do cofre.
+- Origem_Herdadas (1.0.13 ou posterior): vem da grade herd, com a coluna Funcao (nome da função).
 Se uma planilha Origem_ não existir ou estiver vazia, aquela grade não foi coletada nesta execução.
 
 ESTADO DE CADA CONSULTA (coluna state de Origem_Execucao)
@@ -45,8 +47,8 @@ A. Plano_Verificacao
    Se Acao ou ComoCorrigir variarem dentro da linha, mostre o 1º valor exportado e quantos outros existem.
    Bloco 2, fontes complementares, uma linha por grupo (Frente: Security para alertas e caminhos de ataque; Identidade para as demais):
    - Origem_Alertas por Alerta + Severidade: Itens, assinaturas, "confirmar a triagem no Defender XDR ou no Sentinel".
-   - Origem_AttackPaths por Caminho + Risco: Itens, assinaturas, "confirmar ponto de entrada e alvo em Defender for Cloud › Attack path analysis".
-   - Origem_Autoatribuicoes, Origem_PIM_Ativas (Tipo = Assigned) e Origem_PlanoDados (EscritaExclusao > 0): Itens e "confirmar a necessidade com o dono do escopo" (amostras).
+   - Origem_AttackPaths por Caminho + Risco: Itens, assinaturas, PontoEntrada e AlvoFinal quando existirem, e "confirmar os passos em Defender for Cloud › Attack path analysis".
+   - Origem_Autoatribuicoes, Origem_PIM_Ativas (Tipo = Assigned) Origem_PlanoDados (EscritaExclusao > 0) e Origem_KVAccessPolicies (LeSegredos ou Purge = Sim): Itens e "confirmar a necessidade com o dono do escopo" (amostras).
    Ordene por Frente e depois Fonte (alfabética). Responsavel, Status e DataConclusao em branco; Status com lista: A fazer, Em andamento, Concluído, Não se aplica. Ao final, linhas do plano por Frente (fórmula).
 A2. Plano_Defender_Detalhe: uma linha por recomendação do Defender (texto de Acao antes do primeiro ":") + SinalFonte (severidade nativa), com Itens (fórmula), Assinaturas afetadas, ComoCorrigir e Referência; ordem alfabética por recomendação; mesmo aviso de que a ordem não indica prioridade.
 B. Resumo_Coleta: ressalva no topo ("Esta análise não substitui avaliação de segurança, análise contextual de risco nem avaliação formal de conformidade. É um rascunho para revisão humana; confira os números nas fórmulas."), escopo (Origem_Escopo), menor e maior ConsultaUTC, assinaturas como aparecem em Subscription, contagem por Fonte e por Leitura com a diferença contra Origem_Resumo, contagem por state e limitações.
