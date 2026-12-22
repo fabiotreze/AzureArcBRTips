@@ -4,13 +4,13 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 1.0.8** · **EN-US** · read-only queries
+**Current version: 1.0.9** · **EN-US** · read-only queries
 
-[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
+[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.8-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.9-en-us-azuredeploy.json)
 
-[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.8-en-us-azuredeploy.json) · [1.0.8 annex](REFERENCES-v1.0.8.md)
+[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.9-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
 
 Azure Monitor workbook with predefined read-only queries over the selected subscriptions and, optionally, one Log Analytics workspace. It shows posture and exposure evidence to confirm at each source; it does not compute risk, rank findings or certify compliance.
 
@@ -55,8 +55,8 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ## Deployment and import
 
-- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.8.0); it does not depend on another edition.
-- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
+- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.9.0); it does not depend on another edition.
+- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
 
 <a name="how-to-interpret-the-results"></a>
 
@@ -64,6 +64,7 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 - **Missing data does not prove missing exposure.** Empty, denied, blocked or partial is a coverage gap; a table missing from the workspace means a connector or solution not enabled, not a zero.
 - **Icons** (text always beside): green = matches the ideal, orange = differs, blue = information, red = error or failure reported by the source, grey = no data or not visible. Native severity: Critical/High red, Medium orange, Low blue. Inventory, cost and volume bars are blue.
+- **Inherited access (Identity › Privileges):** Resource Graph grids list assignments at the subscription and below. Select a subscription (▸) to read, through the Azure API, every assignment at or above it: direct, management group (inherited) or Root (/) (inherited; not the tenant root group). *Created by* is the actor, not the principal. Configured assignments, not effective access (groups, PIM, deny assignments and conditions are not evaluated).
 - **Each source has its own signal** (Defender severity, Advisor impact, Policy state); do not add them up. Configuration is not effective reach.
 - **Scenario A/B/C** describes which Defender data exists (A = Defender CSPM and Defender for Servers; B = some paid plan; C = Foundational CSPM only); it is not a grade.
 - **Snapshot:** Resource Graph keeps about 14 days of changes; without `AzureActivity`, workspace panels show **Not verified**.
@@ -79,18 +80,18 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ```powershell
 Connect-AzAccount -Tenant '<tenant-id>'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -SelfTest -Language en-us
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
   -OutputDirectory '<new-private-folder>'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
-- **Expected:** `SelfTest: 147 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP.
-- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Full`.
+- **Expected:** `SelfTest: 156 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. The inherited-assignment grid is not exported (`skipped-portal-only`); check it in the portal.
+- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Full`.
 - **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it summarizes the exported evidence without priority or score, as a draft for human review.
 
 ## Preview features
@@ -108,13 +109,12 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Validation performed
 
-**Published 1.0.8 (2026-12-21).** The kinds of evidence below are kept apart.
+**1.0.9 (2026-12-21).** The kinds of evidence below are kept apart.
 
-- **Published files:** both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present.
-- **Lab spot checks (final 1.0.8 files, before publication; not exhaustive):** both editions opened and reached AI → Consumption and cost; the ▸ cell selected the subscription without following the resource link. The cost panel showed an informational state (no AI cost for the period, or no cost-reader permission), which does not prove zero cost.
-- **Exporter:** `-SelfTest` passed in both languages (147 passed, 0 failed). A real Resource Graph sample export (partial coverage) passed the official `-PrepareExcel -ValidateOnly` check. Logs, cost values and Excel generation were not verified.
-- **Historical (earlier 1.0.8 build, not the published files):** in the lab, the EN-US and PT-BR templates deployed (the 1.0.7 templates had been rejected for size), the workbook opened, and Overview → Telemetry switched tabs. Global filters wrapped to two lines at 1024 px. Cost panels were not validated: subscription cost returned error 429 (throttling) and management group cost returned RBACAccessDenied. Logs and export were not validated.
-- **Historical, before publication (offline checks):** the ▸ column moves first in the narrow selector grids, the filter labels are shorter, and the header no longer shows the candidate label. Checked offline in both languages: only the intended changes, navigation (11 tabs, 59 section links), query inventory, sizes and exporter hashes.
+- **Portal (a lab and a second authorized environment; not exhaustive):** the inherited-assignment grid matched the Azure API counts in both (57 = 31 direct + 26 management group; 116 = 93 direct + 22 management group + 1 root (/)). Principal search, in both editions: found for an assignee, not found for an identity that only created assignments.
+- **Exporter:** `-SelfTest` 156/156 in pt-br and en-us; in both languages a real Resource Graph export, `-PrepareExcel -ValidateOnly` and Excel generation passed (385 entries, 0 errors).
+- **Not verified:** paging of the inherited grid (no `nextLink` observed), Logs and cost values.
+- **1.0.8 (published 2026-12-21):** deployed from the public buttons; lab spot checks; `-SelfTest` 147/147.
 
 ## Official documentation
 
@@ -124,9 +124,9 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Limits
 
-- Grids show up to 1,000 rows; the exporter with `-Full` reads every row. Ordering is not prioritizing.
+- Grids show up to 1,000 rows; the exporter with `-Full` reads every row except the inherited-assignment grid (portal only; paging not exercised). Ordering is not prioritizing.
 - Resource Graph accepts 1,000 subscriptions per query; some ARM panels read only the first page.
-- The template is below 2,000,000 bytes and the published 1.0.8 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
+- The template is below 2,000,000 bytes and the 1.0.9 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
 
 ## Notice, AI use and attributions
 

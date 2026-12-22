@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.8** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.9** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.8-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.9-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.8-pt-br-azuredeploy.json) · [Anexo 1.0.8](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.9-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -55,8 +55,8 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Implantação e importação
 
-- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.8.0); não depende de outra edição.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.8-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.9.0); não depende de outra edição.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.9-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
@@ -64,6 +64,7 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 - **Ausência de dados não prova ausência de exposição.** Vazio, negado, bloqueado ou parcial é lacuna de cobertura; tabela ausente no workspace indica conector ou solução não habilitado, não zero.
 - **Ícones** (sempre com o texto ao lado): verde = igual ao ideal, laranja = diferente, azul = informação, vermelho = erro ou falha informado pela fonte, cinza = sem dados ou não visível. Severidade nativa: Critical/High vermelho, Medium laranja, Low azul. Barras de inventário, custo e volume são azuis.
+- **Acesso herdado (Identidade › Privilégios):** as grades do Resource Graph listam atribuições na assinatura e abaixo. Clique na célula ▸ de uma assinatura para ler, pela API do Azure, todas as atribuições nela e acima dela: direta, grupo de gerenciamento (herdada) ou Raiz (/) (herdada; não é o grupo raiz do locatário). *Criado por* é o ator, não o principal. São atribuições configuradas, não acesso efetivo (grupos, PIM, atribuições de negação e condições não são avaliados).
 - **Cada fonte tem o próprio sinal** (severidade do Defender, impacto do Advisor, estado do Policy); não some. Configuração não é alcance efetivo.
 - **Cenário A/B/C** descreve que dados do Defender existem (A = Defender CSPM e Defender for Servers; B = algum plano pago; C = só Foundational CSPM); não é nota.
 - **Retrato:** o Resource Graph guarda cerca de 14 dias de mudanças; sem `AzureActivity`, os painéis do workspace mostram **Não verificado**.
@@ -79,18 +80,18 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 147 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP.
-- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Full`.
+- **Esperado:** `SelfTest: 156 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. A grade de atribuições herdadas não é exportada (`skipped-portal-only`); confira no portal.
+- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Full`.
 - **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele resume as evidências exportadas sem prioridade nem nota, como rascunho para revisão humana.
 
 ## Recursos em preview
@@ -108,13 +109,12 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Validação realizada
 
-**1.0.8 publicada (2026-12-21).** As evidências abaixo ficam separadas.
+**1.0.9 (2026-12-21).** As evidências abaixo ficam separadas.
 
-- **Arquivos publicados:** as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes.
-- **Verificações por amostragem em laboratório (arquivos 1.0.8 finais, antes da publicação; não exaustivas):** as duas edições abriram e chegaram a IA → Consumo e custo; a célula ▸ selecionou a assinatura sem seguir o link do recurso. O painel de custo mostrou um estado informativo (sem custo de IA no período ou sem permissão de leitura de custos), o que não comprova custo zero.
-- **Exportador:** o `-SelfTest` passou nos dois idiomas (147 aprovados, 0 falhas). Uma exportação real de amostra do Resource Graph (cobertura parcial) passou na verificação oficial `-PrepareExcel -ValidateOnly`. Logs, valores de custo e geração do Excel não foram verificados.
-- **Histórico (build 1.0.8 anterior, não os arquivos publicados):** em laboratório, os templates PT-BR e EN-US foram implantados (os templates 1.0.7 tinham sido rejeitados por tamanho), o workbook abriu e Visão geral → Telemetria trocou de aba. Os filtros globais ocuparam duas linhas a 1024 px. Os painéis de custo não foram validados: o custo da assinatura retornou erro 429 (limitação) e o custo do grupo de gerenciamento retornou RBACAccessDenied. Logs e exportação não foram validados.
-- **Histórico, antes da publicação (verificações offline):** a coluna ▸ passa a ser a primeira nas grades seletoras estreitas, os rótulos dos filtros ficaram mais curtos e o cabeçalho não mostra mais o rótulo de candidato. Verificado offline nos dois idiomas: só as mudanças previstas, navegação (11 abas, 59 links de seção), inventário de consultas, tamanhos e hashes do exportador.
+- **Portal (um laboratório e um segundo ambiente autorizado; não exaustivo):** a grade de atribuições herdadas bateu com as contagens da API do Azure nos dois (57 = 31 diretas + 26 de grupo de gerenciamento; 116 = 93 diretas + 22 de grupo de gerenciamento + 1 da raiz (/)). Pesquisa por principal, nas duas edições: encontrada para quem recebe a função, não encontrada para uma identidade que só criou atribuições.
+- **Exportador:** `-SelfTest` 156/156 em pt-br e en-us; nos dois idiomas, uma exportação real do Resource Graph, o `-PrepareExcel -ValidateOnly` e a geração do Excel passaram (385 entradas, 0 erros).
+- **Não verificado:** paginação da grade herdada (nenhum `nextLink` observado), Logs e valores de custo.
+- **1.0.8 (publicada em 2026-12-21):** implantada pelos botões públicos; verificações por amostragem em laboratório; `-SelfTest` 147/147.
 
 ## Documentação oficial
 
@@ -124,9 +124,9 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Limites
 
-- As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas. Ordenar não é priorizar.
+- As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas, exceto a grade de atribuições herdadas (somente no portal; paginação não exercitada). Ordenar não é priorizar.
 - O Resource Graph aceita 1.000 assinaturas por consulta; alguns painéis ARM leem só a primeira página.
-- O template fica abaixo de 2.000.000 bytes e os templates 1.0.8 publicados foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
+- O template fica abaixo de 2.000.000 bytes e os templates 1.0.9 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
 
 ## Aviso, uso de IA e atribuições
 
