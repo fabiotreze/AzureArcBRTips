@@ -1,16 +1,16 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.12
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.13
     (compact EN-US and PT-BR templates; the earlier published templates listed below remain accepted), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.12, or the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.13, or the earlier v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
-    The v1.0.12 inventory (same as v1.0.11) has 391 query definitions (366 panel = 275 ARG + 58 Logs + 29 ARM + 1 Merge + 3 metrics
+    The v1.0.13 inventory has 394 query definitions (369 panel = 276 ARG + 58 Logs + 30 ARM + 2 Merge + 3 metrics
     items counted apart, and 25 parameter) in both languages. v1.0.10 had 380 (357 + 23); v1.0.9 378 (357 + 21);
     v1.0.8, v1.0.7, v1.0.6 and v1.0.5 376 (355 + 21).
 
@@ -149,9 +149,9 @@
            Origem_Escopo     (since 1.0.12) the run scope from manifest.json: tenant, management group,
                              subscriptions, workspace, period, options, UTC times, release, exporter, template;
            Origem_Alertas, Origem_AttackPaths, Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas,
-           Origem_Identidade, Origem_Autoatribuicoes, Origem_PlanoDados
+           Origem_Identidade, Origem_Autoatribuicoes, Origem_PlanoDados, Origem_KVAccessPolicies (since 1.0.13)
                              (since 1.0.12) every row of the grids d5 (Defender for Cloud alerts), apid
-                             (attack paths), priv_herdadas, pim0, pim_ativ, idv, auto and dados, all variants,
+                             (attack paths), herd (inherited, with role names; priv_herdadas before 1.0.13), pim0, pim_ativ, idv, auto, dados and kvap, all variants,
                              with Variante, Selecao (the selection behind each variant) and ArquivoOrigem.
                              Header only when the grid has no data in the ZIP (older templates included).
          Before Excel is started it checks: completed Execute export from an accepted exporter version and
@@ -216,13 +216,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.12 (default), 1.0.11, 1.0.10, 1.0.9, 1.0.8, 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.13 (default), 1.0.12, 1.0.11, 1.0.10, 1.0.9, 1.0.8, 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json (and the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.13-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.13-compact-pt-br.json (and the earlier v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -264,29 +264,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.12 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.13 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.12 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.13 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -295,7 +295,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.12', '1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.12',
+    [ValidateSet('1.0.13', '1.0.12', '1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.13',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -322,11 +322,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.12'
+$script:ExporterVersion = '1.0.13'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
-# Reviewed compact templates (file name -> approved SHA-256): the v1.0.12 pair and the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs.
+# Reviewed compact templates (file name -> approved SHA-256): the v1.0.13 pair and the earlier v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs.
 $script:ReviewedTemplates = @{
+    'azure-security-posture-and-exposure-workbook-v1.0.13-compact-en-us.json' = @('50b206721922ee6995625ae2342660750c1a2e55a0ddbaedf9ce14e440f196ab')
+    'azure-security-posture-and-exposure-workbook-v1.0.13-compact-pt-br.json' = @('89ee0b3ec6771d659af372c36d9b8954fee178cda50d8eeefc8f61e854237949')
     'azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json' = @('2438b5b8eed1c45d64c8bebd17f8dacf66a72e18ebb4349a82fd0df27efdc07b')
     'azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json' = @('3a7f39c397122a9710c67cf8b8862247429fe86ad9cd6a409857f4eaf0c2b71b')
     'azure-security-posture-and-exposure-workbook-v1.0.11-compact-en-us.json' = @('dc57b15a9936e47eccf127f1f3e206dcaeb4084352e0a2fef7d4303adfc9bfba')
@@ -354,13 +356,14 @@ $script:ExpectedInventoryByRelease = @{
     '1.0.10' = [ordered]@{ ARG = 273; Logs = 58; ARM = 26; Metrics = 3; ParamQuery = 23 }
     '1.0.11' = [ordered]@{ ARG = 275; Logs = 58; ARM = 29; Metrics = 3; ParamQuery = 25; Merge = 1 }
     '1.0.12' = [ordered]@{ ARG = 275; Logs = 58; ARM = 29; Metrics = 3; ParamQuery = 25; Merge = 1 }
+    '1.0.13' = [ordered]@{ ARG = 276; Logs = 58; ARM = 30; Metrics = 3; ParamQuery = 25; Merge = 2 }
 }
-$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.12']
+$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.13']
 # Per-SHA inventory overrides for reviewed templates whose inventory differs from their release (none in this release).
 $script:ExpectedInventoryBySha = @{}
 # Informational only (written to manifest.json as exporterRevision; nothing reads it back): the released build of
 # this exporter version. Candidate builds carried r-labels.
-$script:ExporterRevision = '1.0.12-excel-r1'
+$script:ExporterRevision = '1.0.13-paths-r1'
 # Retry and pacing policy. Microsoft documents Query API throttling by QPU quotas per tenant and the
 # x-ms-ratelimit-microsoft.costmanagement-qpu-* headers (cost-management-billing/costs/manage-automation), but no
 # per-call spacing: CostScopeSpacingSeconds (used when no remaining-quota header is returned), CostAnySpacingSeconds
@@ -380,7 +383,7 @@ $script:WindowEndParam = 'HistFim'
 # grid (priv_herdadas) is exported; its path parameter Sel_privsub is shared with priv/priv_tot ("*" = all), so it
 # is not registered as an ARM-ID selection.
 $script:PortalOnlyUnits = @{}
-$script:NonArmIdPathUnits = @('priv_herdadas')
+$script:NonArmIdPathUnits = @('priv_herdadas', 'herd_nomes')
 # Role-name lookup (v1.0.10): RolesEmUso lists the role definition GUIDs in use (ARG, selected subscriptions);
 # NomesPapeis is an ARM-endpoint parameter that, in the portal, reads role definitions with Resource Graph at tenant
 # scope. The exporter replaces that request with Role Definitions - List on each allowlisted subscription.
@@ -388,6 +391,7 @@ $script:RoleUsedParam = 'RolesEmUso'
 $script:RoleNameParam = 'NomesPapeis'
 $script:RoleDefUnits = @{ NomesPapeis = 'names'; PermDados = 'perm'; idv_nomes = 'table' }
 $script:RoleTablePrefixParam = 'SubDoPrincipal'
+$script:RoleTablePrefix = @{ idv_nomes = 'SubDoPrincipal' }
 $script:PrivilegedRoleGuids = @('8e3af657-a8ff-443c-a75c-2fe8c4bcb635', 'b24988ac-6180-42a0-ab88-20f7382dd24c', '18d7d88d-d35e-4fb5-a5c3-7773c20a72d9', 'f58310d9-a9f6-439a-9e8d-f62e7b41a168', 'a8889054-8d42-49c9-bc1c-52486c10e7cd')
 # Final states listed in rerun-incompletos.txt (not blocked-scope-widening, not not-applicable-*).
 $script:RerunStates = @('error-throttled', 'error-service', 'error-timeout', 'partial')
@@ -1385,7 +1389,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
     $content = if ($Unit.IsParam) { $Unit.Param.Def } else { $Unit.Node.Content }
     switch ($Unit.Kind) {
         { $_ -in 'ARG', 'ParamQuery' } {
-            if ($Unit.Kind -eq 'ParamQuery' -and $script:RoleDefUnits.ContainsKey($Unit.Name) -and [int](Get-WbKey $content 'queryType') -eq 12) { return (Build-WbRoleNameRequest $content $Resolved $script:RoleDefUnits[$Unit.Name]) }
+            if ($Unit.Kind -eq 'ParamQuery' -and $script:RoleDefUnits.ContainsKey($Unit.Name) -and [int](Get-WbKey $content 'queryType') -eq 12) { return (Build-WbRoleNameRequest $content $Resolved $script:RoleDefUnits[$Unit.Name] ([string]$script:RoleTablePrefix[$Unit.Name])) }
             if ($Unit.Kind -eq 'ParamQuery' -and [int](Get-WbKey $content 'queryType') -ne 1) { return @{ Error = 'blocked-unsupported'; Reason = 'parameter query type not supported' } }
             $sc = Get-WbScopeSubs (Get-WbKey $content 'crossComponentResources')
             if (-not $sc) { return @{ Error = 'blocked-unsupported-scope'; Reason = 'crossComponentResources not {Subscription}/value::all' } }
@@ -1405,7 +1409,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
             return @{ Type = 'Logs'; Query = $q; CapRemoved = $capRemoved; Hash = (Get-WbSha256Text $q) }
         }
         'ARM' {
-            if ($script:RoleDefUnits.ContainsKey($Unit.Name)) { return (Build-WbRoleNameRequest $content $Resolved $script:RoleDefUnits[$Unit.Name]) }
+            if ($script:RoleDefUnits.ContainsKey($Unit.Name)) { return (Build-WbRoleNameRequest $content $Resolved $script:RoleDefUnits[$Unit.Name] ([string]$script:RoleTablePrefix[$Unit.Name])) }
             try { $a = [string]$content['query'] | ConvertFrom-Json -AsHashtable -Depth 50 } catch { return @{ Error = 'blocked-unsupported'; Reason = 'ARM definition is not JSON' } }
             if ([string]$a['version'] -ne 'ARMEndpoint/1.0') { return @{ Error = 'blocked-unsupported'; Reason = 'ARM endpoint version' } }
             if (@($a['headers'] | Where-Object { $_ }).Count -gt 0) { return @{ Error = 'blocked-unsafe'; Reason = 'template defines custom headers' } }
@@ -1489,7 +1493,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
 # Role-name lookup (v1.0.10). The template parameter reads role definitions with Resource Graph at tenant scope;
 # here only the reviewed definition is accepted and it is replaced by GET roleDefinitions on each allowlisted
 # subscription. The GUIDs in use only filter the response (they are never sent), so non-GUID values are ignored.
-function Build-WbRoleNameRequest($Content, $Resolved, [string]$Mode = 'names') {
+function Build-WbRoleNameRequest($Content, $Resolved, [string]$Mode = 'names', [string]$PrefixParam = '') {
     try { $a = [string]$Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50 } catch { return @{ Error = 'blocked-unsupported'; Reason = 'role-name lookup definition is not JSON' } }
     if ([string]$a['version'] -ne 'ARMEndpoint/1.0' -or [string]$a['method'] -cne 'POST' -or [string]$a['path'] -cne '/providers/Microsoft.ResourceGraph/resources' -or @($a['headers'] | Where-Object { $_ }).Count -gt 0) {
         return @{ Error = 'blocked-unsupported'; Reason = 'role-name lookup is not the reviewed Resource Graph read of role definitions' }
@@ -1505,8 +1509,9 @@ function Build-WbRoleNameRequest($Content, $Resolved, [string]$Mode = 'names') {
     $prefix = ''
     if ($Mode -eq 'table') {
         foreach ($g in $script:PrivilegedRoleGuids) { if (-not $guids.Contains($g)) { $guids.Add($g) } }
-        $prefix = [string]$Resolved.Values[$script:RoleTablePrefixParam]
-        if ($prefix -notmatch '^/subscriptions/[0-9a-fA-F-]{36}$') { return @{ Error = 'blocked-invalid-value'; Reason = "$($script:RoleTablePrefixParam): not a subscription ID" } }
+        $pp = if ($PrefixParam) { $PrefixParam } else { $script:RoleTablePrefixParam }
+        $prefix = [string]$Resolved.Values[$pp]
+        if ($prefix -notmatch '^/subscriptions/[0-9a-fA-F-]{36}$') { return @{ Error = 'blocked-invalid-value'; Reason = "$($pp): not a subscription ID" } }
     }
     $note = "role definitions read with GET roleDefinitions on each allowlisted subscription instead of the template's tenant-scope Resource Graph request (no scope widening); mode $Mode; $($guids.Count) role GUID(s)"
     if ($ignored) { $note += "; $ignored non-GUID value(s) ignored" }
@@ -2479,7 +2484,7 @@ function Invoke-WbPreflight($Model) {
         if ($h.Status -ne 200) { throw "Subscription $s not readable (HTTP $($h.Status)); fail closed." }
         $j = ConvertFrom-Json -InputObject $h.Content -AsHashtable
         if (([string]$j['tenantId']).ToLowerInvariant() -ne $script:Cfg.Tenant) { throw "Subscription $s belongs to another tenant; fail closed." }
-        $pre.Add([ordered]@{ check = 'subscription'; id = $s; state = [string]$j['state'] })
+        $pre.Add([ordered]@{ check = 'subscription'; id = $s; state = [string]$j['state']; name = [string]$j['displayName'] })
     }
     $subPd = $Model.Params['Subscription']
     $q = Expand-WbText ([string]$subPd.Def['query']) @{ ManagementGroup = $script:Cfg.MG }
@@ -2657,10 +2662,10 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check (($pxJ.Header -join ',') -ceq 'a,b,c,Variante,Selecao,ArquivoOrigem' -and $pxJ.Rows.Count -eq 2 -and (($pxJ.Rows[0] | ForEach-Object { [string]$_ }) -join '|') -ceq '1|2||||f1' -and (($pxJ.Rows[1] | ForEach-Object { [string]$_ }) -join '|') -ceq '|3|4|v2|Sel=x|f2') 'PrepareExcel supplementary sheet: column union, then Variante, Selecao and ArquivoOrigem'
     $pxSel = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal); $pxSel['b'] = '2'; $pxSel['a'] = '/subscriptions/x'
     Check ((ConvertTo-PxSelectionText $pxSel) -ceq 'a=/subscriptions/x; b=2' -and (ConvertTo-PxSelectionText $null) -ceq '') 'PrepareExcel selection text: sorted key=value pairs'
-    $pxM = ConvertFrom-PxJsonText '{"scope":{"tenant":"t1","subscriptions":["s1","s2"]},"options":{"period":"7d"},"runStartUtc":"2026-12-22T00:00:00Z"}' 'selftest'
+    $pxM = ConvertFrom-PxJsonText '{"scope":{"tenant":"t1","subscriptions":["s1","s2"]},"options":{"period":"7d"},"runStartUtc":"2026-12-22T00:00:00Z","preflight":[{"check":"subscription","id":"s1","state":"Enabled","name":"Sub One"}]}' 'selftest'
     $pxS = New-PxScopeTable $pxM '9.9.9' 'tpl.json'
     $pxSv = @{}; foreach ($r in $pxS.Rows) { $pxSv[$r[0]] = $r[1] }
-    Check (($pxS.Header -join ',') -ceq 'Campo,Valor,ArquivoOrigem' -and $pxSv['Subscriptions'] -ceq 's1, s2' -and $pxSv['Tenant'] -ceq 't1' -and $pxSv['Period'] -ceq '7d' -and $pxSv['Workspace'] -ceq '' -and $pxSv['Exporter'] -ceq '9.9.9' -and $pxSv['RunStartUtc'] -ceq '2026-12-22T00:00:00Z') 'PrepareExcel Origem_Escopo reads the manifest scope and options (missing fields empty)'
+    Check (($pxS.Header -join ',') -ceq 'Campo,Valor,ArquivoOrigem' -and $pxSv['Subscriptions'] -ceq 's1, s2' -and $pxSv['Tenant'] -ceq 't1' -and $pxSv['Period'] -ceq '7d' -and $pxSv['Workspace'] -ceq '' -and $pxSv['Exporter'] -ceq '9.9.9' -and $pxSv['RunStartUtc'] -ceq '2026-12-22T00:00:00Z' -and $pxSv['SubscriptionName'] -ceq 'Sub One = /subscriptions/s1') 'PrepareExcel Origem_Escopo reads the manifest scope and options (missing fields empty)'
     $pxAuto = $pxSave.LastIndexOf('$xl.Calculation = -4105'); $pxManual = $pxSave.IndexOf('$xl.Calculation = -4135'); $pxSaveAs = $pxSave.IndexOf('$wb.SaveAs(')
     Check ($pxManual -ge 0 -and $pxAuto -gt $pxManual -and $pxSaveAs -gt $pxAuto -and $pxSave.Substring($pxAuto, $pxSaveAs - $pxAuto) -notmatch 'Calculation\s*=\s*-4135') 'PrepareExcel saves the workbook in automatic calculation (-4105 set after the manual phase, before SaveAs)'
     $pxJson = ConvertFrom-PxJsonText '{"a":[1,null,true,"2026-01-01T00:00:00Z"],"b":{}}' 'selftest'
@@ -2851,8 +2856,9 @@ function Invoke-WbSelfTest([string]$TplPath) {
         $poDef = if ($poUnit) { [string]$poUnit.Node.Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50 } else { $null }
         Check ($poNames.Count -eq 0 -and $poUnit.Kind -eq 'ARM' -and [string]$poDef['method'] -ceq 'GET' -and [string]$poDef['path'] -ceq '{Sel_privsub}/providers/Microsoft.Authorization/roleAssignments' -and @($poDef['urlParams'] | Where-Object { $_['key'] -eq '$filter' -and $_['value'] -eq 'atScope()' }).Count -eq 1) 'inherited grid is the atScope() role-assignment GET on the selected subscription and is no longer portal-only'
         Check (-not $model.ArmIdParams.Contains('Sel_privsub') -and $model.SelectionDriven.Contains('Sel_privsub')) 'Sel_privsub stays a non-ARM-ID selection (shared "*" of priv/priv_tot)'
-        $poE = @($entries | Where-Object { $_.name -eq 'priv_herdadas' })
-        Check (@($poE | Where-Object { -not $_.variant -and $_.state -eq 'blocked-selection-required' -and -not $_.request }).Count -eq 1 -and @($poE | Where-Object { $_.variant -and $_.state -in @('ok', 'empty') -and $_.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/roleAssignments?*" }).Count -ge 1) ('inherited grid runs only for a selected allowlisted subscription: ' + (@($poE | ForEach-Object { "$($_.variant) $($_.state) $($_.request)" }) -join ' | '))
+        $herdOn = [version]$tpl.Identity.Release -ge [version]'1.0.13'
+        $poE = @($entries | Where-Object { $_.name -eq $(if ($herdOn) { 'herd' } else { 'priv_herdadas' }) })
+        Check (@($poE | Where-Object { -not $_.variant -and $_.state -eq 'blocked-selection-required' -and -not $_.request }).Count -eq 1 -and @($poE | Where-Object { $_.variant -and $_.state -in @('ok', 'empty') -and ($_.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/roleAssignments?*" -or $_.request -ceq 'MERGE priv_herdadas + herd_nomes') }).Count -ge 1) ('inherited grid runs only for a selected allowlisted subscription: ' + (@($poE | ForEach-Object { "$($_.variant) $($_.state) $($_.request)" }) -join ' | '))
         Check (@($script:RequestLog | Where-Object { $_.path -like '*/providers/Microsoft.Authorization/role*' -and $_.path -notlike "/subscriptions/$sub/*" }).Count -eq 0) 'role assignment, schedule and definition reads only on the allowlisted subscription path'
         Check (@($entries | Where-Object { $_.name -in @('priv', 'priv_tot') -and -not $_.variant -and $_.state -eq 'ok' }).Count -eq 2) ('priv and priv_tot run with the "*" default as in v1.0.8: ' + (@($entries | Where-Object { $_.name -in @('priv', 'priv_tot') } | ForEach-Object { "$($_.name)=$($_.state) $($_.reason)" }) -join ' | '))
         $ancE = @($entries | Where-Object { $_.name -eq 'priv_ancestrais' })
@@ -2864,8 +2870,14 @@ function Invoke-WbSelfTest([string]$TplPath) {
         Check ($bucket -and (Resolve-WbUnit $model $sb $ancU).State -eq 'not-applicable-selection' -and (Resolve-WbUnit $model $ss $ancU).State -eq 'needs-selection') 'ancestor grid is not run for the management-group/root bucket or for "*"'
         $sp = New-WbState; Set-WbValue $sp 'Sel_privsub' "/subscriptions/$sub" 'resolved' 'override'
         $nBefore = $script:RequestCount
-        $poRun = Invoke-WbUnit $model $sp $poUnit $null $null
-        Check ($poRun.Entry.state -in @('ok', 'empty') -and $script:RequestCount -eq $nBefore + 1 -and $poRun.Entry.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/roleAssignments?*") 'inherited grid sends one GET on the explicit allowlisted subscription'
+        if ($herdOn) {
+            $hdReq = Build-WbRequest $model ($model.Units | Where-Object { $_.Name -eq 'herd' } | Select-Object -First 1) @{ Values = @{ Sel_privsub = "/subscriptions/$sub"; RolesEmUso = '8e3af657-a8ff-443c-a75c-2fe8c4bcb635' } }
+            Check ($hdReq.Type -eq 'Merge' -and $hdReq.Left.Req.Type -eq 'ARM' -and $hdReq.Left.Req.Uri -like "*/subscriptions/$sub/providers/Microsoft.Authorization/roleAssignments?*" -and $hdReq.Right.Req.Type -eq 'ARM' -and $hdReq.Right.Req.Uri -like "*/subscriptions/$sub/providers/Microsoft.Authorization/roleDefinitions?*") ('inherited grid (v1.0.13) merges the atScope GET with the role definitions GET, both on the explicit allowlisted subscription: ' + [string]$hdReq.Error + ' ' + [string]$hdReq.Reason)
+        }
+        else {
+            $poRun = Invoke-WbUnit $model $sp $poUnit $null $null
+            Check ($poRun.Entry.state -in @('ok', 'empty') -and $script:RequestCount -eq $nBefore + 1 -and $poRun.Entry.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/roleAssignments?*") 'inherited grid sends one GET on the explicit allowlisted subscription'
+        }
         Check ($null -eq (Test-WbOverride $model 'Sel_privsub' "/subscriptions/$sub") -and $null -ne (Test-WbOverride $model 'Sel_privsub' "/subscriptions/$sub"" or 1==1")) 'Sel_privsub override accepts a subscription ID and refuses quote injection'
     }
     else { Check ($poNames.Count -eq 0) 'no portal-only unit in templates before v1.0.9' }
@@ -2906,7 +2918,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
         Check (@($pimE | Where-Object { $_.state -in @('ok', 'empty') -and $_.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/role*ScheduleInstances?*" }).Count -ge 2) ('PIM eligible and active grids run per selected allowlisted subscription: ' + (@($pimE | ForEach-Object { "$($_.name) $($_.state) $($_.request)" }) -join ' | '))
         Check (@($entries | Where-Object { $_.name -in @('auto', 'dados') -and -not $_.variant -and $_.state -in @('ok', 'empty') }).Count -eq 2) 'self-assignment and data-plane grids run'
         $idvE = @($entries | Where-Object { $_.name -eq 'idv' -and $_.variant })
-        Check ($model.Counts['Merge'] -eq 1 -and @($idvE | Where-Object { $_.state -in @('ok', 'empty') -and $_.request -ceq 'MERGE idv_atrib + idv_nomes' -and $_.scope -eq 'merge' }).Count -ge 1) ('per-identity merge runs both sources and joins them: ' + (@($entries | Where-Object { $_.name -like 'idv*' } | ForEach-Object { "$($_.name)[$($_.variant)]=$($_.state) $($_.request) $($_.reason)" }) -join ' | '))
+        Check ($model.Counts['Merge'] -ge 1 -and @($idvE | Where-Object { $_.state -in @('ok', 'empty') -and $_.request -ceq 'MERGE idv_atrib + idv_nomes' -and $_.scope -eq 'merge' }).Count -ge 1) ('per-identity merge runs both sources and joins them: ' + (@($entries | Where-Object { $_.name -like 'idv*' } | ForEach-Object { "$($_.name)[$($_.variant)]=$($_.state) $($_.request) $($_.reason)" }) -join ' | '))
         $dupE = @($entries | Group-Object { "$($_.id)|$($_.variant)" } | Where-Object Count -gt 1 | ForEach-Object { $_.Name + ' ' + $_.Group[0].name })
         Check ($dupE.Count -eq 0) ('derived parameters shared by several selection panels are recorded once per id and variant: ' + ($dupE -join ', '))
         $mreq = @{ Left = @{ Unit = @{ Name = 'L' } }; Right = @{ Unit = @{ Name = 'R' } }; LeftColumn = 'Papel'; RightColumn = 'rid'
@@ -2916,6 +2928,10 @@ function Invoke-WbSelfTest([string]$TplPath) {
         $j = @{}; foreach ($row in $rs) { $j[[string]$row['rid']] = $row }
         $out = foreach ($row in $ls) { $h = $j[[string]$row['Papel']]; [ordered]@{ Escopo = $row['Escopo']; Funcao = $(if ($h) { $h['Funcao'] } else { $null }) } }
         Check ((@($out | ForEach-Object { "$($_.Escopo)=$($_.Funcao)" }) -join ',') -ceq '/x=Reader,/y=') 'left outer merge keeps unmatched rows with an empty role name'
+        if ([version]$tpl.Identity.Release -ge [version]'1.0.13') {
+            $apU = $model.Units | Where-Object { $_.Name -eq 'apid' } | Select-Object -First 1; $kvU = $model.Units | Where-Object { $_.Name -eq 'e3' } | Select-Object -First 1
+            Check ([string]$apU.Node.Content['query'] -match 'entryPointEntityInternalId' -and [string]$apU.Node.Content['query'] -match 'PontoEntrada' -and [string]$kvU.Node.Content['query'] -match 'managedhsms' -and @($model.Units | Where-Object { $_.Name -in @('kvap', 'herd', 'herd_nomes') }).Count -eq 3) 'v1.0.13 grids: attack-path entry and target, Managed HSM in the Key Vault grid, access policies and the inherited Merge'
+        }
         $pxMissing = @($script:PxExtraSheets.Values | Where-Object { $n = $_; -not ($model.Units | Where-Object { -not $_.IsParam -and $_.Name -ceq $n }) })
         Check ($pxMissing.Count -eq 0) ('every supplementary Excel grid exists in the template: ' + ($pxMissing -join ', '))
     }
@@ -3156,7 +3172,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     foreach ($x in @(@('U900', 'iacusto_dia', 'ARM', 'v5', 'error-throttled'), @('U901', 'int4', 'ARG', $null, 'partial'), @('U902', 'iacusto_mg', 'ARM', $null, 'blocked-scope-widening'), @('U903', 'n0_rg', 'ARM', 'v1', 'not-applicable-selection'), @('U904', 'dfk_det', 'ARG', $null, 'not-applicable-no-candidate'), @('U905', 'Workspace', 'ParamQuery', $null, 'error-service'), @('U906', 'dfk', 'ARG', $null, 'empty'))) {
         $rr.Add([ordered]@{ id = $x[0]; name = $x[1]; kind = $x[2]; variant = $x[3]; state = $x[4] })
     }
-    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.12.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.12'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
+    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.13.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.13'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
         Overrides = [ordered]@{ PeriodoCusto = 'PreviousMonth' }; SelectionVariants = 5; IncludeOnDemand = $true; AllowManagementGroupScope = $false; MaxRows = 1000; SampleRows = 0; MaxRequests = 1500; TimeoutSec = 120; Bound = @('Execute', 'Full'); AcknowledgeCloudShellStorage = $false; OutputDirectory = './wbexport-rerun' }
     $rp = Get-WbRerunPlan $model $rr
     $rc = Format-WbRerunCommand $rp $runOpts
@@ -3164,7 +3180,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $rf = Write-WbRerunFile $model $rr $runOpts
     $rtxt = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt') -Raw
     $script:RerunInfo = $null
-    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.12 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
+    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.13 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
     Check ($null -eq (Format-WbRerunCommand (Get-WbRerunPlan $model (New-WbList)) $runOpts) -and $rtxt -ceq $rf.Text -and $rtxt.Contains('# PT-BR:') -and $rtxt.Contains('# EN-US:') -and $rtxt.Contains($rc) -and $rtxt -notmatch 'Bearer|eyJ') 'rerun-incompletos.txt has the PT-BR and EN-US lines and the exact command; nothing to re-run gives no command'
     $rrm = New-WbList
     $rrm.Add([ordered]@{ id = 'U910'; name = 'soc_health'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
@@ -3220,9 +3236,9 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13')
 # Exporter versions whose CSV values carry the reversible formula-neutralization prefix.
-$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12')
+$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13')
 # Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
 # 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
 # pre-release build used during validation (same queries except the Configuration order).
@@ -3243,8 +3259,8 @@ $script:PxSummaryColumns = @('id', 'name', 'kind', 'variant', 'evidenceSource', 
 # v1.0.12: supplementary worksheets for Copilot in Excel: the run scope and grids outside the nine Plano sources.
 $script:PxSheetScope = 'Origem_Escopo'
 $script:PxExtraSheets = [ordered]@{
-    Origem_Alertas = 'd5'; Origem_AttackPaths = 'apid'; Origem_Herdadas = 'priv_herdadas'; Origem_PIM_Elegiveis = 'pim0'
-    Origem_PIM_Ativas = 'pim_ativ'; Origem_Identidade = 'idv'; Origem_Autoatribuicoes = 'auto'; Origem_PlanoDados = 'dados'
+    Origem_Alertas = 'd5'; Origem_AttackPaths = 'apid'; Origem_Herdadas = 'herd'; Origem_PIM_Elegiveis = 'pim0'
+    Origem_PIM_Ativas = 'pim_ativ'; Origem_Identidade = 'idv'; Origem_Autoatribuicoes = 'auto'; Origem_PlanoDados = 'dados'; Origem_KVAccessPolicies = 'kvap'
 }
 $script:PxExtraColumns = @('Variante', 'Selecao')
 $script:PxLimits = [ordered]@{ MaxZipMembers = 50000; MaxMemberBytes = 256MB; MaxTotalBytes = 2GB; ExcelMaxRows = 1048576; ExcelMaxColumns = 16384; ExcelMaxCellChars = 32767; ExcelCellsPerWrite = 200000 }
@@ -3525,6 +3541,11 @@ function New-PxScopeTable($Manifest, [string]$Exporter, [string]$Template) {
         @('Language', (Get-PxScopeValue $Manifest 'language')), @('Exporter', $Exporter), @('Template', $Template))
     $rows = [System.Collections.Generic.List[string[]]]::new()
     foreach ($p in $pairs) { $rows.Add([string[]]@($p[0], $p[1], 'manifest.json')) }
+    if (@($Manifest.Keys) -ccontains 'preflight') {
+        foreach ($pf in @($Manifest['preflight'])) {
+            if ($pf -is [System.Collections.IDictionary] -and [string]$pf['check'] -ceq 'subscription' -and (@($pf.Keys) -ccontains 'name')) { $rows.Add([string[]]@('SubscriptionName', ('{0} = /subscriptions/{1}' -f [string]$pf['name'], [string]$pf['id']), 'manifest.json')) }
+        }
+    }
     return @{ Header = [string[]]@('Campo', 'Valor', $script:PxSourceColumn); Rows = $rows }
 }
 
