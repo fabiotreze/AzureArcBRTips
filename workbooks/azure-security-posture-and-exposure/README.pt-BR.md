@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.10** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.11** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.10-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.10-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.11-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.10-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.11-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -55,8 +55,8 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Implantação e importação
 
-- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.10.0); não depende de outra edição.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.10-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.11.0); não depende de outra edição.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
@@ -64,7 +64,8 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 - **Ausência de dados não prova ausência de exposição.** Vazio, negado, bloqueado ou parcial é lacuna de cobertura; tabela ausente no workspace indica conector ou solução não habilitado, não zero.
 - **Ícones** (sempre com o texto ao lado): verde = igual ao ideal, laranja = diferente, azul = informação, vermelho = erro ou falha informado pela fonte, cinza = sem dados ou não visível. Severidade nativa: Critical/High vermelho, Medium laranja, Low azul. Barras de inventário, custo e volume são azuis.
-- **Acesso herdado (Identidade › Privilégios):** as grades do Resource Graph listam atribuições na assinatura e abaixo. Clique na célula ▸ de uma assinatura para ler, pela API do Azure, todas as atribuições nela e acima dela: direta, grupo de gerenciamento (herdada) ou Raiz (/) (herdada; não é o grupo raiz do locatário). *Criado por* é o ator, não o principal. São atribuições configuradas, não acesso efetivo (grupos, PIM, atribuições de negação e condições não são avaliados).
+- **Acesso herdado (Identidade › Privilégios):** as grades do Resource Graph listam atribuições na assinatura e abaixo. Clique na célula ▸ de uma assinatura para ler, pela API do Azure, todas as atribuições nela e acima dela: direta, grupo de gerenciamento (herdada) ou Raiz (/) (herdada; não é o grupo raiz do locatário). *Criado por* é o ator, não o principal. São atribuições configuradas, não acesso efetivo (associação a grupos, atribuições de negação e condições não são avaliadas).
+- **PIM e visão por identidade (Identidade › Governança):** clique em uma assinatura (▸) para ver as atribuições PIM elegíveis e ativas nela e acima (Assigned = permanente; Activated = por PIM, com data de fim), e em um principal (▸) para ver todas as atribuições que valem para ele, inclusive herdadas e via grupo, com o nome da função. Funções de cobrança (EA/MCA) e de reserva atribuídas fora das assinaturas não são atribuições de RBAC do Azure nas assinaturas e não aparecem.
 - **Cada fonte tem o próprio sinal** (severidade do Defender, impacto do Advisor, estado do Policy); não some. Configuração não é alcance efetivo.
 - **Cenário A/B/C** descreve que dados do Defender existem (A = Defender CSPM e Defender for Servers; B = algum plano pago; C = só Foundational CSPM); não é nota.
 - **Retrato:** o Resource Graph guarda cerca de 14 dias de mudanças; sem `AzureActivity`, os painéis do workspace mostram **Não verificado**.
@@ -80,18 +81,18 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 161 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. A grade de atribuições herdadas não é exportada (`skipped-portal-only`); confira no portal.
-- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.10.ps1 -Full`.
+- **Esperado:** `SelfTest: 169 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
+- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Full`.
 - **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele resume as evidências exportadas sem prioridade nem nota, como rascunho para revisão humana.
 
 ## Recursos em preview
@@ -109,12 +110,12 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Validação realizada
 
-**1.0.10 (2026-12-22).** As evidências abaixo ficam separadas.
+**1.0.11 (2026-12-22).** As evidências abaixo ficam separadas.
 
-- **Portal, antes da montagem (um laboratório e um segundo ambiente autorizado):** a busca de nomes de função nomeou 35 de 35 e 73 de 73 funções em uso, sem nenhum "Não resolvida (GUID)".
-- **Exportador:** `-SelfTest` 161/161 em pt-br e en-us; nos dois idiomas, uma exportação real do Resource Graph nomeou 35 de 35 funções em uso (`NomesPapeis` ok, leituras só na assinatura aprovada), sem "Unresolved" nas grades de nomes; o `-PrepareExcel -ValidateOnly` e a geração do Excel passaram (387 entradas, 0 erros).
-- **Não verificado:** Logs e valores de custo.
-- **1.0.9 (publicada em 2026-12-21):** implantada pelos botões públicos; a grade de atribuições herdadas bateu com as contagens da API do Azure em um laboratório e em um segundo ambiente (57 = 31 diretas + 26 de grupo de gerenciamento; 116 = 93 diretas + 22 de grupo de gerenciamento + 1 da raiz (/)); `-SelfTest` 156/156; paginação da grade herdada não exercitada.
+- **Exportador (script automatizado, um laboratório e um segundo ambiente autorizado, pt-br e en-us):** `-SelfTest` 169/169; 400 entradas, nenhum erro, nenhum id e variante repetidos; igual à API do Azure nas atribuições herdadas (57 = 57; 115 = 115), PIM elegíveis (5 = 5; 6 = 6) e PIM ativas (57 = 57; 113 = 113); visão por identidade igual ao `assignedTo` para 3 principais por ambiente (13 = 13 com 2 herdadas de grupo de gerenciamento), todas as funções nomeadas; autoatribuições iguais ao Resource Graph (5 = 5; 14 = 14); funções de plano de dados 35 e 48, com login e getSecret não contados como escrita; Excel gerado no laboratório.
+- **Portal (segundo ambiente):** grades de PIM elegíveis e ativas, visão por identidade com nomes de função, grades de autoatribuições e de plano de dados, aviso de cobrança.
+- **Não verificado:** paginação além da primeira página das grades de API (maior caso 115 atribuições, sem próxima página).
+- **1.0.10 (publicada em 2026-12-22):** implantada pelos botões públicos; nenhum "Não resolvida" em 16 grades de nomes de função exportadas de um ambiente grande; depois da publicação, uma exportação completa no laboratório leu todos os painéis de Logs (8 com dados, 45 vazios, nenhum erro) e o custo no segundo ambiente bateu com o portal (201 e 11 linhas, mesmo total do mês).
 
 ## Documentação oficial
 
@@ -124,9 +125,9 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Limites
 
-- As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas, exceto a grade de atribuições herdadas (somente no portal; paginação não exercitada). Ordenar não é priorizar.
+- As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas (paginação das grades de API não exercitada além de 115 atribuições). Ordenar não é priorizar.
 - O Resource Graph aceita 1.000 assinaturas por consulta; alguns painéis ARM leem só a primeira página.
-- O template fica abaixo de 2.000.000 bytes e os templates 1.0.9 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
+- O template fica abaixo de 2.000.000 bytes e os templates 1.0.10 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
 
 ## Aviso, uso de IA e atribuições
 
