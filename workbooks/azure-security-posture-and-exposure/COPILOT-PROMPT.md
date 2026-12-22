@@ -19,10 +19,12 @@ WHERE THE DATA IS (the workbook must be in automatic calculation)
 - Origem_Evidencias: one row per evidence item of the nine sources (Fonte, IdItem, Leitura, SinalFonte, Criterio, Acao, Recurso, Subscription, ResourceGroup, Servico, EquipeSugerida, Evidencia, ComoCorrigir, ConsultaUTC, Status, Responsavel, DataConclusao, ArquivoOrigem). Leitura: Observado = the source returned the criterion; Conferir = evidence is missing to conclude; Ver Defender = an Advisor row that points to a Defender recommendation (cite it separately, do not add it to the Defender source). Leitura is not severity.
 - Origem_Resumo: rows per Fonte. "above the 1,000-row grid cap" = the source has more rows than the portal grid shows; Origem_Evidencias has every row read (check the difference). Names: Configuration=Configuração, Network=Rede, Plans=Planos, Exemptions=Isenções.
 - Origem_Execucao: one row per query (id, name, kind, variant, state, rowsReturned, reason, title).
-- Origem_Escopo: tenant, management group, subscriptions (IDs), workspace, period, options, RunStartUtc, GeneratedUtc and Exporter (the version that ran the collection). Without this sheet: "not provided in this workbook".
-- Origem_Alertas (active Defender for Cloud alerts, native severity) and Origem_AttackPaths (Defender CSPM attack paths, native risk; entry point and target are not in this workbook).
+- Origem_Escopo: tenant, management group, subscriptions (IDs), workspace, period, options, RunStartUtc, GeneratedUtc, Exporter (the version that ran the collection) and, since 1.0.13, SubscriptionName (name = ID of each subscription; use it to relate the Subscription column). Without this sheet: "not provided in this workbook".
+- Origem_Alertas (active Defender for Cloud alerts, native severity) and Origem_AttackPaths (Defender CSPM attack paths, native risk; since 1.0.13, PontoEntrada and AlvoFinal as type: name; without these columns, the entry point and target are not in this workbook).
 - Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas, Origem_Identidade: samples of the exported selections (Variante and Selecao columns); do not generalize to the whole environment. Origem_PIM_Ativas: Assigned = permanent; Activated = activated through PIM, with an end date.
 - Origem_Autoatribuicoes (creator = principal) and Origem_PlanoDados (count of DataActions permissions per role; not risk).
+- Origem_KVAccessPolicies (1.0.13 or later): access policies of vaults without RBAC (Principal, LeSegredos, Purge and the secret, key and certificate permissions); facts to confirm with the vault owner.
+- Origem_Herdadas (1.0.13 or later): comes from the herd grid, with the Funcao column (role name).
 If an Origem_ sheet is missing or empty, that grid was not collected in this run.
 
 STATE OF EACH QUERY (state column of Origem_Execucao)
@@ -45,8 +47,8 @@ A. Plano_Verificacao
    If Acao or ComoCorrigir vary within a row, show the first exported value and how many others exist.
    Block 2, supplementary sources, one row per group (Team: Security for alerts and attack paths; Identidade for the others):
    - Origem_Alertas by Alerta + Severidade: Items, subscriptions, "confirm triage in Defender XDR or Sentinel".
-   - Origem_AttackPaths by Caminho + Risco: Items, subscriptions, "confirm entry point and target in Defender for Cloud › Attack path analysis".
-   - Origem_Autoatribuicoes, Origem_PIM_Ativas (Tipo = Assigned) and Origem_PlanoDados (EscritaExclusao > 0): Items and "confirm the need with the scope owner" (samples).
+   - Origem_AttackPaths by Caminho + Risco: Items, subscriptions, PontoEntrada and AlvoFinal when present, and "confirm the steps in Defender for Cloud › Attack path analysis".
+   - Origem_Autoatribuicoes, Origem_PIM_Ativas (Tipo = Assigned) Origem_PlanoDados (EscritaExclusao > 0) and Origem_KVAccessPolicies (LeSegredos or Purge = Yes): Items and "confirm the need with the scope owner" (samples).
    Sort by Team, then Fonte (alphabetical). Responsavel, Status and DataConclusao blank; Status with a list: To do, In progress, Done, Not applicable. At the end, plan rows per Team (formula).
 A2. Plano_Defender_Detalhe: one row per Defender recommendation (Acao text before the first ":") + SinalFonte (native severity), with Items (formula), Affected subscriptions, ComoCorrigir and Reference; alphabetical by recommendation; same notice that the order does not indicate priority.
 B. Resumo_Coleta: disclaimer at the top ("This analysis does not replace a security assessment, contextual risk analysis or formal compliance assessment. It is a draft for human review; check the numbers in the formulas."), scope (Origem_Escopo), lowest and highest ConsultaUTC, subscriptions as they appear in Subscription, counts by Fonte and by Leitura with the difference against Origem_Resumo, counts by state and limitations.

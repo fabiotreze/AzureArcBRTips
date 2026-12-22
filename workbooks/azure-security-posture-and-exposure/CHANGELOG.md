@@ -1,5 +1,22 @@
 # Changelog — Azure Security Posture and Exposure
 
+## 1.0.13 — 2026-12-22
+
+- **Attack paths with entry point and target, inherited assignments with every role name, Managed HSM and Key Vault access policies. Exporter 1.0.13.**
+- Attack paths (Identity › Governance): new columns Entry point and Target (type: name), read from the path entities in Resource Graph (`entryPointEntityInternalId`, `targetEntityInternalId`).
+- Inherited assignments (Identity › Privileges, ▸ subscription): the grid is now a Merge of the atScope read with Role Definitions - List on the same subscription (built-in and custom roles), so every role has a name, not only the five privileged roles; the original read stays as a hidden source.
+- Key Vault (Data and secrets): the configuration grid includes Managed HSM (RBAC label "Managed HSM (local RBAC)"); a new grid lists access policies of vaults without RBAC: who reads secrets, who can purge and all permissions. Other tabs and the annex are unchanged. In-workbook history shows the last two versions (template size limit). Templates: `contentVersion` 1.0.13.0.
+- Exporter 1.0.13 (`Export-AzureWorkbookData-v1.0.13.ps1`): accepts the 1.0.13 pair and the earlier pairs back to 1.0.5; `-Release` defaults to 1.0.13; the role-definition source of the inherited grid is a plain read on the approved subscription. `-PrepareExcel`: Origem_Herdadas with Funcao, new Origem_KVAccessPolicies, and one SubscriptionName row (name = ID) per subscription in Origem_Escopo. `-SelfTest` totals 174.
+- Copilot prompts (EN/PT): SubscriptionName, PontoEntrada/AlvoFinal, Origem_KVAccessPolicies and Funcao in Origem_Herdadas.
+- Validation (automated script with no manual step, pt-br and en-us, a lab and two authorized environments): `-SelfTest` 174/174; 56, 52 and 48 checks passed, 0 failed. Inherited assignments named in every row (57, 30, 115), attack paths with entry point and target (8 of 8), Key Vault inventory and access policies equal to Resource Graph, subscription name equal to Azure, workbook structure and template equal to the workbook. No case: Managed HSM (none in the three environments).
+- **Português:** **Caminhos de ataque com ponto de entrada e alvo, atribuições herdadas com o nome de todas as funções, Managed HSM e access policies do Key Vault. Exportador 1.0.13.**
+- Caminhos de ataque (Identidade › Governança): novas colunas Ponto de entrada e Alvo (tipo: nome), lidas das entidades do caminho no Resource Graph (`entryPointEntityInternalId`, `targetEntityInternalId`).
+- Atribuições herdadas (Identidade › Privilégios, ▸ assinatura): a grade agora é um Merge da leitura atScope com Role Definitions - List na mesma assinatura (funções nativas e personalizadas), então todas as funções têm nome, não só as cinco privilegiadas; a leitura original fica como fonte oculta.
+- Key Vault (Dados e segredos): a grade de configuração inclui Managed HSM (rótulo de RBAC "Managed HSM (RBAC local)"); uma nova grade lista as access policies dos cofres sem RBAC: quem lê segredos, quem pode purgar e todas as permissões. As demais abas e o anexo não mudaram. O histórico no workbook mostra as duas últimas versões (limite de tamanho do template). Templates: `contentVersion` 1.0.13.0.
+- Exportador 1.0.13 (`Export-AzureWorkbookData-v1.0.13.ps1`): aceita o par 1.0.13 e os pares anteriores até a 1.0.5; `-Release` usa 1.0.13 por padrão; a fonte de definições de função da grade de herdadas é uma leitura simples na assinatura aprovada. `-PrepareExcel`: Origem_Herdadas com Funcao, nova Origem_KVAccessPolicies e uma linha SubscriptionName (nome = ID) por assinatura em Origem_Escopo. O `-SelfTest` soma 174.
+- Prompts do Copilot (EN/PT): SubscriptionName, PontoEntrada/AlvoFinal, Origem_KVAccessPolicies e Funcao em Origem_Herdadas.
+- Validação (script automatizado sem passo manual, pt-br e en-us, um laboratório e dois ambientes autorizados): `-SelfTest` 174/174; 56, 52 e 48 verificações aprovadas, nenhuma falha. Atribuições herdadas com nome em todas as linhas (57, 30, 115), caminhos de ataque com ponto de entrada e alvo (8 de 8), inventário e access policies do Key Vault iguais ao Resource Graph, nome da assinatura igual ao do Azure, estrutura do workbook e template igual ao workbook. Sem caso: Managed HSM (nenhum nos três ambientes).
+
 ## 1.0.12 — 2026-12-22
 
 - **Excel and Copilot: the run scope, Defender for Cloud alerts, attack paths and the identity grids go to Excel. Exporter 1.0.12.**
