@@ -20,6 +20,7 @@ ESTADO DE CADA CONSULTA (coluna state de Origem_Execucao; use os valores exatos)
 - partial = coleta parcial; demais error-* = erro de consulta.
 - blocked-*, skipped-*, needs-selection e not-applicable-* = não coletado nesta execução (cite reason).
 - priv_herdadas com state skipped-portal-only = atribuições herdadas de grupos de gerenciamento ou da raiz (/) não estão nesta exportação; escreva "não coletado nesta pasta; confira no portal". Não conclua que não há atribuições herdadas.
+- NomesPapeis com state diferente de ok = os nomes de função não foram buscados nesta execução; uma função mostrada como "Unresolved (GUID)"/"Não resolvida (GUID)" ou pelo ID não prova que a função foi excluída nem que é personalizada.
 
 REGRAS
 1. Não invente dados. Sem a informação, escreva "não informado" ou "não coletado".

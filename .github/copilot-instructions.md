@@ -86,7 +86,7 @@ Owner-approved on 2026-12-20 for every workbook; `scripts/Test-WorkbookStandard.
 
 ## GitHub CI
 
-The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1`, `Test-WorkbookStandard.Tests.ps1` (visual and text standard, four projects) and the posture exporter `-SelfTest` in both languages (expected `156 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
+The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1`, `Test-WorkbookStandard.Tests.ps1` (visual and text standard, four projects) and the posture exporter `-SelfTest` in both languages (expected `161 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
 
 ## How to answer in this repo
 - Reply in the language of the file or of the user's message (Portuguese for pt-BR files).
