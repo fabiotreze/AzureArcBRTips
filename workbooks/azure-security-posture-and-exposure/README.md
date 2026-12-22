@@ -4,13 +4,13 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 1.0.11** · **EN-US** · read-only queries
+**Current version: 1.0.12** · **EN-US** · read-only queries
 
-[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
+[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.11-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.12-en-us-azuredeploy.json)
 
-[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.11-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
+[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.12-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
 
 Azure Monitor workbook with predefined read-only queries over the selected subscriptions and, optionally, one Log Analytics workspace. It shows posture and exposure evidence to confirm at each source; it does not compute risk, rank findings or certify compliance.
 
@@ -55,8 +55,8 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ## Deployment and import
 
-- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.11.0); it does not depend on another edition.
-- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
+- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.12.0); it does not depend on another edition.
+- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
 
 <a name="how-to-interpret-the-results"></a>
 
@@ -81,19 +81,19 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ```powershell
 Connect-AzAccount -Tenant '<tenant-id>'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -SelfTest -Language en-us
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
   -OutputDirectory '<new-private-folder>'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
-- **Expected:** `SelfTest: 169 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. Grids that depend on a selection (inherited assignments, PIM, per-identity view) are exported with `-SelectionVariants 1–5` (first rows of the source) or `-Override '{"Sel_pnf":"<principal-id>"}'`; requests stay on the approved subscriptions.
-- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Full`.
-- **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it summarizes the exported evidence without priority or score, as a draft for human review.
+- **Expected:** `SelfTest: 173 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP: the sources Origem_Execucao, Origem_Evidencias and Origem_Resumo, plus `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados` (run scope, alerts, attack paths and identity grids, with Variante and Selecao). Grids that depend on a selection (inherited assignments, PIM, per-identity view) are exported with `-SelectionVariants 1–5` (first rows of the source) or `-Override '{"Sel_pnf":"<principal-id>"}'`; requests stay on the approved subscriptions.
+- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Full`.
+- **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it summarizes the exported evidence (including alerts, attack paths and the identity samples) without priority or score, as a draft for human review.
 
 ## Preview features
 
@@ -110,12 +110,12 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Validation performed
 
-**1.0.11 (2026-12-22).** The kinds of evidence below are kept apart.
+**1.0.12 (2026-12-22).** The kinds of evidence below are kept apart.
 
-- **Exporter (automated script, a lab and a second authorized environment, pt-br and en-us):** `-SelfTest` 169/169; 400 entries, no error, no repeated id and variant; equal to the Azure API for inherited assignments (57 = 57; 115 = 115), PIM eligible (5 = 5; 6 = 6) and PIM active (57 = 57; 113 = 113); per-identity view equal to `assignedTo` for 3 principals per environment (13 = 13 with 2 inherited from a management group), every role named; self-assignments equal to Resource Graph (5 = 5; 14 = 14); data-plane roles 35 and 48, with login and getSecret not counted as write; Excel generated in the lab.
-- **Portal (second environment):** PIM eligible and active grids, per-identity view with role names, self-assignment and data-plane grids, billing notice.
-- **Not verified:** paging beyond the first page of the API grids (largest case 115 assignments, no next page).
-- **1.0.10 (published 2026-12-22):** deployed from the public buttons; no "Unresolved" in 16 exported role-name grids of a large environment; after publishing, a full lab export read every Logs panel (8 with data, 45 empty, no error) and cost in the second environment matched the portal (201 and 11 rows, same month-to-date total).
+- **Exporter (automated script, a lab, pt-br and en-us):** `-SelfTest` 173/173; 34 checks passed: the 1.0.11 comparisons with the Azure API and Resource Graph, and the Excel with 12 worksheets in order, every supplementary sheet with the manifest row count.
+- **Excel from a real export (second authorized environment, exporter 1.0.11 ZIP):** 278 alerts, 9 attack paths, 158 inherited, 7 PIM eligible, 155 PIM active, 82 per-identity, 62 self-assignments and 105 data-plane rows, equal to the manifest; Origem_Escopo with 17 fields; no formula.
+- **Not verified:** the Copilot draft with the final prompt text (a draft with the same sheets and equivalent rules was checked).
+- **1.0.11 (published 2026-12-22):** CI passed; inherited, PIM and per-identity grids equal to the Azure API in a lab and a second environment (13 = 13 with 2 inherited from a management group); paging beyond 115 assignments not exercised.
 
 ## Official documentation
 
@@ -127,7 +127,7 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 - Grids show up to 1,000 rows; the exporter with `-Full` reads every row (paging of the API grids not exercised beyond 115 assignments). Ordering is not prioritizing.
 - Resource Graph accepts 1,000 subscriptions per query; some ARM panels read only the first page.
-- The template is below 2,000,000 bytes and the 1.0.10 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
+- The template is below 2,000,000 bytes and the 1.0.11 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
 
 ## Notice, AI use and attributions
 
