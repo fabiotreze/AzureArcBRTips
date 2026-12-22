@@ -19,8 +19,9 @@ ESTADO DE CADA CONSULTA (coluna state de Origem_Execucao; use os valores exatos)
 - reason com "not found in this workspace" ou "tables not present in this workspace" = tabela não presente no workspace (lacuna de cobertura), qualquer que seja o state.
 - partial = coleta parcial; demais error-* = erro de consulta.
 - blocked-*, skipped-*, needs-selection e not-applicable-* = não coletado nesta execução (cite reason).
-- priv_herdadas com state skipped-portal-only = atribuições herdadas de grupos de gerenciamento ou da raiz (/) não estão nesta exportação; escreva "não coletado nesta pasta; confira no portal". Não conclua que não há atribuições herdadas.
-- NomesPapeis com state diferente de ok = os nomes de função não foram buscados nesta execução; uma função mostrada como "Unresolved (GUID)"/"Não resolvida (GUID)" ou pelo ID não prova que a função foi excluída nem que é personalizada.
+- priv_herdadas, pim0, pim_ativ e idv dependem de seleção: a entrada base fica blocked-selection-required e os dados estão nas entradas de variante (variant v1, v2…) da assinatura ou do principal selecionado. Sem variantes, escreva "não coletado nesta execução"; não conclua que não há atribuições herdadas, de PIM ou da visão por identidade. Exportadores anteriores à 1.0.11 registram priv_herdadas como skipped-portal-only: mesma regra.
+- pim_ativ: Assigned = atribuição permanente; Activated = ativada por PIM, com data de fim. dados: contagem de permissões DataActions por função, não de risco. auto: o criador é o próprio principal; cite como fato a confirmar com o dono do escopo.
+- NomesPapeis ou PermDados com state diferente de ok = os nomes de função ou as contagens de plano de dados não foram buscados nesta execução; uma função mostrada como "Unresolved (GUID)"/"Não resolvida (GUID)" ou pelo ID não prova que a função foi excluída nem que é personalizada.
 
 REGRAS
 1. Não invente dados. Sem a informação, escreva "não informado" ou "não coletado".
