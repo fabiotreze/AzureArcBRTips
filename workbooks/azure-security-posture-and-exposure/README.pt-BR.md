@@ -93,7 +93,7 @@ Connect-AzAccount -Tenant '<id-do-locatario>'
 
 - **Esperado:** `SelfTest: 173 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP: as origens Origem_Execucao, Origem_Evidencias e Origem_Resumo, mais `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados` (escopo da coleta, alertas, caminhos de ataque e grades de identidade, com Variante e Selecao). As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
 - **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Full`.
-- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele resume as evidências exportadas (inclusive alertas, caminhos de ataque e as amostras de identidade) sem prioridade nem nota, como rascunho para revisão humana.
+- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele monta um rascunho de plano de verificação por frente (ação, link do Microsoft Learn, onde confirmar, colunas de responsável e status) e resume as evidências, inclusive alertas, caminhos de ataque e as amostras de identidade, sem prioridade nem nota, para revisão humana.
 
 ## Recursos em preview
 
