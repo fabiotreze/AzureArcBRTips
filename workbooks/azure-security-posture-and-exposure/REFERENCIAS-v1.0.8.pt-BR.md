@@ -1,6 +1,6 @@
 # Referências e exemplos — Postura 1.0.8 (PT-BR)
 
-Material estático; abrir este anexo não executa consultas. Vale também para a 1.0.9, a 1.0.10 e a 1.0.11: as consultas e fontes listadas aqui não mudaram (as grades de Identidade da 1.0.11 estão descritas no CHANGELOG).
+Material estático; abrir este anexo não executa consultas. Vale também para a 1.0.9, a 1.0.10, a 1.0.11 e a 1.0.12: as consultas e fontes listadas aqui não mudaram (as grades de Identidade da 1.0.11 estão descritas no CHANGELOG).
 
 ## ideal-fontes
 
