@@ -1,6 +1,6 @@
 # References and examples — Posture 1.0.8 (EN-US)
 
-Static material; opening this annex does not run queries.
+Static material; opening this annex does not run queries. Also applies to 1.0.9: the queries and sources listed here did not change.
 
 ## ideal-fontes
 

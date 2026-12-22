@@ -1,17 +1,28 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.8
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.9
     (compact EN-US and PT-BR templates; the published v1.0.6 and v1.0.5 templates remain accepted), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.8, or the earlier v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.9, or the earlier v1.0.8, v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
-    The v1.0.8 inventory (same as v1.0.6 and v1.0.5) has 376 query
-    definitions (355 panel + 21 parameter) and 3 metrics items in both languages.
+    The v1.0.9 inventory has 378 query definitions (357 panel + 21 parameter) and 3 metrics items in both
+    languages: one ARG grid and one ARM grid more than v1.0.8, v1.0.7, v1.0.6 and v1.0.5 (376 = 355 + 21).
+
+    Portal-only grid (v1.0.9): priv_herdadas, the Identity > Privileges grid of assignments at or above the
+    selected subscription (Role Assignments - List For Scope with $filter=atScope()), is listed in the
+    inventory but never requested: state skipped-portal-only, no request, no data file. Its response includes
+    management group and root (/) assignments, which are outside the explicit subscription allowlist, and its
+    paging in the portal is not verified, so the exporter does not include it. Compare it in the portal
+    (Identity > Privileges, select a subscription) or in IAM > Role assignments. Its selection parameter
+    (Sel_privsub) is not treated as an ARM ID because priv/priv_tot use the same parameter with "*" for all.
+    The ARG grid of management groups above the selected subscription (priv_ancestrais) follows the normal
+    selection rules below and runs only against the explicit subscriptions; it lists ancestor names, not
+    their assignments.
 
     Omitting -Execute plans offline: no Azure module, network or live data. It writes plan.json + inventory.csv.
     -Execute is opt-in and performs only read requests through one policy gate:
@@ -48,8 +59,8 @@
 
     Outputs stay local and private (directory created with owner-only permissions; UNC, OneDrive and
     Cloud Shell clouddrive paths are refused). Per unit: CSV + JSON; plus manifest.json and summary.csv
-    with explicit states: ok, empty, partial, denied, error-*, blocked-*, skipped-*, needs-selection,
-    not-applicable-selection, not-applicable-no-candidate.
+    with explicit states: ok, empty, partial, denied, error-*, blocked-*, skipped-* (including
+    skipped-portal-only), needs-selection, not-applicable-selection, not-applicable-no-candidate.
     "empty" means the request succeeded with zero rows; it is not proof of absence.
     "not-applicable-selection": an exporter-chosen selection variant is a combination the workbook does not
     show (for example the subscription-wide live Activity Log for a resource-group row, or the resource-group
@@ -175,13 +186,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.8 (default), 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.9 (default), 1.0.8, 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.8-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.8-compact-pt-br.json (and the earlier v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.9-compact-pt-br.json (and the earlier v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -223,29 +234,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.8 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.9 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.8 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.9 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.8.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.9.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -254,7 +265,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.8',
+    [ValidateSet('1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.9',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -281,11 +292,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.8'
+$script:ExporterVersion = '1.0.9'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
-# Reviewed compact templates (file name -> approved SHA-256): the v1.0.8 pair and the earlier v1.0.7, v1.0.6 and v1.0.5 pairs.
+# Reviewed compact templates (file name -> approved SHA-256): the v1.0.9 pair and the earlier v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs.
 $script:ReviewedTemplates = @{
+    'azure-security-posture-and-exposure-workbook-v1.0.9-compact-en-us.json' = @('385c376be38c6e65149fb6c556472fea75bf8ceb8d596ea8fcc6f77633650648')
+    'azure-security-posture-and-exposure-workbook-v1.0.9-compact-pt-br.json' = @('f246c8020f2a273585379e798c4e068187f2c034bfc68485ab77813695863bb8')
     'azure-security-posture-and-exposure-workbook-v1.0.8-compact-en-us.json' = @('76fd23ec114a05ec3ac8e4f6246680734319bc5e243b061644be0b18401277ac')
     'azure-security-posture-and-exposure-workbook-v1.0.8-compact-pt-br.json' = @('f8f67f2cc049b63e9cde958ccd5329e4153620373b83a0dbbb6657c99eb14a06')
     'azure-security-posture-and-exposure-workbook-v1.0.7-compact-en-us.json' = @('4064c0a70c5052c6ac279d2a918d9edef14ad199637fee1c9870526ff277e5de')
@@ -301,13 +314,14 @@ $script:ExpectedInventoryByRelease = @{
     '1.0.6' = [ordered]@{ ARG = 272; Logs = 58; ARM = 25; Metrics = 3; ParamQuery = 21 }
     '1.0.7' = [ordered]@{ ARG = 272; Logs = 58; ARM = 25; Metrics = 3; ParamQuery = 21 }
     '1.0.8' = [ordered]@{ ARG = 272; Logs = 58; ARM = 25; Metrics = 3; ParamQuery = 21 }
+    '1.0.9' = [ordered]@{ ARG = 273; Logs = 58; ARM = 26; Metrics = 3; ParamQuery = 21 }
 }
-$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.8']
+$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.9']
 # Per-SHA inventory overrides for reviewed templates whose inventory differs from their release (none in this release).
 $script:ExpectedInventoryBySha = @{}
 # Informational only (written to manifest.json as exporterRevision; nothing reads it back): the released build of
 # this exporter version. Candidate builds carried r-labels.
-$script:ExporterRevision = '1.0.8-fdpo-review2'
+$script:ExporterRevision = '1.0.9-rbac-r1'
 # Retry and pacing policy. Microsoft documents Query API throttling by QPU quotas per tenant and the
 # x-ms-ratelimit-microsoft.costmanagement-qpu-* headers (cost-management-billing/costs/manage-automation), but no
 # per-call spacing: CostScopeSpacingSeconds (used when no remaining-quota header is returned), CostAnySpacingSeconds
@@ -319,6 +333,13 @@ $script:WaitScaleMs = 1000
 # Fixed change-history window (hidden ARG parameters of the reviewed templates).
 $script:WindowStartParam = 'HistInicio'
 $script:WindowEndParam = 'HistFim'
+# Units listed in the inventory but never requested (state skipped-portal-only). priv_herdadas (v1.0.9) reads
+# Role Assignments - List For Scope with $filter=atScope(): the response includes management group and root (/)
+# assignments, outside the explicit subscription allowlist. Its path parameter is not registered as an ARM-ID
+# selection, so the shared Sel_privsub ("*" = all) of priv/priv_tot keeps its v1.0.8 behavior.
+$script:PortalOnlyUnits = @{
+    priv_herdadas = 'portal-only: Role Assignments - List For Scope ($filter=atScope()) returns management group and root (/) assignments above the subscription allowlist; the exporter does not widen scope. Compare in the portal (Identity > Privileges, select a subscription) or in IAM > Role assignments.'
+}
 # Final states listed in rerun-incompletos.txt (not blocked-scope-widening, not not-applicable-*).
 $script:RerunStates = @('error-throttled', 'error-service', 'error-timeout', 'partial')
 # Logs partial whose only cause is union isfuzzy skipping tables the workspace does not have (not a truncation; a
@@ -655,7 +676,7 @@ function Get-WbModel($Template) {
             $u = @{ Id = ('U{0:D3}' -f $id); Node = $n; Kind = $n.Kind; Name = $n.Name; Tokens = $tok.Names; Formatted = $tok.Formatted; IsParam = $false; Param = $null }
             $n.Unit = $u
             $model.Units.Add($u)
-            if ($n.Kind -eq 'ARM') {
+            if ($n.Kind -eq 'ARM' -and -not $script:PortalOnlyUnits.ContainsKey($n.Name)) {
                 try { $a = [string]$n.Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50; if ([string]$a['path'] -match '^\{([A-Za-z0-9_]+)\}') { [void]$armIds.Add($Matches[1]) } } catch { }
             }
             if ($n.Kind -eq 'Metrics') { foreach ($r in @(Get-WbKey $n.Content 'resourceIds')) { if ([string]$r -match '^\{([A-Za-z0-9_]+)\}$') { [void]$armIds.Add($Matches[1]) } } }
@@ -1902,6 +1923,7 @@ function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
             $rowLimit = Get-WbKey (Get-WbKey $Unit.Node.Content 'gridSettings') 'rowLimit'
             if ($rowLimit) { $entry.workbookRowLimit = $rowLimit }
         }
+        if (-not $Unit.IsParam -and $script:PortalOnlyUnits.ContainsKey($Unit.Name)) { $entry.state = 'skipped-portal-only'; $entry.reason = $script:PortalOnlyUnits[$Unit.Name]; $entry.parity = 'portal-only'; return @{ Entry = $entry; Rows = $null } }
         if (-not (Test-WbFilter $Unit)) { $entry.state = 'skipped-filtered'; $entry.reason = 'excluded by -Include/-Kind'; return @{ Entry = $entry; Rows = $null } }
         $res = Resolve-WbUnit $Model $State $Unit
         $entry.evidenceSource = $res.EvidenceSource
@@ -2612,6 +2634,31 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check ($lockReq.Count -ge 1 -and @($lockReq | Where-Object { $_ -notlike "GET /subscriptions/$sub/providers/Microsoft.Authorization/locks[?]*" }).Count -eq 0) ('locks ARM GET only on the allowlisted subscription: ' + ($lockReq -join ' | '))
     Check (@($script:RequestLog | Where-Object { $_.path -like '*/providers/Microsoft.Authorization/locks' -and $_.path -ne "/subscriptions/$sub/providers/Microsoft.Authorization/locks" }).Count -eq 0) 'no locks request outside the allowlist'
     Check ($null -ne (Test-WbSelectionValue $model 'LockSubscriptionValidated' "/subscriptions/$other") -and $null -ne (Test-WbSelectionValue $model 'LockSubscriptionValidated' '__nenhuma__') -and $null -eq (Test-WbSelectionValue $model 'LockSubscriptionValidated' "/subscriptions/$sub")) 'locks subscription accepts only the allowlist'
+    # v1.0.9: portal-only inherited-assignment grid; shared Sel_privsub keeps "*" valid for priv/priv_tot
+    $poNames = @($model.Units | Where-Object { -not $_.IsParam -and $script:PortalOnlyUnits.ContainsKey($_.Name) } | ForEach-Object { $_.Name })
+    if ($tpl.Identity -and [version]$tpl.Identity.Release -ge [version]'1.0.9') {
+        $poUnit = $model.Units | Where-Object { $_.Name -eq 'priv_herdadas' } | Select-Object -First 1
+        $poDef = if ($poUnit) { [string]$poUnit.Node.Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50 } else { $null }
+        Check (($poNames -join ',') -ceq 'priv_herdadas' -and $poUnit.Kind -eq 'ARM' -and [string]$poDef['method'] -ceq 'GET' -and [string]$poDef['path'] -ceq '{Sel_privsub}/providers/Microsoft.Authorization/roleAssignments' -and @($poDef['urlParams'] | Where-Object { $_['key'] -eq '$filter' -and $_['value'] -eq 'atScope()' }).Count -eq 1) 'v1.0.9 portal-only unit is the atScope() role-assignment GET on the selected subscription'
+        Check (-not $model.ArmIdParams.Contains('Sel_privsub') -and $model.SelectionDriven.Contains('Sel_privsub')) 'Sel_privsub stays a non-ARM-ID selection (shared "*" of priv/priv_tot)'
+        $poE = @($entries | Where-Object { $_.name -eq 'priv_herdadas' })
+        Check ($poE.Count -eq 1 -and $poE[0].state -eq 'skipped-portal-only' -and -not $poE[0].request -and -not $poE[0].variant -and @($poE[0].files).Count -eq 0 -and $poE[0].parity -eq 'portal-only') ('portal-only grid is reported once, never requested: ' + (@($poE | ForEach-Object { "$($_.state) $($_.request)" }) -join ' | '))
+        Check (@($script:RequestLog | Where-Object { $_.path -like '*/providers/Microsoft.Authorization/roleAssignments*' }).Count -eq 0) 'no role-assignment API request (no atScope read above the allowlist)'
+        Check (@($entries | Where-Object { $_.name -in @('priv', 'priv_tot') -and -not $_.variant -and $_.state -eq 'ok' }).Count -eq 2) ('priv and priv_tot run with the "*" default as in v1.0.8: ' + (@($entries | Where-Object { $_.name -in @('priv', 'priv_tot') } | ForEach-Object { "$($_.name)=$($_.state) $($_.reason)" }) -join ' | '))
+        $ancE = @($entries | Where-Object { $_.name -eq 'priv_ancestrais' })
+        Check (@($ancE | Where-Object { -not $_.variant -and $_.state -eq 'blocked-selection-required' -and -not $_.request }).Count -eq 1 -and @($ancE | Where-Object { $_.variant -and $_.state -eq 'ok' -and $_.scope -eq 'subscriptions:1' -and $_.parity -eq 'auto-unambiguous-selection' }).Count -eq 1) ('ancestor grid runs only on the selected allowlisted subscription (ARG): ' + (@($ancE | ForEach-Object { "$($_.variant)=$($_.state) $($_.parity) $($_.scope)" }) -join ' | '))
+        $ancU = $model.Units | Where-Object { $_.Name -eq 'priv_ancestrais' } | Select-Object -First 1
+        $bucket = [string](@($ancU.Node.Conds | Where-Object { $_['parameterName'] -eq 'Sel_privsub' -and [string]$_['value'] -ne '*' }) | Select-Object -First 1)['value']
+        $sb = New-WbState; Set-WbValue $sb 'Sel_privsub' $bucket 'resolved' 'override'
+        $ss = New-WbState; Set-WbValue $ss 'Sel_privsub' '*' 'resolved' 'default'
+        Check ($bucket -and (Resolve-WbUnit $model $sb $ancU).State -eq 'not-applicable-selection' -and (Resolve-WbUnit $model $ss $ancU).State -eq 'needs-selection') 'ancestor grid is not run for the management-group/root bucket or for "*"'
+        $sp = New-WbState; Set-WbValue $sp 'Sel_privsub' "/subscriptions/$sub" 'resolved' 'override'
+        $nBefore = $script:RequestCount
+        $poRun = Invoke-WbUnit $model $sp $poUnit $null $null
+        Check ($poRun.Entry.state -eq 'skipped-portal-only' -and $script:RequestCount -eq $nBefore -and $null -eq $poRun.Rows) 'portal-only grid sends nothing even with an explicit allowlisted subscription selection'
+        Check ($null -eq (Test-WbOverride $model 'Sel_privsub' "/subscriptions/$sub") -and $null -ne (Test-WbOverride $model 'Sel_privsub' "/subscriptions/$sub"" or 1==1")) 'Sel_privsub override accepts a subscription ID and refuses quote injection'
+    }
+    else { Check ($poNames.Count -eq 0) 'no portal-only unit in templates before v1.0.9' }
     Check (@($script:RequestLog | Where-Object { $_.method -ne 'GET' -and $_.target -notin @('arg', 'logs', 'cost') }).Count -eq 0) 'only exact POST targets used'
     Check (Test-Path -LiteralPath (Join-Path $script:Cfg.OutDir 'manifest.json')) 'manifest written'
     Check (Test-Path -LiteralPath (Join-Path $script:Cfg.OutDir 'summary.csv')) 'summary written'
@@ -2848,7 +2895,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     foreach ($x in @(@('U900', 'iacusto_dia', 'ARM', 'v5', 'error-throttled'), @('U901', 'int4', 'ARG', $null, 'partial'), @('U902', 'iacusto_mg', 'ARM', $null, 'blocked-scope-widening'), @('U903', 'n0_rg', 'ARM', 'v1', 'not-applicable-selection'), @('U904', 'dfk_det', 'ARG', $null, 'not-applicable-no-candidate'), @('U905', 'Workspace', 'ParamQuery', $null, 'error-service'), @('U906', 'dfk', 'ARG', $null, 'empty'))) {
         $rr.Add([ordered]@{ id = $x[0]; name = $x[1]; kind = $x[2]; variant = $x[3]; state = $x[4] })
     }
-    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.8.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.8'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
+    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.9.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.9'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
         Overrides = [ordered]@{ PeriodoCusto = 'PreviousMonth' }; SelectionVariants = 5; IncludeOnDemand = $true; AllowManagementGroupScope = $false; MaxRows = 1000; SampleRows = 0; MaxRequests = 1500; TimeoutSec = 120; Bound = @('Execute', 'Full'); AcknowledgeCloudShellStorage = $false; OutputDirectory = './wbexport-rerun' }
     $rp = Get-WbRerunPlan $model $rr
     $rc = Format-WbRerunCommand $rp $runOpts
@@ -2856,7 +2903,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $rf = Write-WbRerunFile $model $rr $runOpts
     $rtxt = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt') -Raw
     $script:RerunInfo = $null
-    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.8 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
+    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.9 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
     Check ($null -eq (Format-WbRerunCommand (Get-WbRerunPlan $model (New-WbList)) $runOpts) -and $rtxt -ceq $rf.Text -and $rtxt.Contains('# PT-BR:') -and $rtxt.Contains('# EN-US:') -and $rtxt.Contains($rc) -and $rtxt -notmatch 'Bearer|eyJ') 'rerun-incompletos.txt has the PT-BR and EN-US lines and the exact command; nothing to re-run gives no command'
     $rrm = New-WbList
     $rrm.Add([ordered]@{ id = 'U910'; name = 'soc_health'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
@@ -2912,9 +2959,9 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9')
 # Exporter versions whose CSV values carry the reversible formula-neutralization prefix.
-$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8')
+$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9')
 # Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
 # 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
 # pre-release build used during validation (same queries except the Configuration order).
