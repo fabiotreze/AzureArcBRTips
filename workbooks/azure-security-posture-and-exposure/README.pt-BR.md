@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.11** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.12** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.11-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.12-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.11-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.12-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -55,8 +55,8 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Implantação e importação
 
-- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.11.0); não depende de outra edição.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.12.0); não depende de outra edição.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
@@ -81,19 +81,19 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 169 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
-- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Full`.
-- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele resume as evidências exportadas sem prioridade nem nota, como rascunho para revisão humana.
+- **Esperado:** `SelfTest: 173 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP: as origens Origem_Execucao, Origem_Evidencias e Origem_Resumo, mais `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados` (escopo da coleta, alertas, caminhos de ataque e grades de identidade, com Variante e Selecao). As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
+- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Full`.
+- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele resume as evidências exportadas (inclusive alertas, caminhos de ataque e as amostras de identidade) sem prioridade nem nota, como rascunho para revisão humana.
 
 ## Recursos em preview
 
@@ -110,12 +110,12 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Validação realizada
 
-**1.0.11 (2026-12-22).** As evidências abaixo ficam separadas.
+**1.0.12 (2026-12-22).** As evidências abaixo ficam separadas.
 
-- **Exportador (script automatizado, um laboratório e um segundo ambiente autorizado, pt-br e en-us):** `-SelfTest` 169/169; 400 entradas, nenhum erro, nenhum id e variante repetidos; igual à API do Azure nas atribuições herdadas (57 = 57; 115 = 115), PIM elegíveis (5 = 5; 6 = 6) e PIM ativas (57 = 57; 113 = 113); visão por identidade igual ao `assignedTo` para 3 principais por ambiente (13 = 13 com 2 herdadas de grupo de gerenciamento), todas as funções nomeadas; autoatribuições iguais ao Resource Graph (5 = 5; 14 = 14); funções de plano de dados 35 e 48, com login e getSecret não contados como escrita; Excel gerado no laboratório.
-- **Portal (segundo ambiente):** grades de PIM elegíveis e ativas, visão por identidade com nomes de função, grades de autoatribuições e de plano de dados, aviso de cobrança.
-- **Não verificado:** paginação além da primeira página das grades de API (maior caso 115 atribuições, sem próxima página).
-- **1.0.10 (publicada em 2026-12-22):** implantada pelos botões públicos; nenhum "Não resolvida" em 16 grades de nomes de função exportadas de um ambiente grande; depois da publicação, uma exportação completa no laboratório leu todos os painéis de Logs (8 com dados, 45 vazios, nenhum erro) e o custo no segundo ambiente bateu com o portal (201 e 11 linhas, mesmo total do mês).
+- **Exportador (script automatizado, um laboratório, pt-br e en-us):** `-SelfTest` 173/173; 34 verificações aprovadas: as comparações da 1.0.11 com a API do Azure e o Resource Graph, e o Excel com 12 planilhas na ordem, cada planilha complementar com o número de linhas do manifesto.
+- **Excel de uma exportação real (segundo ambiente autorizado, ZIP do exportador 1.0.11):** 278 alertas, 9 caminhos de ataque, 158 herdadas, 7 PIM elegíveis, 155 PIM ativas, 82 da visão por identidade, 62 autoatribuições e 105 linhas de plano de dados, iguais ao manifesto; Origem_Escopo com 17 campos; nenhuma fórmula.
+- **Não verificado:** o rascunho do Copilot com o texto final do prompt (um rascunho com as mesmas planilhas e regras equivalentes foi conferido).
+- **1.0.11 (publicada em 2026-12-22):** CI aprovado; grades de herdadas, PIM e visão por identidade iguais à API do Azure em um laboratório e em um segundo ambiente (13 = 13 com 2 herdadas de grupo de gerenciamento); paginação além de 115 atribuições não exercitada.
 
 ## Documentação oficial
 
@@ -127,7 +127,7 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 - As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas (paginação das grades de API não exercitada além de 115 atribuições). Ordenar não é priorizar.
 - O Resource Graph aceita 1.000 assinaturas por consulta; alguns painéis ARM leem só a primeira página.
-- O template fica abaixo de 2.000.000 bytes e os templates 1.0.10 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
+- O template fica abaixo de 2.000.000 bytes e os templates 1.0.11 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
 
 ## Aviso, uso de IA e atribuições
 

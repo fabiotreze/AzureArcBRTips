@@ -1,16 +1,16 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.11
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.12
     (compact EN-US and PT-BR templates; the earlier published templates listed below remain accepted), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.11, or the earlier v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.12, or the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
-    The v1.0.11 inventory has 391 query definitions (366 panel = 275 ARG + 58 Logs + 29 ARM + 1 Merge + 3 metrics
+    The v1.0.12 inventory (same as v1.0.11) has 391 query definitions (366 panel = 275 ARG + 58 Logs + 29 ARM + 1 Merge + 3 metrics
     items counted apart, and 25 parameter) in both languages. v1.0.10 had 380 (357 + 23); v1.0.9 378 (357 + 21);
     v1.0.8, v1.0.7, v1.0.6 and v1.0.5 376 (355 + 21).
 
@@ -135,7 +135,7 @@
       1. -Execute -Full -Zip ... writes the private workbook-export.zip (unchanged behavior).
       2. -PrepareExcel -ZipPath <zip> runs offline (no Az module, sign-in, template lookup or network) and
          reads status.json, manifest.json, summary.csv and the manifest data files directly from the ZIP,
-         which is opened read-only and never modified. It writes one new .xlsx with exactly three worksheets:
+         which is opened read-only and never modified. It writes one new .xlsx with these worksheets, in order:
            Origem_Execucao   every summary.csv row and column as exported, including empty, blocked,
                              skipped and partial states (no filtering, ranking or prioritization);
            Origem_Evidencias every row of the nine Plano units (dados_configuracao, dados_rede,
@@ -146,6 +146,14 @@
            Origem_Resumo     every row of the Plano summary unit (resumo: rows per source counted
                              before the portal grid cap) plus ArquivoOrigem, so the evidence rows can
                              be compared with each source's total. Header only if that unit has no data.
+           Origem_Escopo     (since 1.0.12) the run scope from manifest.json: tenant, management group,
+                             subscriptions, workspace, period, options, UTC times, release, exporter, template;
+           Origem_Alertas, Origem_AttackPaths, Origem_Herdadas, Origem_PIM_Elegiveis, Origem_PIM_Ativas,
+           Origem_Identidade, Origem_Autoatribuicoes, Origem_PlanoDados
+                             (since 1.0.12) every row of the grids d5 (Defender for Cloud alerts), apid
+                             (attack paths), priv_herdadas, pim0, pim_ativ, idv, auto and dados, all variants,
+                             with Variante, Selecao (the selection behind each variant) and ArquivoOrigem.
+                             Header only when the grid has no data in the ZIP (older templates included).
          Before Excel is started it checks: completed Execute export from an accepted exporter version and
          a template in the reviewed SHA-256 allowlist; safe, unique ZIP member names and size limits;
          status/manifest entriesByState and requests; summary.csv schema and every row against the
@@ -193,7 +201,7 @@
     Can be combined only with -ZipPath (required), -ExcelPath and -ValidateOnly.
 .PARAMETER ZipPath
     Offline step 2 checks status, manifest and summary.csv field by field and every member path and
-    file, but parses contents only of the nine manifest-listed Plano dados_* CSV and JSON files. Progress lines show stages, source
+    file, but parses contents only of the manifest-listed CSV and JSON files of the nine Plano dados_* units, the summary unit and the eight supplementary grids. Progress lines show stages, source
     numbers, counts and elapsed time only (never data).
     Local path of a finalized workbook-export.zip (status completed, mode Execute). UNC paths, links and
     unfinished archives (.zip.partial, _recovery folders) are refused. The ZIP is only read.
@@ -208,13 +216,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.11 (default), 1.0.10, 1.0.9, 1.0.8, 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    1.0.12 (default), 1.0.11, 1.0.10, 1.0.9, 1.0.8, 1.0.7, 1.0.6 or 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.11-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json (and the earlier v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json (and the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -256,29 +264,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.11 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.12 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.11 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.12 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.11.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.12.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -287,7 +295,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.11',
+    [ValidateSet('1.0.12', '1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.12',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -314,11 +322,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.11'
+$script:ExporterVersion = '1.0.12'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
-# Reviewed compact templates (file name -> approved SHA-256): the v1.0.11 pair and the earlier v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs.
+# Reviewed compact templates (file name -> approved SHA-256): the v1.0.12 pair and the earlier v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs.
 $script:ReviewedTemplates = @{
+    'azure-security-posture-and-exposure-workbook-v1.0.12-compact-en-us.json' = @('2438b5b8eed1c45d64c8bebd17f8dacf66a72e18ebb4349a82fd0df27efdc07b')
+    'azure-security-posture-and-exposure-workbook-v1.0.12-compact-pt-br.json' = @('3a7f39c397122a9710c67cf8b8862247429fe86ad9cd6a409857f4eaf0c2b71b')
     'azure-security-posture-and-exposure-workbook-v1.0.11-compact-en-us.json' = @('dc57b15a9936e47eccf127f1f3e206dcaeb4084352e0a2fef7d4303adfc9bfba')
     'azure-security-posture-and-exposure-workbook-v1.0.11-compact-pt-br.json' = @('c3e08b93d2c95984b389a93ae36ccd205ce16bf8f19096e1f30b5d2dafe44d49')
     'azure-security-posture-and-exposure-workbook-v1.0.10-compact-en-us.json' = @('696536b648964522309c271c32fe2edd87103201279c69b770cdcba8c8421dc0')
@@ -343,13 +353,14 @@ $script:ExpectedInventoryByRelease = @{
     '1.0.9' = [ordered]@{ ARG = 273; Logs = 58; ARM = 26; Metrics = 3; ParamQuery = 21 }
     '1.0.10' = [ordered]@{ ARG = 273; Logs = 58; ARM = 26; Metrics = 3; ParamQuery = 23 }
     '1.0.11' = [ordered]@{ ARG = 275; Logs = 58; ARM = 29; Metrics = 3; ParamQuery = 25; Merge = 1 }
+    '1.0.12' = [ordered]@{ ARG = 275; Logs = 58; ARM = 29; Metrics = 3; ParamQuery = 25; Merge = 1 }
 }
-$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.11']
+$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.12']
 # Per-SHA inventory overrides for reviewed templates whose inventory differs from their release (none in this release).
 $script:ExpectedInventoryBySha = @{}
 # Informational only (written to manifest.json as exporterRevision; nothing reads it back): the released build of
 # this exporter version. Candidate builds carried r-labels.
-$script:ExporterRevision = '1.0.11-identity-r1'
+$script:ExporterRevision = '1.0.12-excel-r1'
 # Retry and pacing policy. Microsoft documents Query API throttling by QPU quotas per tenant and the
 # x-ms-ratelimit-microsoft.costmanagement-qpu-* headers (cost-management-billing/costs/manage-automation), but no
 # per-call spacing: CostScopeSpacingSeconds (used when no remaining-quota header is returned), CostAnySpacingSeconds
@@ -2640,6 +2651,16 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check ($pxBig.Count -eq 1 -and $pxBig[0][0].Length -eq 5000000 -and $pxBig[0][1].Length -eq 2000000) 'PrepareExcel CSV reader is linear on large quoted fields'
     Check ((Protect-PxCellText '=1+1') -ceq "'=1+1" -and (Protect-PxCellText "'a") -ceq "''a" -and (Protect-PxCellText '@x') -ceq "'@x" -and (Protect-PxCellText 'a=b') -ceq 'a=b' -and $null -eq (Protect-PxCellText '')) 'PrepareExcel prefixes only risky leading characters'
     $pxSave = (Get-Command Save-PxWorkbook).ScriptBlock.ToString()
+    $pxA = [System.Collections.Generic.List[string[]]]::new(); $pxA.Add([string[]]@('a', 'b')); $pxA.Add([string[]]@('1', '2'))
+    $pxB = [System.Collections.Generic.List[string[]]]::new(); $pxB.Add([string[]]@('B', 'c')); $pxB.Add([string[]]@('3', '4'))
+    $pxJ = Join-PxExtraTable @(@{ Header = [string[]]@('a', 'b'); Csv = $pxA; File = 'f1'; Variant = ''; Selection = '' }, @{ Header = [string[]]@('B', 'c'); Csv = $pxB; File = 'f2'; Variant = 'v2'; Selection = 'Sel=x' })
+    Check (($pxJ.Header -join ',') -ceq 'a,b,c,Variante,Selecao,ArquivoOrigem' -and $pxJ.Rows.Count -eq 2 -and (($pxJ.Rows[0] | ForEach-Object { [string]$_ }) -join '|') -ceq '1|2||||f1' -and (($pxJ.Rows[1] | ForEach-Object { [string]$_ }) -join '|') -ceq '|3|4|v2|Sel=x|f2') 'PrepareExcel supplementary sheet: column union, then Variante, Selecao and ArquivoOrigem'
+    $pxSel = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal); $pxSel['b'] = '2'; $pxSel['a'] = '/subscriptions/x'
+    Check ((ConvertTo-PxSelectionText $pxSel) -ceq 'a=/subscriptions/x; b=2' -and (ConvertTo-PxSelectionText $null) -ceq '') 'PrepareExcel selection text: sorted key=value pairs'
+    $pxM = ConvertFrom-PxJsonText '{"scope":{"tenant":"t1","subscriptions":["s1","s2"]},"options":{"period":"7d"},"runStartUtc":"2026-12-22T00:00:00Z"}' 'selftest'
+    $pxS = New-PxScopeTable $pxM '9.9.9' 'tpl.json'
+    $pxSv = @{}; foreach ($r in $pxS.Rows) { $pxSv[$r[0]] = $r[1] }
+    Check (($pxS.Header -join ',') -ceq 'Campo,Valor,ArquivoOrigem' -and $pxSv['Subscriptions'] -ceq 's1, s2' -and $pxSv['Tenant'] -ceq 't1' -and $pxSv['Period'] -ceq '7d' -and $pxSv['Workspace'] -ceq '' -and $pxSv['Exporter'] -ceq '9.9.9' -and $pxSv['RunStartUtc'] -ceq '2026-12-22T00:00:00Z') 'PrepareExcel Origem_Escopo reads the manifest scope and options (missing fields empty)'
     $pxAuto = $pxSave.LastIndexOf('$xl.Calculation = -4105'); $pxManual = $pxSave.IndexOf('$xl.Calculation = -4135'); $pxSaveAs = $pxSave.IndexOf('$wb.SaveAs(')
     Check ($pxManual -ge 0 -and $pxAuto -gt $pxManual -and $pxSaveAs -gt $pxAuto -and $pxSave.Substring($pxAuto, $pxSaveAs - $pxAuto) -notmatch 'Calculation\s*=\s*-4135') 'PrepareExcel saves the workbook in automatic calculation (-4105 set after the manual phase, before SaveAs)'
     $pxJson = ConvertFrom-PxJsonText '{"a":[1,null,true,"2026-01-01T00:00:00Z"],"b":{}}' 'selftest'
@@ -2895,6 +2916,8 @@ function Invoke-WbSelfTest([string]$TplPath) {
         $j = @{}; foreach ($row in $rs) { $j[[string]$row['rid']] = $row }
         $out = foreach ($row in $ls) { $h = $j[[string]$row['Papel']]; [ordered]@{ Escopo = $row['Escopo']; Funcao = $(if ($h) { $h['Funcao'] } else { $null }) } }
         Check ((@($out | ForEach-Object { "$($_.Escopo)=$($_.Funcao)" }) -join ',') -ceq '/x=Reader,/y=') 'left outer merge keeps unmatched rows with an empty role name'
+        $pxMissing = @($script:PxExtraSheets.Values | Where-Object { $n = $_; -not ($model.Units | Where-Object { -not $_.IsParam -and $_.Name -ceq $n }) })
+        Check ($pxMissing.Count -eq 0) ('every supplementary Excel grid exists in the template: ' + ($pxMissing -join ', '))
     }
     else { Check ($model.Counts['Merge'] -eq 0) 'no Merge item in templates before v1.0.11' }
     Check (@($script:RequestLog | Where-Object { $_.method -ne 'GET' -and $_.target -notin @('arg', 'logs', 'cost') }).Count -eq 0) 'only exact POST targets used'
@@ -3133,7 +3156,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     foreach ($x in @(@('U900', 'iacusto_dia', 'ARM', 'v5', 'error-throttled'), @('U901', 'int4', 'ARG', $null, 'partial'), @('U902', 'iacusto_mg', 'ARM', $null, 'blocked-scope-widening'), @('U903', 'n0_rg', 'ARM', 'v1', 'not-applicable-selection'), @('U904', 'dfk_det', 'ARG', $null, 'not-applicable-no-candidate'), @('U905', 'Workspace', 'ParamQuery', $null, 'error-service'), @('U906', 'dfk', 'ARG', $null, 'empty'))) {
         $rr.Add([ordered]@{ id = $x[0]; name = $x[1]; kind = $x[2]; variant = $x[3]; state = $x[4] })
     }
-    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.11.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.11'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
+    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.12.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.12'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
         Overrides = [ordered]@{ PeriodoCusto = 'PreviousMonth' }; SelectionVariants = 5; IncludeOnDemand = $true; AllowManagementGroupScope = $false; MaxRows = 1000; SampleRows = 0; MaxRequests = 1500; TimeoutSec = 120; Bound = @('Execute', 'Full'); AcknowledgeCloudShellStorage = $false; OutputDirectory = './wbexport-rerun' }
     $rp = Get-WbRerunPlan $model $rr
     $rc = Format-WbRerunCommand $rp $runOpts
@@ -3141,7 +3164,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $rf = Write-WbRerunFile $model $rr $runOpts
     $rtxt = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt') -Raw
     $script:RerunInfo = $null
-    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.11 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
+    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.12 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
     Check ($null -eq (Format-WbRerunCommand (Get-WbRerunPlan $model (New-WbList)) $runOpts) -and $rtxt -ceq $rf.Text -and $rtxt.Contains('# PT-BR:') -and $rtxt.Contains('# EN-US:') -and $rtxt.Contains($rc) -and $rtxt -notmatch 'Bearer|eyJ') 'rerun-incompletos.txt has the PT-BR and EN-US lines and the exact command; nothing to re-run gives no command'
     $rrm = New-WbList
     $rrm.Add([ordered]@{ id = 'U910'; name = 'soc_health'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
@@ -3197,9 +3220,9 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12')
 # Exporter versions whose CSV values carry the reversible formula-neutralization prefix.
-$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11')
+$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12')
 # Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
 # 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
 # pre-release build used during validation (same queries except the Configuration order).
@@ -3217,6 +3240,13 @@ $script:PxSheetSummary = 'Origem_Resumo'
 $script:PxSummaryUnit = 'resumo'
 $script:PxSummaryFallbackHeader = @('Fonte', 'Linhas', 'Detalhe')
 $script:PxSummaryColumns = @('id', 'name', 'kind', 'variant', 'evidenceSource', 'state', 'parity', 'rowsReturned', 'rowsFetched', 'rowsWritten', 'clippedAfterFetch', 'sourceTruncated', 'httpStatus', 'reason', 'group', 'title')
+# v1.0.12: supplementary worksheets for Copilot in Excel: the run scope and grids outside the nine Plano sources.
+$script:PxSheetScope = 'Origem_Escopo'
+$script:PxExtraSheets = [ordered]@{
+    Origem_Alertas = 'd5'; Origem_AttackPaths = 'apid'; Origem_Herdadas = 'priv_herdadas'; Origem_PIM_Elegiveis = 'pim0'
+    Origem_PIM_Ativas = 'pim_ativ'; Origem_Identidade = 'idv'; Origem_Autoatribuicoes = 'auto'; Origem_PlanoDados = 'dados'
+}
+$script:PxExtraColumns = @('Variante', 'Selecao')
 $script:PxLimits = [ordered]@{ MaxZipMembers = 50000; MaxMemberBytes = 256MB; MaxTotalBytes = 2GB; ExcelMaxRows = 1048576; ExcelMaxColumns = 16384; ExcelMaxCellChars = 32767; ExcelCellsPerWrite = 200000 }
 # Leading characters that Excel can parse as a formula (ASCII and full-width) plus the apostrophe prefix itself.
 $script:PxRiskyLead = [char[]]@([char]'=', [char]'+', [char]'-', [char]'@', [char]"'", [char]0xFF1D, [char]0xFF0B, [char]0xFF0D, [char]0xFF20)
@@ -3466,6 +3496,59 @@ function Assert-PxTableLimits($Table, [string]$Sheet) {
     }
 }
 
+function ConvertTo-PxSelectionText($Selection) {
+    if ($null -eq $Selection) { return '' }
+    if ($Selection -isnot [System.Collections.IDictionary]) { return (ConvertTo-WbScalarString $Selection) }
+    $keys = [string[]]@($Selection.Keys); [Array]::Sort($keys, [StringComparer]::Ordinal)
+    return ((@(foreach ($k in $keys) { $k + '=' + (ConvertTo-WbScalarString $Selection[$k]) })) -join '; ')
+}
+
+function Get-PxScopeValue($Dict, [string]$Key) {
+    if ($null -eq $Dict -or $Dict -isnot [System.Collections.IDictionary] -or -not (@($Dict.Keys) -ccontains $Key)) { return '' }
+    $v = $Dict[$Key]
+    if ($v -is [System.Collections.IList]) { return ((@($v) | ForEach-Object { ConvertTo-WbScalarString $_ }) -join ', ') }
+    return (ConvertTo-WbScalarString $v)
+}
+
+function New-PxScopeTable($Manifest, [string]$Exporter, [string]$Template) {
+    $scope = $null; $opt = $null
+    if (@($Manifest.Keys) -ccontains 'scope') { $scope = $Manifest['scope'] }
+    if (@($Manifest.Keys) -ccontains 'options') { $opt = $Manifest['options'] }
+    $pairs = @(
+        @('Tenant', (Get-PxScopeValue $scope 'tenant')), @('ManagementGroup', (Get-PxScopeValue $scope 'managementGroup')),
+        @('Subscriptions', (Get-PxScopeValue $scope 'subscriptions')), @('Workspace', (Get-PxScopeValue $scope 'workspace')),
+        @('WorkspaceVerified', (Get-PxScopeValue $scope 'workspaceVerified')), @('ScopeNote', (Get-PxScopeValue $scope 'note')),
+        @('Period', (Get-PxScopeValue $opt 'period')), @('EvidenceSource', (Get-PxScopeValue $opt 'evidenceSource')),
+        @('SelectionVariants', (Get-PxScopeValue $opt 'selectionVariants')), @('IncludeOnDemand', (Get-PxScopeValue $opt 'includeOnDemand')),
+        @('Overrides', (Get-PxScopeValue $opt 'overrides')), @('RunStartUtc', (Get-PxScopeValue $Manifest 'runStartUtc')),
+        @('GeneratedUtc', (Get-PxScopeValue $Manifest 'generatedUtc')), @('Release', (Get-PxScopeValue $Manifest 'release')),
+        @('Language', (Get-PxScopeValue $Manifest 'language')), @('Exporter', $Exporter), @('Template', $Template))
+    $rows = [System.Collections.Generic.List[string[]]]::new()
+    foreach ($p in $pairs) { $rows.Add([string[]]@($p[0], $p[1], 'manifest.json')) }
+    return @{ Header = [string[]]@('Campo', 'Valor', $script:PxSourceColumn); Rows = $rows }
+}
+
+# Union of the parts' columns (first appearance, case-insensitive), then Variante, Selecao and ArquivoOrigem.
+function Join-PxExtraTable($Parts) {
+    $columns = [System.Collections.Generic.List[string]]::new()
+    $index = [System.Collections.Generic.Dictionary[string, int]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($p in $Parts) { foreach ($h in $p.Header) { if (-not $index.ContainsKey($h)) { $index[$h] = $columns.Count; $columns.Add($h) } } }
+    foreach ($h in (@($script:PxExtraColumns) + $script:PxSourceColumn)) { $index[$h] = $columns.Count; $columns.Add($h) }
+    $width = $columns.Count
+    $rows = [System.Collections.Generic.List[string[]]]::new()
+    foreach ($p in $Parts) {
+        $map = [int[]]@(foreach ($h in $p.Header) { $index[$h] })
+        for ($r = 1; $r -lt $p.Csv.Count; $r++) {
+            $out = [string[]]::new($width)
+            $src = $p.Csv[$r]
+            for ($c = 0; $c -lt $map.Count; $c++) { $out[$map[$c]] = $src[$c] }
+            $out[$width - 3] = $p.Variant; $out[$width - 2] = $p.Selection; $out[$width - 1] = $p.File
+            $rows.Add($out)
+        }
+    }
+    return @{ Header = $columns.ToArray(); Rows = $rows }
+}
+
 function Read-PxExport([string]$ZipFull) {
     $result = @{}
     $fs = [System.IO.File]::Open($ZipFull, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -3506,7 +3589,7 @@ function Read-PxExport([string]$ZipFull) {
             $entries = Get-PxField $manifest 'entries' 'manifest.json'
             if ($entries -isnot [System.Collections.Generic.List[object]] -or $entries.Count -lt 1) { throw 'PX-SCHEMA manifest.json has no entries.' }
 
-            Write-PxProgress "ZIP index: $($script:PxMembers.Count) members; status.json and manifest.json validated. Checking $($entries.Count) manifest entries (names and file presence; only the nine Plano CSV/JSON are parsed)"
+            Write-PxProgress "ZIP index: $($script:PxMembers.Count) members; status.json and manifest.json validated. Checking $($entries.Count) manifest entries (names and file presence; only the Plano, summary and supplementary CSV/JSON are parsed)"
             $byState = [ordered]@{}
             $keys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
             $files = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -3515,6 +3598,9 @@ function Read-PxExport([string]$ZipFull) {
             $planSeen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
             $resumo = $null
             $resumoSeen = 0
+            $extraByUnit = @{}
+            $extra = [ordered]@{}
+            foreach ($k in $script:PxExtraSheets.Keys) { $extraByUnit[$script:PxExtraSheets[$k]] = $k; $extra[$k] = [System.Collections.Generic.List[object]]::new() }
             for ($i = 0; $i -lt $entries.Count; $i++) {
                 $e = $entries[$i]
                 $label = "manifest entry $($i + 1)"
@@ -3559,6 +3645,20 @@ function Read-PxExport([string]$ZipFull) {
                     $rrows = [System.Collections.Generic.List[string[]]]::new()
                     for ($r = 1; $r -lt $rcsv.Count; $r++) { $rrows.Add([string[]](@($rcsv[$r]) + "$base.csv")) }
                     if ($rh.Count -gt 0) { $resumo = @{ Header = [string[]](@($rh) + $script:PxSourceColumn); Rows = $rrows } }
+                    continue
+                }
+                if ($extraByUnit.ContainsKey($name)) {
+                    $xcsv = ConvertFrom-PxCsv (Read-PxMemberText "$base.csv") "$base.csv"
+                    if ($neutral) { Restore-PxCsvRows $xcsv "$base.csv" }
+                    [string[]]$xh = @()
+                    if ($xcsv.Count -gt 0) { $xh = $xcsv[0] }
+                    if ([math]::Max(0, $xcsv.Count - 1) -ne $written) { throw "PX-COUNT $base.csv row count differs from manifest rowsWritten." }
+                    foreach ($row in $xcsv) { if ($row.Count -ne $xh.Count) { throw "PX-SCHEMA $base.csv has rows of different widths." } }
+                    $xn = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                    foreach ($h in $xh) { if ([string]::IsNullOrWhiteSpace($h) -or -not $xn.Add($h) -or $h -ieq $script:PxSourceColumn -or $script:PxExtraColumns -icontains $h) { throw "PX-SCHEMA $base.csv has an empty, repeated or reserved column name." } }
+                    Test-PxDataJson "$base.json" $e $xh $written
+                    $xsel = if (@($e.Keys) -ccontains 'selection') { ConvertTo-PxSelectionText $e['selection'] } else { '' }
+                    $extra[$extraByUnit[$name]].Add(@{ Header = $xh; Csv = $xcsv; File = "$base.csv"; Variant = [string]$variant; Selection = $xsel })
                     continue
                 }
                 if (-not $isPlan) { continue }
@@ -3642,6 +3742,9 @@ function Read-PxExport([string]$ZipFull) {
             $result.Evidence = @{ Header = $columns.ToArray(); Rows = $evidenceRows }
             if (-not $resumo) { $resumo = @{ Header = [string[]](@($script:PxSummaryFallbackHeader) + $script:PxSourceColumn); Rows = [System.Collections.Generic.List[string[]]]::new() } }
             $result.Summary = $resumo
+            $result.Scope = New-PxScopeTable $manifest $exporter $tplName
+            $result.Extra = [ordered]@{}
+            foreach ($k in $extra.Keys) { $result.Extra[$k] = Join-PxExtraTable $extra[$k] }
             $result.PlanEntries = @(foreach ($e in $entries) { if ($script:PxPlanUnits -ccontains $e['name']) { [pscustomobject]@{ Id = $e['id']; Name = $e['name']; Variant = $e['variant']; State = $e['state']; Rows = [int64]$e['rowsWritten'] } } })
             $result.ByState = $byState
             Write-PxProgress "Merged $($evidenceRows.Count) evidence rows"
@@ -3704,7 +3807,8 @@ function Test-PxSheet($Sheet, $Table, [string]$Label) {
     }
 }
 
-function Test-PxXlsxPackage([string]$Path) {
+function Test-PxXlsxPackage([string]$Path, [string[]]$Expected) {
+    if (-not $Expected) { $Expected = @($script:PxSheetExecution, $script:PxSheetEvidence, $script:PxSheetSummary) }
     $settings = [System.Xml.XmlReaderSettings]::new()
     $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
     $settings.XmlResolver = $null
@@ -3732,7 +3836,9 @@ function Test-PxXlsxPackage([string]$Path) {
             }
             finally { $s.Dispose() }
         }
-        if ($sheets.Count -ne 3 -or $sheetParts -ne 3 -or $sheets[0] -cne $script:PxSheetExecution -or $sheets[1] -cne $script:PxSheetEvidence -or $sheets[2] -cne $script:PxSheetSummary) { throw "PX-EXCEL the saved package must contain exactly $($script:PxSheetExecution), $($script:PxSheetEvidence) and $($script:PxSheetSummary)." }
+        $bad = $sheets.Count -ne $Expected.Count -or $sheetParts -ne $Expected.Count
+        for ($i = 0; -not $bad -and $i -lt $Expected.Count; $i++) { if ($sheets[$i] -cne $Expected[$i]) { $bad = $true } }
+        if ($bad) { throw "PX-EXCEL the saved package must contain exactly these worksheets, in order: $($Expected -join ', ')." }
     }
     finally { $zip.Dispose() }
 }
@@ -3761,17 +3867,22 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
         $ws2.Name = $script:PxSheetEvidence
         $ws3 = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $ws2)
         $ws3.Name = $script:PxSheetSummary
-        if ($wb.Sheets.Count -ne 3 -or $wb.Worksheets.Item(1).Name -cne $script:PxSheetExecution -or $wb.Worksheets.Item(2).Name -cne $script:PxSheetEvidence -or $wb.Worksheets.Item(3).Name -cne $script:PxSheetSummary) { throw 'PX-EXCEL could not create exactly the three expected worksheets.' }
+        $extraWs = [ordered]@{}; $prev = $ws3
+        foreach ($k in $Data.ExtraSheets.Keys) { $w = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $prev); $w.Name = $k; $extraWs[$k] = $w; $prev = $w }
+        $pos = 4; foreach ($k in $extraWs.Keys) { if ($wb.Worksheets.Item($pos).Name -cne $k) { throw 'PX-EXCEL could not create the supplementary worksheets in order.' }; $pos++ }
+        if ($wb.Sheets.Count -ne (3 + $extraWs.Count) -or $wb.Worksheets.Item(1).Name -cne $script:PxSheetExecution -or $wb.Worksheets.Item(2).Name -cne $script:PxSheetEvidence -or $wb.Worksheets.Item(3).Name -cne $script:PxSheetSummary) { throw 'PX-EXCEL could not create exactly the expected worksheets.' }
         Write-Host "Writing $($script:PxSheetExecution) ($($Data.Execution.Rows.Count) rows)..."
         Write-PxSheet $ws1 $Data.Execution
         Write-Host "Writing $($script:PxSheetEvidence) ($($Data.Evidence.Rows.Count) rows)..."
         Write-PxSheet $ws2 $Data.Evidence
         Write-Host "Writing $($script:PxSheetSummary) ($($Data.Summary.Rows.Count) rows)..."
         Write-PxSheet $ws3 $Data.Summary
+        foreach ($k in $extraWs.Keys) { Write-Host "Writing $k ($($Data.ExtraSheets[$k].Rows.Count) rows)..."; Write-PxSheet $extraWs[$k] $Data.ExtraSheets[$k] }
         Write-Host 'Reading back every cell (text, no formulas)...'
         Test-PxSheet $ws1 $Data.Execution $script:PxSheetExecution
         Test-PxSheet $ws2 $Data.Evidence $script:PxSheetEvidence
         Test-PxSheet $ws3 $Data.Summary $script:PxSheetSummary
+        foreach ($k in $extraWs.Keys) { Test-PxSheet $extraWs[$k] $Data.ExtraSheets[$k] $k }
         $ws1.Activate()
         try { $wb.RemovePersonalInformation = $true } catch { Write-Warning 'Excel did not accept RemovePersonalInformation; document properties may include the local Office user name.' }
         # Write and read back in manual mode (speed; cells are text), but save in automatic mode: Excel stores the
@@ -3785,12 +3896,12 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
     finally {
         if ($null -ne $wb) { try { $wb.Close($false) } catch { } }
         if ($null -ne $xl) { try { $xl.Quit() } catch { } ; [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) }
-        $wb = $null; $xl = $null; $ws1 = $null; $ws2 = $null; $ws3 = $null
+        $wb = $null; $xl = $null; $ws1 = $null; $ws2 = $null; $ws3 = $null; $extraWs = $null; $prev = $null; $w = $null
         [GC]::Collect(); [GC]::WaitForPendingFinalizers()
         if (-not $saved -and [System.IO.File]::Exists($partial)) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
     }
     try {
-        Test-PxXlsxPackage $partial
+        Test-PxXlsxPackage $partial (@($script:PxSheetExecution, $script:PxSheetEvidence, $script:PxSheetSummary) + @($Data.ExtraSheets.Keys))
         [System.IO.File]::Move($partial, $ExcelFull, $false)
     }
     catch {
@@ -3814,8 +3925,12 @@ function Invoke-PxPrepareExcel([string]$Zip, [string]$Excel, [bool]$CheckOnly) {
     Assert-PxTableLimits $data.Execution $script:PxSheetExecution
     Assert-PxTableLimits $data.Evidence $script:PxSheetEvidence
     Assert-PxTableLimits $data.Summary $script:PxSheetSummary
+    $data.ExtraSheets = [ordered]@{}
+    $data.ExtraSheets[$script:PxSheetScope] = $data.Scope
+    foreach ($k in $data.Extra.Keys) { $data.ExtraSheets[$k] = $data.Extra[$k] }
+    foreach ($k in $data.ExtraSheets.Keys) { Assert-PxTableLimits $data.ExtraSheets[$k] $k }
     $protected = 0
-    foreach ($t in @($data.Execution, $data.Evidence, $data.Summary)) { foreach ($row in $t.Rows) { foreach ($v in $row) { if (-not [string]::IsNullOrEmpty($v) -and [System.Array]::IndexOf($script:PxRiskyLead, $v[0]) -ge 0) { $protected++ } } } }
+    foreach ($t in (@($data.Execution, $data.Evidence, $data.Summary) + @($data.ExtraSheets.Values))) { foreach ($row in $t.Rows) { foreach ($v in $row) { if (-not [string]::IsNullOrEmpty($v) -and [System.Array]::IndexOf($script:PxRiskyLead, $v[0]) -ge 0) { $protected++ } } } }
     Write-PxProgress 'Limits and formula-protection scan done'
     Write-Host ("Exporter {0}; reviewed template {1}" -f $data.Exporter, $data.Template)
     Write-Host ("Entries by state: " + (($data.ByState.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
@@ -3823,6 +3938,7 @@ function Invoke-PxPrepareExcel([string]$Zip, [string]$Excel, [bool]$CheckOnly) {
     foreach ($p in $data.PlanEntries) { Write-Host ("  {0} {1}{2} state={3} rowsWritten={4}" -f $p.Id, $p.Name, $(if ($p.Variant) { " variant=$($p.Variant)" } else { '' }), $p.State, $p.Rows) }
     Write-Host ("{0}: {1} rows x {2} columns. {3}: {4} rows x {5} columns (source columns + {6})." -f $script:PxSheetExecution, $data.Execution.Rows.Count, $data.Execution.Header.Count, $script:PxSheetEvidence, $data.Evidence.Rows.Count, $data.Evidence.Header.Count, $script:PxSourceColumn)
     Write-Host ("{0}: {1} rows (rows per Plano source before the portal grid cap)." -f $script:PxSheetSummary, $data.Summary.Rows.Count)
+    foreach ($k in $data.ExtraSheets.Keys) { Write-Host ("{0}: {1} rows x {2} columns." -f $k, $data.ExtraSheets[$k].Rows.Count, $data.ExtraSheets[$k].Header.Count) }
     Write-Host "Cells starting with = + - @ or an apostrophe (kept as literal text): $protected"
     if ($CheckOnly) {
         if ((Get-PxFileSha256 $zipFull) -cne $shaBefore) { throw 'PX-ZIP changed while it was being read.' }
