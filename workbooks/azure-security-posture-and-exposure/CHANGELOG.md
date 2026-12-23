@@ -1,5 +1,18 @@
 # Changelog — Azure Security Posture and Exposure
 
+## 1.0.15 — 2026-12-23
+
+- Plan evidence exposes subscription IDs and the Defender assessment key. The active-alert and attack-path grids expose native IDs and use them as sort tie-breakers. The PIM title and guide distinguish active assignments from activations without inferring permanence. The evidence filters and query inventory are unchanged.
+- The Excel preparation exposes collection options and removed grid caps from the manifest, and restores inherited assignments from legacy exports without duplicating modern merged results. Both Copilot prompts distinguish missing coverage from zero qualifying rows and route all configuration teams.
+- Enabled the native query action on the remaining Logs and Resource Graph panels. The encoded PowerShell grid now labels the process column “Parent processes”; its query and output field are unchanged.
+- Services and shell counts exact 24-hour baseline intervals before the selected period, without counting the shared boundary twice. A 30-day baseline cannot show 31/30, and lack of process coverage does not classify an unobserved pair as new.
+- Identity and DevSecOps distinguish no workspace, unavailable tables, partial multi-source results, and queried sources with no matches. Key Vault distinguishes the configured ARM destination from the workspace queried for receipt. The exporter reports missing or inaccessible sources without assuming the cause. The package check compares bilingual query structure and scope.
+- **Português:** as evidências do Plano expõem o ID da assinatura e a chave da avaliação Defender. Alertas ativos e caminhos de ataque expõem IDs nativos para conferência e desempate no ordenamento. O painel e o guia PIM não inferem permanência. Os filtros de evidência e o inventário de consultas não mudaram.
+- A preparação do Excel expõe opções da coleta e limites removidos, e recupera atribuições herdadas de exportações antigas sem duplicar o resultado mesclado. Os prompts separam falta de cobertura de zero linhas elegíveis e encaminham todas as frentes de configuração.
+- Habilitada a opção nativa de abrir a consulta nos painéis restantes de Logs e Resource Graph. A grade de PowerShell codificado mostra “Processos pai”; a consulta e o campo exportado não mudaram.
+- Serviços e shell conta intervalos exatos de 24 horas na linha de base anterior ao período selecionado, sem contar a fronteira duas vezes. Uma linha de base de 30 dias não pode mostrar 31/30, e falta de cobertura não classifica um par não observado como novo.
+- Identidade e DevSecOps distinguem ausência de workspace, tabelas indisponíveis, resultados parciais com várias fontes e consultas sem correspondências. Key Vault distingue o destino configurado via ARM do workspace consultado para o recebimento. O exportador relata fontes ausentes ou inacessíveis sem presumir a causa. A verificação do pacote compara estrutura e escopo das consultas nos dois idiomas.
+
 ## 1.0.14 — 2026-12-22
 
 - **Copilot work path and one team vocabulary in the Plan data. Exporter 1.0.14.**

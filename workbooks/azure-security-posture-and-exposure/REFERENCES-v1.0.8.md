@@ -1,6 +1,6 @@
 # References and examples — Posture 1.0.8 (EN-US)
 
-Static material; opening this annex does not run queries. Also applies to 1.0.9, 1.0.10, 1.0.11, 1.0.12, 1.0.13 and 1.0.14: the queries and sources listed here did not change (the 1.0.11 Identity grids are described in the CHANGELOG).
+Static material; opening this annex does not run queries. Also applies to 1.0.9 through 1.0.15; see the CHANGELOG for changes to grids and exported columns.
 
 ## ideal-fontes
 
