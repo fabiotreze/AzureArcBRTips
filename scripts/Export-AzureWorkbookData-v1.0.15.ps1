@@ -212,13 +212,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    1.0.15 (default), or 1.0.14 through 1.0.5. Selects the reviewed template of that release for -Language: first in the script's own folder (standalone download), then in the sibling workbooks/ folder when the script is in scripts/.
+    Selects an installed template for -Language: first in the script's own folder, then in the sibling workbooks/ folder when the script is in scripts/. The main branch ships only 1.0.15 (default). For an earlier reviewed release (1.0.14 through 1.0.5), recover the original JSON from Git history and pass it with -TemplatePath.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
     The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json (and the earlier v1.0.14, v1.0.13, v1.0.12, v1.0.11, v1.0.10, v1.0.9, v1.0.8, v1.0.7, v1.0.6 and v1.0.5 pairs). A renamed copy is recognized by SHA-256.
+    and azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json. Original reviewed copies from v1.0.14 through v1.0.5 are accepted by SHA-256, even if renamed; they are not shipped on main.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -3194,7 +3194,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     foreach ($x in @(@('U900', 'iacusto_dia', 'ARM', 'v5', 'error-throttled'), @('U901', 'int4', 'ARG', $null, 'partial'), @('U902', 'iacusto_mg', 'ARM', $null, 'blocked-scope-widening'), @('U903', 'n0_rg', 'ARM', 'v1', 'not-applicable-selection'), @('U904', 'dfk_det', 'ARG', $null, 'not-applicable-no-candidate'), @('U905', 'Workspace', 'ParamQuery', $null, 'error-service'), @('U906', 'dfk', 'ARG', $null, 'empty'))) {
         $rr.Add([ordered]@{ id = $x[0]; name = $x[1]; kind = $x[2]; variant = $x[3]; state = $x[4] })
     }
-    $runOpts = @{ ScriptPath = './scripts/Export-AzureWorkbookData-v1.0.14.ps1'; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.14'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
+    $runOpts = @{ ScriptPath = $PSCommandPath; Full = $true; Zip = $true; TemplatePath = $null; Release = '1.0.15'; Language = 'pt-br'; TenantId = $tenant; ManagementGroupId = 'mg-test'; SubscriptionId = @($sub); Period = '30d'; WorkspaceResourceId = $wsId
         Overrides = [ordered]@{ PeriodoCusto = 'PreviousMonth' }; SelectionVariants = 5; IncludeOnDemand = $true; AllowManagementGroupScope = $false; MaxRows = 1000; SampleRows = 0; MaxRequests = 1500; TimeoutSec = 120; Bound = @('Execute', 'Full'); AcknowledgeCloudShellStorage = $false; OutputDirectory = './wbexport-rerun' }
     $rp = Get-WbRerunPlan $model $rr
     $rc = Format-WbRerunCommand $rp $runOpts
@@ -3202,7 +3202,7 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $rf = Write-WbRerunFile $model $rr $runOpts
     $rtxt = Get-Content -LiteralPath (Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt') -Raw
     $script:RerunInfo = $null
-    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.14 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
+    Check ((@($rp.Units) -join ',') -ceq 'iacusto_dia,int4' -and $inc -contains 'iasubsel' -and $inc -contains 'int4_tot' -and $inc -contains 'int4_dia' -and @($inc | Where-Object { $_ -in @('iacusto_mg', 'n0_rg', 'dfk_det', 'dfk', 'Workspace') }).Count -eq 0 -and $rc.Contains("-Include 'iacusto_dia','int4',") -and $rc.Contains('-Full -Zip -Release 1.0.15 -Language pt-br') -and $rc.Contains('-Period 30d') -and $rc.Contains("-Override '{""PeriodoCusto"":""PreviousMonth""}'") -and $rc.Contains("-SubscriptionId '$sub'") -and $rc -notmatch 'Bearer|Authorization|-MaxRows') ('re-run command lists only incomplete units plus their selection sources and totals: ' + $rc)
     Check ($null -eq (Format-WbRerunCommand (Get-WbRerunPlan $model (New-WbList)) $runOpts) -and $rtxt -ceq $rf.Text -and $rtxt.Contains('# PT-BR:') -and $rtxt.Contains('# EN-US:') -and $rtxt.Contains($rc) -and $rtxt -notmatch 'Bearer|eyJ') 'rerun-incompletos.txt has the PT-BR and EN-US lines and the exact command; nothing to re-run gives no command'
     $rrm = New-WbList
     $rrm.Add([ordered]@{ id = 'U910'; name = 'soc_health'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
@@ -4026,7 +4026,7 @@ if (-not $TemplatePath) {
     $tplDirs = @($PSScriptRoot)
     if ((Split-Path -Leaf $PSScriptRoot) -eq 'scripts') { $tplDirs += Join-Path (Split-Path -Parent $PSScriptRoot) 'workbooks' }
     $TemplatePath = @($tplDirs | ForEach-Object { Join-Path $_ $tplFile }) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (-not $TemplatePath) { throw "Template $tplFile not found in the script folder or the sibling workbooks/ folder (use -TemplatePath)." }
+    if (-not $TemplatePath) { throw "Template $tplFile not found in the script folder or the sibling workbooks/ folder. The main branch ships only the current release; recover an older reviewed JSON from Git history and use -TemplatePath." }
 }
 if (-not (Test-Path -LiteralPath $TemplatePath)) { throw "Template not found: $TemplatePath (use -TemplatePath)." }
 Add-Type -AssemblyName System.Web.HttpUtility, System.Text.Json

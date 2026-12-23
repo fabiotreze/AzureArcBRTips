@@ -18,7 +18,7 @@ README.md / README.en-US.md                  # root catalog in pt-BR (landing pa
 ```
 Current projects (folder → single name): `arc-agent-support` → Azure Arc Connected Machine Agent Versions; `arc-sql-payg-readiness` → Azure Arc SQL Server PAYG Readiness; `arc-sql-resource-reconciliation` → Azure Arc SQL Resource Reconciliation; `azure-security-posture-and-exposure` → Azure Security Posture and Exposure.
 
-The three Arc projects use the stable names above. `azure-security-posture-and-exposure` uses versioned names: `workbooks/azure-security-posture-and-exposure-workbook-v<version>-compact-<en-us|pt-br>.json`, `templates/azure-security-posture-and-exposure-v<version>-<en-us|pt-br>-azuredeploy.json` and `scripts/Export-AzureWorkbookData-v<version>.ps1`. Each release renames them and updates the exporter allowlist and `-Release` default; kept by owner decision; revisit at a future major change.
+The three Arc projects use the stable names above. `azure-security-posture-and-exposure` uses versioned names: `workbooks/azure-security-posture-and-exposure-workbook-v<version>-compact-<en-us|pt-br>.json`, `templates/azure-security-posture-and-exposure-v<version>-<en-us|pt-br>-azuredeploy.json` and `scripts/Export-AzureWorkbookData-v<version>.ps1`. Each release replaces the previous five artifacts on `main` and updates the exporter allowlist and `-Release` default. Old releases stay in Git history; supported historical JSONs may still be supplied with `-TemplatePath`.
 
 ## Rules that always apply
 1. **Bilingual.** Every user-facing doc exists in English and Portuguese (pt-BR). Change one, change the other in the same commit.
