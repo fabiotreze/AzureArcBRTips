@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.13** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.14** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.13-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.13-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.14-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.13-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.14-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -55,8 +55,8 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Implantação e importação
 
-- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.13.0); não depende de outra edição.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.13-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.14.0); não depende de outra edição.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
@@ -81,19 +81,19 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 174 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP: as origens Origem_Execucao, Origem_Evidencias e Origem_Resumo, mais `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados`, `Origem_KVAccessPolicies` (escopo da coleta com nome = ID da assinatura, alertas, caminhos de ataque com ponto de entrada e alvo, grades de identidade com Variante e Selecao, access policies do Key Vault). As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
-- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.13.ps1 -Full`.
-- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele monta um rascunho de plano de verificação por frente (ação, link do Microsoft Learn, onde confirmar, colunas de responsável e status) e resume as evidências, inclusive alertas, caminhos de ataque e as amostras de identidade, sem prioridade nem nota, para revisão humana.
+- **Esperado:** `SelfTest: 175 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP: as origens Origem_Execucao, Origem_Evidencias e Origem_Resumo, mais `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados`, `Origem_KVAccessPolicies` (escopo da coleta com nome = ID da assinatura, alertas, caminhos de ataque com ponto de entrada e alvo, grades de identidade com Variante e Selecao, access policies do Key Vault). As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
+- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Full`.
+- **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele monta um rascunho de plano de verificação por frente (ação, link do Microsoft Learn, onde confirmar, colunas de responsável e status) com um caminho de trabalho em dez etapas pela severidade nativa (alertas, caminhos de ataque, Defender High → Low, rede, acesso privilegiado, configuração, Policy, Advisor, governança, lacunas) e resume as evidências, inclusive alertas, caminhos de ataque e as amostras de identidade, sem prioridade nem nota, para revisão humana.
 
 ## Recursos em preview
 
@@ -110,11 +110,11 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Validação realizada
 
-**1.0.13 (2026-12-22).** As evidências abaixo ficam separadas.
+**1.0.14 (2026-12-22).** As evidências abaixo ficam separadas.
 
-- **Exportador (script automatizado sem passo manual, pt-br e en-us, um laboratório e dois ambientes autorizados):** `-SelfTest` 174/174; 56, 52 e 48 verificações aprovadas, nenhuma falha. Atribuições herdadas com nome da função em todas as linhas (57, 30 e 115 linhas, incluindo as de grupo de gerenciamento); caminhos de ataque com ponto de entrada e alvo (8 de 8); inventário e access policies do Key Vault iguais ao Resource Graph; nome da assinatura no manifesto igual ao do Azure e em Origem_Escopo; estrutura do workbook e template igual ao workbook conferidos nos arquivos.
-- **Sem caso:** nenhum Managed HSM nos três ambientes (a consulta inclui o tipo; inventário igual ao Resource Graph).
-- **Não verificado:** o rascunho do Copilot com o texto do prompt da 1.0.13.
+- **Exportador (script automatizado sem passo manual, pt-br e en-us, um laboratório e dois ambientes autorizados):** `-SelfTest` 175/175; 60, 56 e 52 verificações aprovadas, nenhuma falha, incluindo um único vocabulário de equipe (Identity, Security) nas linhas exportadas do Plano e nos dois workbooks.
+- **Copilot no Excel (laboratório):** o prompt da 1.0.14 foi aceito; Resumo_Coleta com o caminho de trabalho em dez etapas, Plano_Verificacao com a coluna Etapa, "consultado, sem linhas" para alertas e caminhos de ataque vazios, uma única frente Security.
+- **1.0.13 (publicada em 2026-12-22):** CI aprovado; herdadas com nome em todas as linhas (57, 30, 115), caminhos de ataque com ponto de entrada e alvo (8 de 8), inventário e access policies do Key Vault iguais ao Resource Graph; nenhum Managed HSM nos três ambientes.
 - **1.0.12 (publicada em 2026-12-22):** CI aprovado; Excel com 12 planilhas igual ao manifesto numa exportação real (278 alertas, 9 caminhos de ataque).
 - **1.0.11 (publicada em 2026-12-22):** CI aprovado; grades de herdadas, PIM e visão por identidade iguais à API do Azure em um laboratório e em um segundo ambiente (13 = 13 com 2 herdadas de grupo de gerenciamento); paginação além de 115 atribuições não exercitada.
 
