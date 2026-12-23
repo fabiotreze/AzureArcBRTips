@@ -23,7 +23,7 @@ Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as as
 | Quem é responsável? | Identidade, Governança |
 | Que evidência cada fonte traz? | Plano: nove fontes, cada uma com o sinal nativo |
 
-- **Dois escopos:** inventário e postura (Azure Resource Graph) usam as assinaturas selecionadas; os Logs usam só o workspace e o Período.
+- **Dois escopos:** inventário e postura (Azure Resource Graph) usam as assinaturas selecionadas; os Logs usam o workspace selecionado e a janela temporal específica de cada consulta, inclusive a linha de base quando uma consulta compara o período recente com o histórico.
 - **Modelo de referência:** [zonas de destino do CAF](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-areas) (quem opera), [Zero Trust](https://learn.microsoft.com/security/zero-trust/implement-overview) (o que proteger) e o [Microsoft cloud security benchmark](https://learn.microsoft.com/security/benchmark/azure/overview-mcsb-v1) (qual controle; MCSB v1; a v2 está em preview (verificado em 2026-12-20); nunca pontuação de conformidade).
 - **Não substitui** Defender XDR, Sentinel, o centro de administração do Entra nem ferramentas de resposta a incidentes.
 
@@ -49,7 +49,8 @@ Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as as
 | Custo | **Cost Management Reader**; em EA, *AO view charges* habilitado | [Cost Management](https://learn.microsoft.com/pt-br/azure/cost-management-billing/costs/assign-access-acm-data) |
 | Abrir workbook salvo | **Workbook Reader** | [Workbooks](https://learn.microsoft.com/pt-br/azure/azure-monitor/visualize/workbooks-overview#access-control) |
 | Salvar / implantar | **Workbook Contributor** ou **Monitoring Contributor** no grupo de recursos (a implantação também exige `Microsoft.Resources/deployments`) | [Botão](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/templates/deploy-to-azure-button#prerequisites) |
-| Exportador / Excel | `pwsh`, `Az.Accounts`, funções no escopo de assinatura; Windows com Excel desktop; o Copilot exige licença e conta aprovada | [Perguntas sobre o Copilot](https://support.microsoft.com/pt-br/excel/copilot/frequently-asked-questions-about-copilot-in-excel) |
+| Exportador / Excel | **PowerShell 7.2+**, `Az.Accounts`, funções no escopo de assinatura; Windows com Excel desktop; o Copilot exige licença e conta aprovada | [PowerShell](https://learn.microsoft.com/pt-br/powershell/scripting/install/installing-powershell-on-windows), [Perguntas sobre o Copilot](https://support.microsoft.com/pt-br/excel/copilot/frequently-asked-questions-about-copilot-in-excel) |
+| Telemetria de processos do Defender | Dados legíveis de `DeviceInfo` e `DeviceProcessEvents` no workspace selecionado sobre `Período + Linha de base` | [Caça avançada do Microsoft Defender XDR](https://learn.microsoft.com/pt-br/defender-xdr/advanced-hunting-overview) |
 
 Falta de permissão aparece como vazio, negado ou parcial, não como "sem achados". As consultas consomem cotas compartilhadas com o portal; logs Basic/Auxiliary, retenção de longo prazo e métricas pela API REST são cobrados ([custo e uso](https://learn.microsoft.com/pt-br/azure/azure-monitor/fundamentals/cost-usage)).
 
@@ -94,7 +95,7 @@ Connect-AzAccount -Tenant '<id-do-locatario>'
 ./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 180 passed, 0 failed.` O `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. Confira `Origem_Execucao` para dados parciais ou amostrados e `Origem_Escopo` para as opções da coleta. Use `rerun-incompletos.txt` somente quando gerado; ele lista as unidades elegíveis. Para herdadas, PIM e identidade, informe a seleção em `-Override` ou use `-SelectionVariants 1–5` para uma amostra; variantes não representam todo o escopo selecionável.
+- **Esperado:** `SelfTest: 181 passed, 0 failed.` O `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. Confira `Origem_Execucao` para dados parciais ou amostrados e `Origem_Escopo` para as opções da coleta. Use `rerun-incompletos.txt` somente quando gerado; ele lista as unidades elegíveis. Para herdadas, PIM e identidade, informe a seleção em `-Override` ou use `-SelectionVariants 1–5` para uma amostra; variantes não representam todo o escopo selecionável.
 - **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Full`.
 - **Versões anteriores:** a `main` mantém apenas o Workbook, os templates ARM e o exportador da versão atual. Para usar um JSON antigo já revisado com o exportador atual, recupere o arquivo original no histórico do Git e informe-o em `-TemplatePath`.
 - **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele monta um rascunho de plano de verificação por frente (ação, link do Microsoft Learn, onde confirmar, colunas de responsável e status) com um caminho de trabalho em dez etapas pela severidade nativa (alertas, caminhos de ataque, Defender High → Low, rede, acesso privilegiado, configuração, Policy, Advisor, governança, lacunas) e resume as evidências, inclusive alertas, caminhos de ataque e as amostras de identidade, sem nota de risco própria (a prioridade fica com os responsáveis), para revisão humana.

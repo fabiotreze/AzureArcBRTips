@@ -80,7 +80,8 @@ function Get-FixtureBaseline([datetime]$Now, [timespan]$Period, [datetime[]]$Eve
   $end = $Now - $Period; $start = $end.AddDays(-30)
   $historical = @($Events | Where-Object { $_ -ge $start -and $_ -lt $end } | Sort-Object)
   $days = @($historical | ForEach-Object { [math]::Floor(($_ - $start).TotalDays) } | Sort-Object -Unique).Count
-  @{ Days = $days; Sufficient = ($days -ge 27 -and $historical[0] -lt $start.AddDays(1)) }
+  $startsAtBeginning = ($historical.Count -gt 0 -and $historical[0] -lt $start.AddDays(1))
+  @{ Days = $days; Sufficient = ($days -ge 27 -and $startsAtBeginning) }
 }
 function Get-NewestVersioned([string]$Dir, [string]$Pattern) {
   @(Get-ChildItem -LiteralPath $Dir -File | ForEach-Object {
