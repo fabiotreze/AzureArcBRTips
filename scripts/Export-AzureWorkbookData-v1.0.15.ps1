@@ -323,8 +323,8 @@ $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> approved SHA-256), including prior releases for ZIP compatibility.
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json' = @('7044aa13c9d5ac8635c2681a86a84fe929c15a950079ad204c4c28d21a63567e')
-    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json' = @('2221fb4db38dd3837ea511196d9f7fb5a750897c652c5136ff998045401730b4')
+    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json' = @('66740afe2712b359af1e54a92dde3d73191fd6c452bebed0cfd0c32e97c7164d')
+    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json' = @('e1000616196c31e5f6a1f13106a81f67765fbbd39cb7ebced1194d943cb07aa5')
     'azure-security-posture-and-exposure-workbook-v1.0.14-compact-en-us.json' = @('44e683f011388cbf7fd72303a6d711a30998f0c9116292c4058c0914a417b9a2')
     'azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json' = @('4a37abfef9e6b0c4f9f82ed852a3d9c7cc83928af58620b38592a9c685db1940')
     'azure-security-posture-and-exposure-workbook-v1.0.13-compact-en-us.json' = @('50b206721922ee6995625ae2342660750c1a2e55a0ddbaedf9ce14e440f196ab')
@@ -2050,16 +2050,19 @@ function Write-WbRerunFile($Model, $Entries, $Run) {
     $plan = Get-WbRerunPlan $Model $Entries
     $cmd = Format-WbRerunCommand $plan $Run
     $lines = New-WbList
-    $lines.Add('# PT-BR: reexecute somente as unidades incompletas desta coleta (error-throttled, error-service, error-timeout, partial) com o mesmo escopo, periodo, idioma e opcoes. Ficam de fora blocked-scope-widening e os estados nao aplicaveis (not-applicable-*). Partial por tabela ausente nao entra: reexecutar nao muda o resultado. Somente leitura; sem segredos.')
-    $lines.Add('# EN-US: re-run only the incomplete units of this run (error-throttled, error-service, error-timeout, partial) with the same scope, period, language and options. blocked-scope-widening and not-applicable-* states are excluded. A partial caused only by tables not present in the workspace is excluded: re-running does not change the result. Read-only; no secrets.')
-    if ($plan.MissingTables.Count) { $lines.Add('# Partial por tabela ausente (fora) / Partial, tables not present (excluded): ' + (@($plan.MissingTables) -join ', ')) }
+    $lines.Add('# PT-BR: reexecute somente as unidades incompletas desta coleta (error-throttled, error-service, error-timeout, partial) com o mesmo escopo, periodo, idioma e opcoes. Ficam de fora blocked-scope-widening e os estados nao aplicaveis (not-applicable-*). Partial por tabela nao encontrada ou inacessivel nao gera unidade elegivel: confira acesso e ingestao antes de decidir se reexecutar. Somente leitura; sem segredos.')
+    $lines.Add('# EN-US: re-run only the incomplete units of this run (error-throttled, error-service, error-timeout, partial) with the same scope, period, language and options. blocked-scope-widening and not-applicable-* states are excluded. A partial caused only by tables not found or inaccessible in the workspace is not eligible: check access and ingestion before deciding whether to rerun. Read-only; no secrets.')
+    if ($plan.MissingTables.Count) { $lines.Add('# Partial por tabela nao encontrada ou inacessivel (fora) / Partial, tables not found or inaccessible (excluded): ' + (@($plan.MissingTables) -join ', ')) }
     if ($cmd) {
         $lines.Add('# Unidades / Units: ' + ((@($plan.Units) | ForEach-Object { '{0} ({1})' -f $_, $plan.Reasons[$_] }) -join ', '))
         if ($plan.Support.Count) { $lines.Add('# Incluidas para selecao ou total / Included for selection or total: ' + (@($plan.Support) -join ', ')) }
         if ($plan.Params.Count) { $lines.Add('# Parametros com falha (sempre executados) / Failed parameters (always run): ' + (@($plan.Params) -join ', ')) }
         $lines.Add($cmd)
     }
-    else { $lines.Add('# Nenhuma unidade incompleta nesta coleta. / No incomplete units in this run.') }
+    else {
+        if ($plan.MissingTables.Count) { $lines.Add('# Nenhuma unidade elegivel para reexecucao nesta coleta. / No eligible units to rerun in this run.') }
+        else { $lines.Add('# Nenhuma unidade incompleta nesta coleta. / No incomplete units in this run.') }
+    }
     $text = ($lines -join "`n") + "`n"
     [System.IO.File]::WriteAllText((Join-Path $script:Cfg.OutDir 'rerun-incompletos.txt'), $text, [System.Text.UTF8Encoding]::new($false))
     $script:RerunInfo = @{ Text = $text; Command = $cmd; Plan = $plan }
@@ -3212,7 +3215,12 @@ function Invoke-WbSelfTest([string]$TplPath) {
     Check ((@($rpm.Units) -join ',') -ceq 'la0,la1' -and (@($rpm.MissingTables) -join ',') -ceq 'soc_health') 'rerun-incompletos leaves out a partial whose only cause is a table not present in the workspace'
     $rfm = Write-WbRerunFile $model $rrm $runOpts
     $script:RerunInfo = $null
-    Check ($rfm.Text.Contains('Partial por tabela ausente nao entra: reexecutar nao muda o resultado.') -and $rfm.Text.Contains('re-running does not change the result') -and $rfm.Text.Contains('(excluded): soc_health') -and $rfm.Command -notmatch "'soc_health'") 'rerun-incompletos.txt says (PT and EN) that missing-table partials are left out and lists them'
+    Check ($rfm.Text.Contains('tables not found or inaccessible (excluded): soc_health') -and $rfm.Text.Contains('tabela nao encontrada ou inacessivel (fora)') -and $rfm.Command -notmatch "'soc_health'") 'rerun-incompletos.txt says missing/inaccessible sources are excluded and not in the rerun command'
+    $onlyMissing = New-WbList
+    $onlyMissing.Add([ordered]@{ id = 'U913'; name = 'soc_health_only'; kind = 'Logs'; variant = $null; state = 'partial'; reason = $lf.Reason; sourceTruncated = $lf.SourceTruncated; notes = @() })
+    $onlyMissingRfm = Write-WbRerunFile $model $onlyMissing $runOpts
+    $script:RerunInfo = $null
+    Check ($onlyMissingRfm.Text.Contains('Nenhuma unidade elegivel para reexecucao nesta coleta.') -and $onlyMissingRfm.Text.Contains('No eligible units to rerun in this run.') -and -not $onlyMissingRfm.Command) 'rerun-incompletos.txt reports no eligible rerun when all partial units are missing/inaccessible sources'
     $zipDir = Assert-WbOutputDirectory (Join-Path $outDir 'zip-test')
     $script:Cfg.Zip = $true
     $script:Cfg.SampleRows = 0
