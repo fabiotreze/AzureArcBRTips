@@ -96,6 +96,7 @@ Connect-AzAccount -Tenant '<tenant-id>'
 
 - **Expected:** `SelfTest: 180 passed, 0 failed.` `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. Inspect `Origem_Execucao` for partial or sampled results and `Origem_Escopo` for collection options. Use `rerun-incompletos.txt` only when generated; it lists eligible units. Selections for inherited roles, PIM and identity can be supplied with `-Override` or sampled with `-SelectionVariants 1–5`; variants do not represent every selectable scope.
 - **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Full`.
+- **Previous releases:** `main` carries only the current Workbook, ARM templates, and exporter. To use an older reviewed JSON with the current exporter, recover the original file from Git history and pass it with `-TemplatePath`.
 - **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it builds a draft verification plan by team (action, Microsoft Learn link, where to confirm, owner and status columns) with a work path in ten steps by native severity (alerts, attack paths, Defender High → Low, network, privileged access, configuration, Policy, Advisor, governance, gaps) and summarizes the evidence, including alerts, attack paths and the identity samples, without its own risk score (priority stays with the owners), for human review.
 
 ## Preview features
