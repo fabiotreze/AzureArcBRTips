@@ -8,7 +8,8 @@
   workbook unchanged and stays below 2,000,000 bytes; no UTF-8 BOM; one version in the file names, both guide
   headers, the CHANGELOG top heading, the template contentVersion and the in-workbook version; the SHA-256 of
   each compact workbook is in the exporter allowlist; the Deploy to Azure buttons point to the template of the
-  guide language. Console output uses ASCII markers only.
+  guide language; query structure and scope agree across languages, and baseline/source states have regressions.
+  Console output uses ASCII markers only.
 .EXAMPLE
   pwsh -NoProfile -File .\scripts\Test-PosturePackage.Tests.ps1
 #>
@@ -40,6 +41,46 @@ function Get-WorkbookItems($Items) {
     $item
     if ($item['type'] -eq 12 -and $item['content']) { Get-WorkbookItems $item['content']['items'] }
   }
+}
+function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
+  foreach ($item in $Items) {
+    $name = "$Parent/$($item['name'])"
+    $c = $item['content']
+    if (-not $c) { continue }
+    if ($c['query'] -or $item['type'] -eq 10) { New-WorkbookQuerySignature $name $c $item }
+    foreach ($p in $c['parameters']) {
+      if ($p['query']) { New-WorkbookQuerySignature "$name/$($p['name'])" $p $item }
+    }
+    if ($item['type'] -eq 12) { Get-WorkbookQuerySignatures $c['items'] $name }
+  }
+}
+function New-WorkbookQuerySignature([string]$Name, $Content, $Item) {
+  # Mask localized quoted text and comments, but leave verbatim strings (e.g. regexes) intact.
+  $quoted = @'
+@(?:'(?:''|[^'])*'|"(?:""|[^"])*")|'(?:''|\\.|[^'\\])*'|"(?:""|\\.|[^"\\])*"|//[^\r\n]*
+'@
+  $query = [regex]::Replace([string]$Content['query'], $quoted, { param($m)
+    if ($m.Value.StartsWith('//')) { return '' }
+    if ($m.Value.StartsWith('@')) { return $m.Value }
+    return '<literal>'
+  })
+  $scope = @('queryType','resourceType','crossComponentResources','timeContextFromParameter','timeContext',
+    'url','path','httpMethod','body','resourceIds','resourceParameter','metricScope','metrics' |
+    ForEach-Object { [ordered]@{ field = $_; value = $Content[$_] } }) | ConvertTo-Json -Compress -Depth 20
+  $gates = @($Item['conditionalVisibility']) + @($Item['conditionalVisibilities'])
+  $conditions = @(foreach ($gate in $gates) {
+    if (-not $gate) { continue }
+    $value = $gate['value']
+    if ($gate['parameterName'] -ceq 'Sel_privsub' -and $value -cin @('Management group or root', 'Management group ou raiz')) { $value = '<group-or-root>' }
+    [ordered]@{ parameter = $gate['parameterName']; comparison = $gate['comparison']; value = $value }
+  }) | ConvertTo-Json -Compress -Depth 10
+  [pscustomobject]@{ Name = $Name; Signature = ($query -replace '\s+', ' ').Trim() + "`n" + $scope + "`n" + $conditions }
+}
+function Get-FixtureBaseline([datetime]$Now, [timespan]$Period, [datetime[]]$Events) {
+  $end = $Now - $Period; $start = $end.AddDays(-30)
+  $historical = @($Events | Where-Object { $_ -ge $start -and $_ -lt $end } | Sort-Object)
+  $days = @($historical | ForEach-Object { [math]::Floor(($_ - $start).TotalDays) } | Sort-Object -Unique).Count
+  @{ Days = $days; Sufficient = ($days -ge 27 -and $historical[0] -lt $start.AddDays(1)) }
 }
 function Get-NewestVersioned([string]$Dir, [string]$Pattern) {
   @(Get-ChildItem -LiteralPath $Dir -File | ForEach-Object {
@@ -75,6 +116,7 @@ Assert-True ($heading.Success -and $heading.Groups[1].Value -eq $version) "CHANG
 
 $bomFiles = @($changelogPath)
 if ($exporter) { $bomFiles += $exporter.Path }
+$querySignatures = @{}
 
 foreach ($language in $guides.Keys) {
   $wbName = "azure-security-posture-and-exposure-workbook-v$version-compact-$language.json"
@@ -108,6 +150,48 @@ foreach ($language in $guides.Keys) {
   Assert-True ($badge -and [string]$badge['value'] -ceq $version) "$language in-workbook version (VersaoWorkbook) is $version" $(if ($badge) { [string]$badge['value'] })
   Assert-True ($history -and [string]$history['value'] -match "^VERS(?:ION|\u00c3O) $([regex]::Escape($version))\b") "$language in-workbook history (ChangeLog) starts with VERSION/VERSAO $version"
 
+  $items = @(Get-WorkbookItems $workbook['items'])
+  $querySignatures[$language] = @(Get-WorkbookQuerySignatures $workbook['items'])
+  $evidenceNames = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
+  $withoutId = @(foreach ($name in $evidenceNames) {
+    $item = $items | Where-Object { $_['name'] -ceq $name } | Select-Object -First 1
+    if (-not $item -or $item['content']['query'] -cnotmatch '\|\s*project\s+[^|]+\bSubscriptionId=tostring\(subscriptionId\)') { $name }
+  })
+  Assert-True ($withoutId.Count -eq 0) "$language all nine Plan evidence queries expose SubscriptionId" ($withoutId -join ', ')
+  $byName = @{}; foreach ($item in $items) { if ($item['name']) { $byName[$item['name']] = $item['content'] } }
+  Assert-True ($byName['dados_defender']['query'] -cmatch '\|\s*project\s+IdItem,\s*AssessmentKey,' -and $byName['d5']['query'] -cmatch '\bAlertId=tostring\(id\)' -and $byName['apid']['query'] -cmatch '\bAttackPathId=tostring\(id\)') "$language detail grids project native evidence keys"
+  $queryPanels = @($items | Where-Object { $_['type'] -eq 3 -and $_['content']['queryType'] -in @(0, 1) })
+  $withoutOpen = @($queryPanels | Where-Object { $_['content']['showAnalytics'] -ne $true } | ForEach-Object { $_['name'] })
+  Assert-True ($queryPanels.Count -gt 0 -and $withoutOpen.Count -eq 0) "$language all Logs/ARG panels enable the native query action" ($withoutOpen -join ', ')
+  $parentLabel = if ($language -ceq 'en-us') { 'Parent processes' } else { 'Processos pai' }
+  $encLabels = @($byName['exe_enc']['gridSettings']['labelSettings'] | Where-Object { $_['columnId'] -ceq 'Pais' })
+  Assert-True ($encLabels.Count -eq 1 -and $encLabels[0]['label'] -ceq $parentLabel) "$language encoded PowerShell panel labels parent processes, not geography"
+  $shellQuery = $byName['exe_shell']['query']
+  Assert-True ($shellQuery -cmatch 'let fimBase = agora - janela;\s*let inicioBase = fimBase - base;' -and
+    $shellQuery -cmatch 'TimeGenerated >= inicioBase and TimeGenerated < fimBase' -and
+    $shellQuery -cmatch 'Intervalo24h=bin_at\(TimeGenerated, 1d, inicioBase\)\s*\|\s*summarize [^\r\n]*DiasComProcessos=count\(\)' -and
+    $shellQuery -cmatch 'historico = eventos \| where TimeGenerated < fimBase' -and
+    $shellQuery -cmatch '(?m)^\| where TimeGenerated >= fimBase$' -and
+    $shellQuery -cmatch 'DiasComProcessos = coalesce\(DiasComProcessos, 0\)' -and
+    $shellQuery -cmatch 'BaseSuficiente = DiasComProcessos > 0 and PrimeiroProcesso < inicioBase \+ 1d and DiasComProcessos >= diasBase \* 0\.9' -and
+    $shellQuery -cmatch 'Historico = case\(coalesce\(VistoAntes, false\), [^,]+, not\(BaseSuficiente\),') "$language shell classification uses exact aligned buckets, not localized labels or future events"
+  $requiredTables = @{ wid1 = 'AADRiskyServicePrincipals'; wid2 = 'AADServicePrincipalRiskEvents'; ado1 = 'AzureDevOpsAuditing'; dv3 = 'AADServicePrincipalSignInLogs'; app_secret = 'AuditLogs' }
+  foreach ($name in $requiredTables.Keys) {
+    $source = $requiredTables[$name]
+    Assert-True ($byName[$name]['query'] -cmatch "^$source\b" -and $byName[$name]['noDataMessage'] -clike "*$source*") "$language $name does not substitute empty rows for an unavailable source"
+  }
+  $nows = $items | Where-Object { $_['name'] -ceq 'nows_signins_and_risk' } | Select-Object -First 1
+  Assert-True ($nows['conditionalVisibility']['parameterName'] -ceq 'Workspace' -and
+    $nows['conditionalVisibility']['comparison'] -ceq 'isEqualTo' -and $nows['conditionalVisibility']['value'] -ceq '' -and
+    $byName['sig1']['query'].StartsWith('union isfuzzy=true (SigninLogs') -and
+    $byName['act1']['query'] -cmatch 'union isfuzzy=true \(AzureActivity') "$language sign-in panels distinguish no workspace and missing sources from a valid empty result"
+  $promptName = if ($language -ceq 'en-us') { 'COPILOT-PROMPT.md' } else { 'COPILOT-PROMPT.pt-BR.md' }
+  $prompt = Get-LfText (Join-Path $projectDir $promptName)
+  $route = [regex]::Match($prompt, '(?m)^ {3}6 [^\r\n]+').Value
+  $missingTeams = @('Security', 'Platform', 'AI and data', 'Data', 'Applications' | Where-Object { $route -cnotmatch "(?<![A-Za-z])$([regex]::Escape($_))(?![A-Za-z])" })
+  $flag = if ($language -ceq 'en-us') { 'Yes' } else { 'Sim' }
+  Assert-True ($missingTeams.Count -eq 0 -and $byName['kvap']['query'] -cmatch "'$flag',''" -and $prompt -cmatch '\bYes\b' -and $prompt -cmatch '\bSim\b') "$language prompt routes all configuration teams to step 6 and handles the localized Key Vault flags" ($missingTeams -join ', ')
+
   $sha = Get-Sha256Hex ([Text.Encoding]::UTF8.GetBytes($wbText))
   Assert-True ($allowlist.ContainsKey($wbName) -and $allowlist[$wbName] -ccontains $sha) "$language compact workbook SHA-256 is in the exporter allowlist" $sha
 
@@ -126,6 +210,29 @@ foreach ($language in $guides.Keys) {
     })
   Assert-True ($badButtons.Count -eq 0) "$($guides[$language]) Deploy buttons are URL-encoded raw URLs of existing files" ($badButtons -join ', ')
   Assert-True ($targets -ccontains ($rawBase + "templates/$tplName")) "$($guides[$language]) Deploy button points to $tplName"
+}
+
+$enSignatures = @($querySignatures['en-us']); $ptSignatures = @($querySignatures['pt-br'])
+$differences = @(Compare-Object $enSignatures $ptSignatures -Property Name, Signature -CaseSensitive)
+Assert-True ($enSignatures.Count -gt 0 -and $enSignatures.Count -eq $ptSignatures.Count -and $differences.Count -eq 0) `
+  "EN and PT share the structure, scope and visibility of $($enSignatures.Count) query and metric definitions" (($differences.Name | Sort-Object -Unique) -join ', ')
+
+$now = [datetime]::new(2026, 12, 23, 18, 30, 0, [DateTimeKind]::Utc)
+foreach ($period in @([timespan]::FromDays(1), [timespan]::FromDays(7))) {
+  $end = $now - $period; $start = $end.AddDays(-30)
+  $complete = @(0..29 | ForEach-Object { $start.AddDays($_) }) + @($end.AddSeconds(-1), $end, $end.AddSeconds(1))
+  $gaps = @(0..25 | ForEach-Object { $start.AddDays($_) })
+  $minimum = @(0..26 | ForEach-Object { $start.AddDays($_) })
+  $late = @(1..29 | ForEach-Object { $start.AddDays($_) })
+  $fullResult = Get-FixtureBaseline $now $period $complete
+  $gapResult = Get-FixtureBaseline $now $period $gaps
+  $minimumResult = Get-FixtureBaseline $now $period $minimum
+  $lateResult = Get-FixtureBaseline $now $period $late
+  $noResult = Get-FixtureBaseline $now $period @($end, $end.AddSeconds(1))
+  Assert-True ($fullResult.Days -eq 30 -and $fullResult.Sufficient -and
+    $gapResult.Days -eq 26 -and -not $gapResult.Sufficient -and $minimumResult.Days -eq 27 -and $minimumResult.Sufficient -and
+    $lateResult.Days -eq 29 -and -not $lateResult.Sufficient -and $noResult.Days -eq 0 -and -not $noResult.Sufficient) `
+    "synthetic 30-day baseline handles boundaries, gaps, late telemetry, and absent telemetry at period $period"
 }
 
 foreach ($file in $bomFiles | Select-Object -Unique) {
