@@ -4,13 +4,13 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 1.0.14** · **EN-US** · read-only queries
+**Current version: 1.0.15** · **EN-US** · read-only queries
 
-[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
+[Changelog](CHANGELOG.md) · [Workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json) · [Copilot prompt](COPILOT-PROMPT.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.14-en-us-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.15-en-us-azuredeploy.json)
 
-[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.14-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
+[ARM template (EN-US)](../../templates/azure-security-posture-and-exposure-v1.0.15-en-us-azuredeploy.json) · [Annex (unchanged since 1.0.8)](REFERENCES-v1.0.8.md)
 
 Azure Monitor workbook with predefined read-only queries over the selected subscriptions and, optionally, one Log Analytics workspace. It shows posture and exposure evidence to confirm at each source; it does not compute risk, rank findings or certify compliance.
 
@@ -55,17 +55,20 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ## Deployment and import
 
-- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.14.0); it does not depend on another edition.
-- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
+- **Deploy to Azure** (button above): creates a saved workbook resource in the chosen resource group from the EN-US template only (`contentVersion` 1.0.15.0); it does not depend on another edition.
+- **Import without saving:** **Monitor** → **Workbooks** → **New** → **Advanced Editor** (`</>`), keep **Gallery Template**, paste the [workbook JSON](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json) → **Apply**. Closing without saving keeps the use read-only.
 
 <a name="how-to-interpret-the-results"></a>
 
 ## Interpretation
 
-- **Missing data does not prove missing exposure.** Empty, denied, blocked or partial is a coverage gap; a table missing from the workspace means a connector or solution not enabled, not a zero.
+- **Inspect a query:** use the panel's native analytics action for Logs or Resource Graph when the portal renders it. If the action is unavailable, inspect the query in the workbook editor without saving, then use the same scope and time window at the source. Defender XDR Timeline is a separate view: correlate by device and UTC time; a workbook count is not an event-by-event match.
+- **Missing data does not prove missing exposure.** Distinguish empty, denied, blocked and partial. A missing workspace table is not a zero; verify configuration, ingestion and access before attributing a cause.
+- **Logs coverage:** without a workspace the affected panels are not queried. A required Entra or Azure DevOps table that cannot be read is reported as a query error, not as zero events. Multi-source sign-in and IP detail panels can return partial results; check query warnings. The Key Vault diagnostic destination is the configured ARM destination, not evidence that Logs was queried.
+- **Workloads › Services and shell:** *Period* limits recent events; *Baseline* ends where that period starts. Coverage counts 24-hour intervals with at least one process event, not continuous collection. An unobserved pair is not labeled new if the baseline is insufficient. The encoded PowerShell count is grouped by `DeviceId`; compare **Runs** with `Execucoes` in Logs for the same workspace and time range.
 - **Icons** (text always beside): green = matches the ideal, orange = differs, blue = information, red = error or failure reported by the source, grey = no data or not visible. Native severity: Critical/High red, Medium orange, Low blue. Inventory, cost and volume bars are blue.
 - **Inherited access (Identity › Privileges):** Resource Graph grids list assignments at the subscription and below. Select a subscription (▸) to read, through the Azure API, every assignment at or above it: direct, management group (inherited) or Root (/) (inherited; not the tenant root group). The inherited grid names every role from the role definitions visible in the subscription (built-in and custom). *Created by* is the actor, not the principal. Configured assignments, not effective access (group membership, deny assignments and conditions are not evaluated).
-- **PIM and per-identity view (Identity › Governance):** select a subscription (▸) for the PIM eligible and active assignments at or above it (Assigned = permanent; Activated = through PIM, with an end date), and a principal (▸) for every assignment that applies to it, including inherited and via group, with role names. Billing (EA/MCA) roles and reservation roles assigned outside the subscriptions are not Azure RBAC assignments on subscriptions and do not appear.
+- **PIM and per-identity view (Identity › Governance):** select a subscription (▸) for eligible and active assignments at or above it. `Assigned` can expire; `Activated` is a PIM activation ([Azure Authorization API example](https://learn.microsoft.com/rest/api/authorization/role-assignment-schedule-instances/list-for-scope)). Check dates and scope. Select a principal (▸) to check applicable assignments, including inherited and via group. Billing (EA/MCA) and reservation roles outside the subscriptions do not appear.
 - **Each source has its own signal** (Defender severity, Advisor impact, Policy state); do not add them up. Configuration is not effective reach.
 - **Scenario A/B/C** describes which Defender data exists (A = Defender CSPM and Defender for Servers; B = some paid plan; C = Foundational CSPM only); it is not a grade.
 - **Snapshot:** Resource Graph keeps about 14 days of changes; without `AzureActivity`, workspace panels show **Not verified**.
@@ -77,22 +80,22 @@ Missing permission shows up as empty, denied or partial, not as "no findings". Q
 
 ## Optional steps (local files)
 
-**Export → prepare Excel → summary in Copilot.** One collection per run (`manifest.json` records scope, UTC time and query states). Run from a clone with LF line endings: the exporter checks the SHA-256 of the workbook JSON.
+**Portal → ZIP → Excel.** The portal displays individual panels. The ZIP records the actual collection; the Excel file is a subset: Plan evidence, nine supplementary grids, execution, summary and scope. Workspace Logs do not inherit the subscription filter. The exporter checks the workbook SHA-256; use LF line endings.
 
 ```powershell
 Connect-AzAccount -Tenant '<tenant-id>'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -SelfTest -Language en-us
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -SelfTest -Language en-us
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Execute -Full -Zip -IncludeOnDemand -Language en-us `
   -TenantId '<tenant-id>' -ManagementGroupId '<management-group-id>' `
   -SubscriptionId '<subscription-id-1>','<subscription-id-2>' `
   -WorkspaceResourceId '<workspace-resource-id>' -Period 7d `
   -OutputDirectory '<new-private-folder>'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ValidateOnly -ZipPath '<new-private-folder>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ZipPath '<new-private-folder>/workbook-export.zip'
 ```
 
-- **Expected:** `SelfTest: 175 passed, 0 failed.`; `Final ZIP (private): …`; for `error-*` or `partial` units run `rerun-incompletos.txt`; `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP: the sources Origem_Execucao, Origem_Evidencias and Origem_Resumo, plus `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados`, `Origem_KVAccessPolicies` (run scope with subscription name = ID, alerts, attack paths with entry point and target, identity grids with Variante and Selecao, Key Vault access policies). Grids that depend on a selection (inherited assignments, PIM, per-identity view) are exported with `-SelectionVariants 1–5` (first rows of the source) or `-Override '{"Sel_pnf":"<principal-id>"}'`; requests stay on the approved subscriptions.
-- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Full`.
+- **Expected:** `SelfTest: 180 passed, 0 failed.` `-PrepareExcel` writes `workbook-export-origens.xlsx` next to the ZIP. Inspect `Origem_Execucao` for partial or sampled results and `Origem_Escopo` for collection options. Use `rerun-incompletos.txt` only when generated; it lists eligible units. Selections for inherited roles, PIM and identity can be supplied with `-Override` or sampled with `-SelectionVariants 1–5`; variants do not represent every selectable scope.
+- **Options:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; see `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Full`.
 - **Copilot in Excel** (optional, separate use of AI, approved account only): paste the [prompt](COPILOT-PROMPT.md); it builds a draft verification plan by team (action, Microsoft Learn link, where to confirm, owner and status columns) with a work path in ten steps by native severity (alerts, attack paths, Defender High → Low, network, privileged access, configuration, Policy, Advisor, governance, gaps) and summarizes the evidence, including alerts, attack paths and the identity samples, without its own risk score (priority stays with the owners), for human review.
 
 ## Preview features
@@ -126,7 +129,7 @@ Preview features can change or be withdrawn; the workbook marks them “Preview 
 
 ## Limits
 
-- Grids show up to 1,000 rows; the exporter with `-Full` reads every row (paging of the API grids not exercised beyond 115 assignments). Ordering is not prioritizing.
+- Where applicable, `-Full` removes the terminal `take 1000` and follows available API continuation. It does not remove other query or service limits; a partial result remains incomplete. Equal counts do not prove complete coverage. Ordering is not prioritizing.
 - Resource Graph accepts 1,000 subscriptions per query; some ARM panels read only the first page.
 - The template is below 2,000,000 bytes and the 1.0.11 templates deployed; the exact service limit is not documented, so larger future templates can be rejected.
 
