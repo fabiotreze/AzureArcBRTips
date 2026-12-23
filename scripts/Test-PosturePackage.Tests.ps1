@@ -93,10 +93,13 @@ $workbooks = @(Get-NewestVersioned (Join-Path $root 'workbooks') $wbPattern)
 if ($workbooks.Count -eq 0) { Write-Host 'FAIL no versioned Posture compact workbook found in workbooks/'; Write-Host '0 passed, 1 failed.'; exit 1 }
 $version = $workbooks[0].Version.ToString()
 Write-Host "Posture version from file names: $version"
-$older = @($workbooks | Where-Object { $_.Version.ToString() -ne $version } | ForEach-Object Name)
-if ($older) { Write-Host "WARN older versioned workbook files still present: $($older -join ', ')" }
 
-$exporter = (Get-NewestVersioned (Join-Path $root 'scripts') '^Export-AzureWorkbookData-v(\d+\.\d+\.\d+)\.ps1$') | Select-Object -First 1
+$deployments = @(Get-NewestVersioned (Join-Path $root 'templates') '^azure-security-posture-and-exposure-v(\d+\.\d+\.\d+)-(?:en-us|pt-br)-azuredeploy\.json$')
+$exporters = @(Get-NewestVersioned (Join-Path $root 'scripts') '^Export-AzureWorkbookData-v(\d+\.\d+\.\d+)\.ps1$')
+$older = @(($workbooks + $deployments + $exporters) | Where-Object { $_.Version.ToString() -ne $version } | ForEach-Object Name)
+Assert-True ($older.Count -eq 0) 'only the current Posture release is shipped' ($older -join ', ')
+
+$exporter = $exporters | Select-Object -First 1
 Assert-True ($null -ne $exporter) 'exporter script found in scripts/'
 $exporterText = if ($exporter) { [IO.File]::ReadAllText($exporter.Path, $utf8) } else { '' }
 if ($exporter) {
