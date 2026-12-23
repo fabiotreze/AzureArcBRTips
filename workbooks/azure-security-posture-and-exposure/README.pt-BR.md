@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.14** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.15** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.14-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.15-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.14-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.15-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor com consultas predefinidas somente leitura sobre as assinaturas selecionadas e, opcionalmente, um workspace do Log Analytics. Mostra evidências de postura e exposição para confirmar em cada fonte; não calcula risco, não ordena achados e não certifica conformidade.
 
@@ -55,17 +55,20 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Implantação e importação
 
-- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.14.0); não depende de outra edição.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Deploy to Azure** (botão acima): cria um recurso de workbook salvo no grupo de recursos escolhido somente com o template PT-BR (`contentVersion` 1.0.15.0); não depende de outra edição.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
 ## Interpretação
 
-- **Ausência de dados não prova ausência de exposição.** Vazio, negado, bloqueado ou parcial é lacuna de cobertura; tabela ausente no workspace indica conector ou solução não habilitado, não zero.
+- **Inspecionar uma consulta:** use a opção nativa do painel para Logs ou Resource Graph quando o portal a exibir. Se a ação não aparecer, confira a consulta no editor do workbook sem salvar e use o mesmo escopo e janela na origem. A Timeline do Defender XDR é uma visão separada: correlacione por dispositivo e horário UTC; a contagem do workbook não corresponde evento a evento.
+- **Ausência de dados não prova ausência de exposição.** Diferencie vazio, negado, bloqueado e parcial. Tabela ausente no workspace não é zero; confira configuração, ingestão e acesso antes de atribuir uma causa.
+- **Cobertura de Logs:** sem workspace, os painéis dependentes não são consultados. Uma tabela obrigatória do Entra ou Azure DevOps que não possa ser lida gera erro de consulta, não zero eventos. Os painéis de entradas e detalhe por IP com várias fontes podem retornar resultados parciais; confira os avisos da consulta. O destino de diagnóstico do Key Vault é a configuração lida via ARM, não evidência de que os Logs foram consultados.
+- **Cargas de trabalho › Serviços e shell:** *Período* limita os eventos recentes; a *Linha de base* termina onde começa esse período. A cobertura conta intervalos de 24 horas com pelo menos um evento de processo, não comprova coleta contínua. Um par não observado não é classificado como novo se a linha de base for insuficiente. A contagem de PowerShell codificado é agrupada por `DeviceId`; compare **Execuções** com `Execucoes` no Logs para o mesmo workspace e intervalo.
 - **Ícones** (sempre com o texto ao lado): verde = igual ao ideal, laranja = diferente, azul = informação, vermelho = erro ou falha informado pela fonte, cinza = sem dados ou não visível. Severidade nativa: Critical/High vermelho, Medium laranja, Low azul. Barras de inventário, custo e volume são azuis.
 - **Acesso herdado (Identidade › Privilégios):** as grades do Resource Graph listam atribuições na assinatura e abaixo. Clique na célula ▸ de uma assinatura para ler, pela API do Azure, todas as atribuições nela e acima dela: direta, grupo de gerenciamento (herdada) ou Raiz (/) (herdada; não é o grupo raiz do locatário). A grade de herdadas nomeia todas as funções pelas definições de função visíveis na assinatura (nativas e personalizadas). *Criado por* é o ator, não o principal. São atribuições configuradas, não acesso efetivo (associação a grupos, atribuições de negação e condições não são avaliadas).
-- **PIM e visão por identidade (Identidade › Governança):** clique em uma assinatura (▸) para ver as atribuições PIM elegíveis e ativas nela e acima (Assigned = permanente; Activated = por PIM, com data de fim), e em um principal (▸) para ver todas as atribuições que valem para ele, inclusive herdadas e via grupo, com o nome da função. Funções de cobrança (EA/MCA) e de reserva atribuídas fora das assinaturas não são atribuições de RBAC do Azure nas assinaturas e não aparecem.
+- **PIM e visão por identidade (Identidade › Governança):** selecione uma assinatura (▸) para ver as atribuições elegíveis e ativas nela e acima. `Assigned` pode expirar; `Activated` é uma ativação pelo PIM ([exemplo da API Azure Authorization](https://learn.microsoft.com/rest/api/authorization/role-assignment-schedule-instances/list-for-scope)). Confira datas e escopo. Selecione um principal (▸) para conferir suas atribuições, inclusive herdadas e via grupo. Funções de cobrança (EA/MCA) e de reserva fora das assinaturas não aparecem.
 - **Cada fonte tem o próprio sinal** (severidade do Defender, impacto do Advisor, estado do Policy); não some. Configuração não é alcance efetivo.
 - **Cenário A/B/C** descreve que dados do Defender existem (A = Defender CSPM e Defender for Servers; B = algum plano pago; C = só Foundational CSPM); não é nota.
 - **Retrato:** o Resource Graph guarda cerca de 14 dias de mudanças; sem `AzureActivity`, os painéis do workspace mostram **Não verificado**.
@@ -77,22 +80,22 @@ Falta de permissão aparece como vazio, negado ou parcial, não como "sem achado
 
 ## Etapas opcionais (arquivos locais)
 
-**Exportar → preparar o Excel → resumo no Copilot.** Uma coleta por execução (o `manifest.json` registra escopo, horário UTC e estados). Use um clone com fim de linha LF: o exportador confere o SHA-256 do JSON do workbook.
+**Portal → ZIP → Excel.** O portal exibe painéis individuais. O ZIP registra a coleta efetiva; o Excel é um recorte: evidências de Plano, nove grades complementares, execução, resumo e escopo. Os Logs do workspace não herdam o filtro das assinaturas. O exportador confere o SHA-256 do workbook; use fim de linha LF.
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
-- **Esperado:** `SelfTest: 175 passed, 0 failed.`; `Final ZIP (private): …`; para unidades `error-*` ou `partial`, execute o `rerun-incompletos.txt`; o `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP: as origens Origem_Execucao, Origem_Evidencias e Origem_Resumo, mais `Origem_Escopo`, `Origem_Alertas`, `Origem_AttackPaths`, `Origem_Herdadas`, `Origem_PIM_Elegiveis`, `Origem_PIM_Ativas`, `Origem_Identidade`, `Origem_Autoatribuicoes`, `Origem_PlanoDados`, `Origem_KVAccessPolicies` (escopo da coleta com nome = ID da assinatura, alertas, caminhos de ataque com ponto de entrada e alvo, grades de identidade com Variante e Selecao, access policies do Key Vault). As grades que dependem de seleção (atribuições herdadas, PIM, visão por identidade) são exportadas com `-SelectionVariants 1–5` (primeiras linhas da origem) ou `-Override '{"Sel_pnf":"<id-do-principal>"}'`; as leituras ficam nas assinaturas aprovadas.
-- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.14.ps1 -Full`.
+- **Esperado:** `SelfTest: 180 passed, 0 failed.` O `-PrepareExcel` grava `workbook-export-origens.xlsx` ao lado do ZIP. Confira `Origem_Execucao` para dados parciais ou amostrados e `Origem_Escopo` para as opções da coleta. Use `rerun-incompletos.txt` somente quando gerado; ele lista as unidades elegíveis. Para herdadas, PIM e identidade, informe a seleção em `-Override` ou use `-SelectionVariants 1–5` para uma amostra; variantes não representam todo o escopo selecionável.
+- **Opções:** `-SelectionVariants 0–5`, `-Include`/`-Kind`, `-MaxRequests`, `-Release`/`-TemplatePath`, `-ExcelPath`; veja `Get-Help ./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Full`.
 - **Copilot no Excel** (opcional, uso separado de IA, só com conta aprovada): cole o [prompt](COPILOT-PROMPT.pt-BR.md); ele monta um rascunho de plano de verificação por frente (ação, link do Microsoft Learn, onde confirmar, colunas de responsável e status) com um caminho de trabalho em dez etapas pela severidade nativa (alertas, caminhos de ataque, Defender High → Low, rede, acesso privilegiado, configuração, Policy, Advisor, governança, lacunas) e resume as evidências, inclusive alertas, caminhos de ataque e as amostras de identidade, sem nota de risco própria (a prioridade fica com os responsáveis), para revisão humana.
 
 ## Recursos em preview
@@ -126,7 +129,7 @@ Recursos em preview podem mudar ou ser retirados; o workbook os marca com “Pre
 
 ## Limites
 
-- As grades mostram até 1.000 linhas; o exportador com `-Full` lê todas (paginação das grades de API não exercitada além de 115 atribuições). Ordenar não é priorizar.
+- Quando aplicável, `-Full` remove o `take 1000` final e segue as continuações disponíveis na API. Outros limites da consulta ou do serviço permanecem; resultados parciais são incompletos. Contagens iguais não comprovam cobertura completa. Ordenar não é priorizar.
 - O Resource Graph aceita 1.000 assinaturas por consulta; alguns painéis ARM leem só a primeira página.
 - O template fica abaixo de 2.000.000 bytes e os templates 1.0.11 foram implantados; o limite exato do serviço não é documentado, então templates futuros maiores podem ser rejeitados.
 
