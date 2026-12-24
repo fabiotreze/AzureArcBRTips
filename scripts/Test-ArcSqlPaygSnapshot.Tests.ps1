@@ -86,7 +86,7 @@ $rowsMinus = @($rows | Where-Object { $_.MachineName -ne 'std' })
 Assert-Equal (@(Compare-Snapshots -BeforeRows $snapBefore -AfterRows $rowsMinus | Where-Object Change -eq 'Removed').Count) 1 'removed host detected'
 
 $planned = @([pscustomobject]@{ MachineName = 'direct' }, [pscustomobject]@{ MachineName = 'std' }, [pscustomobject]@{ MachineName = 'paid2016' }, [pscustomobject]@{ MachineName = 'ghost' })
-$v = @(Get-PlannedVerdicts -Planned $planned -BeforeRows $snapBefore -AfterRows $rows)
+$v = @(Get-PlannedVerdicts -Planned $planned -AfterRows $rows)
 Assert-Equal ($v | Where-Object Planned -eq 'direct').Verdict 'CONVERTED' 'planned converted'
 Assert-Equal ($v | Where-Object Planned -eq 'std').Verdict 'NOT_CONVERTED' 'planned not converted'
 Assert-Equal ($v | Where-Object Planned -eq 'ghost').Verdict 'NOT_FOUND_AFTER' 'planned not found'
