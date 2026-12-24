@@ -214,7 +214,7 @@ function Invoke-SnapshotMain {
   $null = New-Item -ItemType Directory -Force -Path $OutDir
   $safe = ($Label -replace '[^A-Za-z0-9._-]', '_')
   $file = Join-Path $OutDir ("snapshot_{0}_{1}.csv" -f $safe, $stamp.ToString('yyyyMMdd_HHmmss'))
-  $records | Export-Csv -Path $file -NoTypeInformation -Encoding utf8NoBOM
+  $records | Export-Csv -Path $file -Encoding utf8NoBOM
 
   Write-Host "Snapshot: $file"
   Write-Host "Hosts with SQL instances: $($records.Count)"

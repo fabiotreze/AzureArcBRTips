@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.6.3** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.8.0** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
 [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
@@ -66,8 +66,8 @@ az deployment group create --resource-group <resource-group> --template-file tem
 | Host | Estimativa |
 |---|---|
 | Qualquer | Mínimo 4; valores desconhecidos preservados |
-| VM ou formato desconhecido, Standard | Até 24 até o SQL Server 2022, 32 no 2025 ([capacidade computacional do mecanismo](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server), não é teto de cobrança) |
-| Físico | Todos os núcleos físicos (Learn: host sem VMs é cobrado por todos eles na maior edição; verificado em 2026-11-13) |
+| Standard (VM, físico ou formato desconhecido) | Até 24 até o SQL Server 2022, 32 no 2025 ([capacidade computacional do mecanismo](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server); [cobrança no Learn](https://learn.microsoft.com/pt-br/sql/sql-server/azure-arc/manage-license-billing) cita 24 núcleos virtuais ou físicos; verificado em 2026-12-23) |
+| Físico, demais edições | Todos os núcleos físicos (Learn: host sem VMs é cobrado por todos eles na maior edição; verificado em 2026-11-13) |
 | Só edições gratuitas | 0 |
 
 - Status ausente ou `AwaitingConnection` exige validação e não é achado de desconexão. Dias em um estado do Arc não são o intervalo de cobrança ([FAQ de cobrança](https://learn.microsoft.com/sql/sql-server/azure-arc/faq#pay-as-you-go-billing)).

@@ -67,7 +67,7 @@ function Compare-Snapshots {
 }
 
 function Get-PlannedVerdicts {
-  param($Planned, $BeforeRows, $AfterRows)
+  param($Planned, $AfterRows)
   $byId = @{}; $byName = @{}
   foreach ($r in $AfterRows) {
     $byId[[string]$r.HostId] = $r
@@ -117,14 +117,14 @@ function Invoke-CompareMain {
   $null = New-Item -ItemType Directory -Force -Path $OutDir
   $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd_HHmmss')
   $out = Join-Path $OutDir "compare_$stamp.csv"
-  $changes | Export-Csv -Path $out -NoTypeInformation -Encoding utf8NoBOM
+  $changes | Export-Csv -Path $out -Encoding utf8NoBOM
   Write-Host "`nChanges CSV: $out"
 
   if ($PlannedHostsCsv) {
     $planned = @(Import-Csv -Path $PlannedHostsCsv -Encoding utf8)
-    $verdicts = @(Get-PlannedVerdicts -Planned $planned -BeforeRows $beforeRows -AfterRows $afterRows)
+    $verdicts = @(Get-PlannedVerdicts -Planned $planned -AfterRows $afterRows)
     $vout = Join-Path $OutDir "planned_$stamp.csv"
-    $verdicts | Export-Csv -Path $vout -NoTypeInformation -Encoding utf8NoBOM
+    $verdicts | Export-Csv -Path $vout -Encoding utf8NoBOM
     Write-Host "`nPlanned hosts ($($verdicts.Count)):"
     $verdicts | Group-Object Verdict | Sort-Object Name | ForEach-Object { Write-Host ("  {0,-26} {1}" -f $_.Name, $_.Count) }
     Write-Host "Planned verdicts CSV: $vout"

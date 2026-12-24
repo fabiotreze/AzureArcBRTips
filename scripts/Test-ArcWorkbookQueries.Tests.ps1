@@ -487,7 +487,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
   $ptTemplate = Get-Content -LiteralPath $ptTemplatePath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
   $ptRaw = [IO.File]::ReadAllText($ptPath)
   if ($ptTemplate.contentVersion -ne $template.contentVersion -or
-      $ptTemplate.resources[0].properties.serializedData -cne $ptRaw) {
+      $ptTemplate.resources[0].properties.serializedData.Replace("`r`n", "`n") -cne $ptRaw.Replace("`r`n", "`n")) {
     throw "Portuguese template must embed its own workbook JSON at the same candidate version: $project"
   }
   foreach ($edition in @(@{ Lang = 'EN'; Raw = $raw }, @{ Lang = 'PT'; Raw = $ptRaw })) {
@@ -703,7 +703,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       throw 'Reconciliation orphan and Linux extension coverage regressed, or the removed stale-inventory check returned.'
     }
     foreach ($query in $queries) {
-      if ($query.content.queryType -ne 1 -or $query.content.gridSettings.rowLimit -ne 1000) {
+      if ($query.content.queryType -ne 1 -or $query.content.gridSettings.rowLimit -ne 10000) {
         throw 'Reconciliation must use read-only ARG queries and explicit grid limits.'
       }
     }

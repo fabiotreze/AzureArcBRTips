@@ -86,7 +86,7 @@ $rowsMinus = @($rows | Where-Object { $_.MachineName -ne 'std' })
 Assert-Equal (@(Compare-Snapshots -BeforeRows $snapBefore -AfterRows $rowsMinus | Where-Object Change -eq 'Removed').Count) 1 'removed host detected'
 
 $planned = @([pscustomobject]@{ MachineName = 'direct' }, [pscustomobject]@{ MachineName = 'std' }, [pscustomobject]@{ MachineName = 'paid2016' }, [pscustomobject]@{ MachineName = 'ghost' })
-$v = @(Get-PlannedVerdicts -Planned $planned -BeforeRows $snapBefore -AfterRows $rows)
+$v = @(Get-PlannedVerdicts -Planned $planned -AfterRows $rows)
 Assert-Equal ($v | Where-Object Planned -eq 'direct').Verdict 'CONVERTED' 'planned converted'
 Assert-Equal ($v | Where-Object Planned -eq 'std').Verdict 'NOT_CONVERTED' 'planned not converted'
 Assert-Equal ($v | Where-Object Planned -eq 'ghost').Verdict 'NOT_FOUND_AFTER' 'planned not found'
@@ -94,7 +94,7 @@ Assert-Equal ($v | Where-Object Planned -eq 'ghost').Verdict 'NOT_FOUND_AFTER' '
 # CSV round trip keeps UTF-8 and values.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("arcpayg_" + [guid]::NewGuid().ToString('N') + '.csv')
 try {
-  $rows | Export-Csv -Path $tmp -NoTypeInformation -Encoding utf8NoBOM
+  $rows | Export-Csv -Path $tmp -Encoding utf8NoBOM
   $back = @(Import-Csv -Path $tmp -Encoding utf8)
   Assert-Equal $back.Count 7 'csv round trip rows'
   Assert-Equal (@([IO.File]::ReadAllBytes($tmp) | Select-Object -First 3) -join ',') (@(0x22, 0x53, 0x6e) -join ',') 'csv has no BOM'

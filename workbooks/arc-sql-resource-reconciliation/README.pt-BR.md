@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança). Os achados são candidatos a investigação: confirme os relacionamentos com leituras diretas nos provedores de recursos antes de concluir. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
 
-**Versão atual: 1.3.3** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; servidores SQL e licenças não são alterados.
+**Versão atual: 1.3.4** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; servidores SQL e licenças não são alterados.
 
 [Changelog](CHANGELOG.md) · [JSON do workbook](../arc-sql-resource-reconciliation-workbook-pt-br.json)
 
@@ -59,7 +59,7 @@ flowchart TD
 | Relacionamentos | Banco/AG para instância | Instância pai ausente, sem contêiner ou em máquina ausente (candidato a órfão transitivo) |
 | Relacionamentos | Extensão para máquina | Máquina Arc pai ausente do ARG |
 | Relacionamentos | Host dos bancos | Conexão do host não confirmada (status ausente e `AwaitingConnection` são achados distintos), ou extensão SQL ausente ou fora de Succeeded |
-| Conectividade | Status da instância | Fora de Connected em máquina Arc existente (horário do inventário só como contexto) |
+| Conectividade | Status da instância | Instância ou sua máquina Arc fora de Connected (horário do inventário só como contexto) |
 | Conectividade | Instância sem extensão | A máquina Arc existente não tem extensão SQL |
 | Conectividade | Saúde da extensão | Provisionamento, mensagem de saúde, status de upload ou último upload fora da [definição da Microsoft](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) (verificado em 2026-11-13); status de plugin não é julgado |
 | FCI | Projeções | Metadados incompletos, instância referenciada ausente (`sqlInstanceId`), projeção consolidada ausente ou resumo divergente (heurística) |
