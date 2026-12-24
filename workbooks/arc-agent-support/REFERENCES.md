@@ -1,0 +1,14 @@
+# References and examples — Azure Arc Connected Machine Agent Versions (5.4.4)
+
+Static material; opening this annex does not run queries. One row per rule the workbook checks. The excerpt is quoted verbatim from the cited Microsoft Learn page in English, even in this Portuguese edition, because translating it would no longer be a verifiable quote; follow the link to read it in your preferred language. "No clean quote found" means the page supports the rule's general topic but has no single sentence that states it directly — read the full page before relying on the rule. Sources checked on 2026-12-24; re-verify periodically, since Learn pages change.
+
+| Rule | Microsoft Learn source | Supporting excerpt (verbatim, English) |
+|---|---|---|
+| The release notes page lists each agent version by release month (headings, not a sentence) | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | *No clean quote found* |
+| Microsoft recommends staying on the most recent agent version | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | "Microsoft recommends staying up to date with the latest agent version whenever possible." |
+| Only agent versions released within the last year are officially supported | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | "Only Connected Machine agent versions released within the last year are officially supported by the product group." |
+| The final agent version compatible with a deprecated OS stays serviced for 12 months after its release | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/prerequisites#azure-connected-machine-agent-os-support-and-deprecation) | "Microsoft continues to support and service the final compatible agent version for 12 months after the final agent release." |
+| Automatic upgrade requires agent 1.67 or later | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | "Azure Connected Machine agent version 1.67 or later is required." |
+| Automatic upgrades roll out in batches during off-peak hours | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | "Upgrades roll out in batches across regions and initiate during off-peak hours to help maintain stability and minimize disruption." |
+| The agent communicates outbound to Azure over TCP port 443 | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/network-requirements) | "The Azure Connected Machine agent for Linux and Windows securely communicates outbound to Azure Arc over TCP port 443." |
+| *.his.arc.azure.com must always be reachable for metadata and hybrid identity services | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/network-requirements) | "Metadata and hybrid identity services." |

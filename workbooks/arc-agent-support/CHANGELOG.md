@@ -1,5 +1,12 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.4 — 2026-12-24
+
+- **References:** new standalone annex (`REFERENCES.md` / `REFERENCES.pt-BR.md`), one row per rule the workbook checks, with the Microsoft Learn source and a verbatim supporting excerpt; entries without a single clean supporting sentence say so explicitly instead of paraphrasing. No query change. Checked 2026-12-24.
+- **CI:** `Test-WorkbookStandard.Tests.ps1` now requires every CHANGELOG entry (current and historical) to carry Portuguese text, with a documented, closed allowlist (`WorkbookStandard.Allowlist.json`) for entries that predate the bilingual convention; no new entry may be added to that list.
+- **Português:** **Referências:** novo anexo independente (`REFERENCES.md` / `REFERENCES.pt-BR.md`), uma linha por regra verificada pelo workbook, com a fonte do Microsoft Learn e um trecho de apoio literal; entradas sem uma frase única de apoio dizem isso explicitamente, em vez de parafrasear. Sem mudança de consulta. Verificado em 2026-12-24.
+- **CI:** `Test-WorkbookStandard.Tests.ps1` agora exige que toda entrada do CHANGELOG (atual e histórica) tenha texto em português, com uma lista de exceção documentada e fechada (`WorkbookStandard.Allowlist.json`) para entradas anteriores ao padrão bilíngue; nenhuma entrada nova pode entrar nessa lista.
+
 ## 5.4.3 — 2026-12-21
 
 - **Layout:** the *Distribution charts* switch moved from the global filter row into **1-2 Overview** (the only tab it affects; default Off), leaving six global controls. Hidden text, footer and download parameters of the other language were removed from each edition; the visible content, filters, `SelectedTab` navigation, queries and icons are unchanged. Published on 2026-12-21: both editions were deployed from their own public Deploy to Azure buttons and the workbook resources were present; navigation was spot-checked separately in a lab (not exhaustive).

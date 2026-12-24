@@ -4,9 +4,9 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 5.4.3** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
+**Current version: 5.4.4** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
 
-[Changelog](CHANGELOG.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
+[Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Farc-agent-support-azuredeploy.json)
 
