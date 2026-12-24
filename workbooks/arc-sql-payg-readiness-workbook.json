@@ -495,6 +495,60 @@
             ]
           },
           {
+            "id": "t-os-support",
+            "version": "KqlParameterItem/1.0",
+            "name": "T_os_support",
+            "type": 1,
+            "isHiddenWhenLocked": true,
+            "criteriaData": [
+              {
+                "criteriaContext": {
+                  "leftOperand": "Language",
+                  "operator": "==",
+                  "rightValType": "static",
+                  "rightVal": "PT",
+                  "resultValType": "static",
+                  "resultVal": "Windows anterior ao Server 2016 com SQL Server"
+                }
+              },
+              {
+                "criteriaContext": {
+                  "operator": "Default",
+                  "rightValType": "static",
+                  "resultValType": "static",
+                  "resultVal": "Windows earlier than Server 2016 with SQL Server"
+                }
+              }
+            ]
+          },
+          {
+            "id": "t-agent-window",
+            "version": "KqlParameterItem/1.0",
+            "name": "T_agent_window",
+            "type": 1,
+            "isHiddenWhenLocked": true,
+            "criteriaData": [
+              {
+                "criteriaContext": {
+                  "leftOperand": "Language",
+                  "operator": "==",
+                  "rightValType": "static",
+                  "rightVal": "PT",
+                  "resultValType": "static",
+                  "resultVal": "Agente Arc fora da janela de suporte de 12 meses"
+                }
+              },
+              {
+                "criteriaContext": {
+                  "operator": "Default",
+                  "rightValType": "static",
+                  "resultValType": "static",
+                  "resultVal": "Arc agent outside the 12-month support window"
+                }
+              }
+            ]
+          },
+          {
             "id": "t-recurring-payg-consent",
             "version": "KqlParameterItem/1.0",
             "name": "T_recurring_payg_consent",
@@ -1898,7 +1952,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Prerequisite checks based on Microsoft Learn (auto-deploy tags, extension, ESU, connectivity, CSP consent, SQLServerLicense, pCore) and recent PAYG changes."
+              "json": "Prerequisite checks based on Microsoft Learn (auto-deploy tags, extension, ESU, connectivity, OS and agent support, CSP consent, SQLServerLicense, pCore) and recent PAYG changes."
             },
             "name": "validation-intro-en",
             "conditionalVisibility": {
@@ -2188,6 +2242,120 @@
               }
             },
             "name": "connectivity_risk"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend HostId=tolower(tostring(properties.containerResourceId))\n| where HostId contains '/providers/microsoft.hybridcompute/machines/'\n| summarize SqlInstances=count() by HostId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend HostId=tolower(id), OsType=tostring(properties.osType), OsVersion=tostring(properties.osVersion), OsSku=tostring(properties.osSku), AgentVersion=tostring(properties.agentVersion), ArcStatus=tostring(properties.status)\n    | project HostId, MachineName=name, OsType, OsVersion, OsSku, AgentVersion, ArcStatus, ResourceGroup=resourceGroup, SubscriptionId=subscriptionId\n) on HostId\n| where OsType =~ 'windows'\n| extend OsMajor=toint(split(OsVersion,'.')[0])\n| where OsMajor < 10\n| extend Interpretation = iff('{Language}'=='PT', 'Windows anterior ao Windows Server 2016 não é compatível com o SQL Server habilitado pelo Azure Arc (TLS mínimo exigido): atualize o SO', 'Windows earlier than Windows Server 2016 is unsupported for SQL Server enabled by Azure Arc (minimum TLS required): upgrade the OS')\n| project MachineName, OsSku, OsVersion, AgentVersion, ArcStatus, SqlInstances, Interpretation, ResourceGroup, SubscriptionId\n| order by MachineName asc\n",
+              "size": 0,
+              "title": "{T_os_support}",
+              "noDataMessage": "{T_NoRows}",
+              "showExportToExcel": true,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "gridSettings": {
+                "rowLimit": 10000,
+                "filter": true,
+                "formatters": [
+                  {
+                    "columnMatch": "ArcStatus",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Connected",
+                          "representation": "success",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Disconnected",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Expired",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "name": "os_support"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend HostId=tolower(tostring(properties.containerResourceId))\n| where HostId contains '/providers/microsoft.hybridcompute/machines/'\n| summarize SqlInstances=count() by HostId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend HostId=tolower(id), OsVersion=tostring(properties.osVersion), OsSku=tostring(properties.osSku), AgentVersion=tostring(properties.agentVersion), ArcStatus=tostring(properties.status)\n    | project HostId, MachineName=name, OsVersion, OsSku, AgentVersion, ArcStatus, ResourceGroup=resourceGroup, SubscriptionId=subscriptionId\n) on HostId\n| extend AgentMajor=toint(split(AgentVersion,'.')[0]), AgentMinor=toint(split(AgentVersion,'.')[1])\n| join kind=leftouter (\n    datatable(AgentMinor:int, Released:datetime) [\n        41, datetime(2024-05-01), 42, datetime(2024-05-01), 43, datetime(2024-06-01), 44, datetime(2024-07-01), 45, datetime(2024-08-01), 46, datetime(2024-09-01), 47, datetime(2024-10-01),\n        48, datetime(2025-01-01), 49, datetime(2025-02-01), 50, datetime(2025-03-01), 51, datetime(2025-04-01), 52, datetime(2025-05-01), 53, datetime(2025-06-01), 54, datetime(2025-07-01), 55, datetime(2025-08-01), 56, datetime(2025-09-01), 57, datetime(2025-10-01), 58, datetime(2025-11-01), 59, datetime(2025-12-01),\n        60, datetime(2026-01-01), 61, datetime(2026-02-01), 62, datetime(2026-03-01), 63, datetime(2026-04-01), 64, datetime(2026-05-01), 65, datetime(2026-06-01), 66, datetime(2026-07-01), 67, datetime(2026-08-01), 68, datetime(2026-09-01), 69, datetime(2026-10-01), 70, datetime(2026-11-01), 71, datetime(2026-12-01)\n    ]\n) on AgentMinor\n| extend WindowStart=startofmonth(ago(365d))\n| extend Window = case(\n    isempty(AgentVersion) or isnull(AgentMinor), 'Unknown',\n    AgentMajor == 1 and AgentMinor > 71, 'Within',\n    AgentMajor < 1 or (AgentMajor == 1 and isnull(Released)), 'Out',\n    Released < WindowStart, 'Out',\n    Released == WindowStart, 'Boundary',\n    'Within')\n| where Window != 'Within'\n| extend Interpretation = case(\n    Window == 'Out', iff('{Language}'=='PT', 'Agente lançado há mais de 12 meses: fora da janela de suporte. Atualize o agente (exceção: última versão compatível com o SO, suportada por 12 meses após o último lançamento)', 'Agent released more than 12 months ago: outside the support window. Update the agent (exception: final version compatible with the OS, serviced for 12 months after the last release)'),\n    Window == 'Boundary', iff('{Language}'=='PT', 'Agente no limite da janela de 12 meses: confirme a data exata do lançamento nas notas de versão', 'Agent at the edge of the 12-month window: confirm the exact release date in the release notes'),\n    iff('{Language}'=='PT', 'Versão do agente não reportada: confirme o agente no servidor', 'Agent version not reported: check the agent on the server'))\n| project MachineName, AgentVersion, Released, Window, ArcStatus, OsSku, SqlInstances, Interpretation, ResourceGroup, SubscriptionId\n| order by Window asc, MachineName asc\n",
+              "size": 0,
+              "title": "{T_agent_window}",
+              "noDataMessage": "{T_NoRows}",
+              "showExportToExcel": true,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "gridSettings": {
+                "rowLimit": 10000,
+                "filter": true,
+                "formatters": [
+                  {
+                    "columnMatch": "ArcStatus",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Connected",
+                          "representation": "success",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Disconnected",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Expired",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "name": "agent_window"
           },
           {
             "type": 3,
@@ -2562,7 +2730,7 @@
           {
             "type": 1,
             "content": {
-              "json": "### Version history (last 5)\n| Version | Date | Change |\n|---|---|---|\n| 2.8.1 | 2026-12-23 | Text alignment with Learn: Standard physical cap wording, ESU VM ID guidance rewritten with source (same vs. changed resource ID, 45-day certificate expiry) and source of the 32-core limit. |\n| 2.8.0 | 2026-12-23 | Local candidate: Summary adds Connected-only, Enterprise, Standard cores and 2-core packs; Learn connectivity and billing checks added; VM detection aligned with the Learn query. |\n| 2.7.0 | 2026-12-23 | Local candidate: Standard on a physical host capped at 24 cores in the estimate (Learn); core metric labels clarified. |\n| 2.6.3 | 2026-12-21 | Local candidate: opposite-edition hidden text and footer removed; filters, tabs and queries unchanged. |\n| 2.6.2 | 2026-12-20 | Local candidate: tabs update the section directly; portal retest pending. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-payg-readiness/CHANGELOG.md)."
+              "json": "### Version history (last 5)\n| Version | Date | Change |\n|---|---|---|\n| 2.9.0 | 2026-12-24 | Local candidate: Validations adds Windows earlier than Server 2016 with SQL Server (Learn: TLS minimum) and Arc agent released more than 12 months ago (release-month table, boundary month flagged to verify). |\n| 2.8.1 | 2026-12-23 | Text alignment with Learn: Standard physical cap wording, ESU VM ID guidance rewritten with source (same vs. changed resource ID, 45-day certificate expiry) and source of the 32-core limit. |\n| 2.8.0 | 2026-12-23 | Local candidate: Summary adds Connected-only, Enterprise, Standard cores and 2-core packs; Learn connectivity and billing checks added; VM detection aligned with the Learn query. |\n| 2.7.0 | 2026-12-23 | Local candidate: Standard on a physical host capped at 24 cores in the estimate (Learn); core metric labels clarified. |\n| 2.6.3 | 2026-12-21 | Local candidate: opposite-edition hidden text and footer removed; filters, tabs and queries unchanged. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-payg-readiness/CHANGELOG.md)."
             },
             "name": "history-en",
             "conditionalVisibility": {
