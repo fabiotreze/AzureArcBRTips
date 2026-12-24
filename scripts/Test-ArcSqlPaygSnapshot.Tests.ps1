@@ -94,7 +94,7 @@ Assert-Equal ($v | Where-Object Planned -eq 'ghost').Verdict 'NOT_FOUND_AFTER' '
 # CSV round trip keeps UTF-8 and values.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("arcpayg_" + [guid]::NewGuid().ToString('N') + '.csv')
 try {
-  $rows | Export-Csv -Path $tmp -NoTypeInformation -Encoding utf8NoBOM
+  $rows | Export-Csv -Path $tmp -Encoding utf8NoBOM
   $back = @(Import-Csv -Path $tmp -Encoding utf8)
   Assert-Equal $back.Count 7 'csv round trip rows'
   Assert-Equal (@([IO.File]::ReadAllBytes($tmp) | Select-Object -First 3) -join ',') (@(0x22, 0x53, 0x6e) -join ',') 'csv has no BOM'
