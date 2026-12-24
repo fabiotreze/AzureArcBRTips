@@ -174,11 +174,24 @@ foreach ($language in $guides.Keys) {
   Assert-True ($shellQuery -cmatch 'let fimBase = agora - janela;\s*let inicioBase = fimBase - base;' -and
     $shellQuery -cmatch 'TimeGenerated >= inicioBase and TimeGenerated < fimBase' -and
     $shellQuery -cmatch 'Intervalo24h=bin_at\(TimeGenerated, 1d, inicioBase\)\s*\|\s*summarize [^\r\n]*DiasComProcessos=count\(\)' -and
-    $shellQuery -cmatch 'historico = eventos \| where TimeGenerated < fimBase' -and
-    $shellQuery -cmatch '(?m)^\| where TimeGenerated >= fimBase$' -and
+    $shellQuery -cmatch 'Execucoes=countif\(TimeGenerated >= fimBase\), EventosBase=countif\(TimeGenerated < fimBase\)' -and
+    $shellQuery -cmatch 'Primeiro=minif\(TimeGenerated, TimeGenerated >= fimBase\), Ultimo=maxif\(TimeGenerated, TimeGenerated >= fimBase\), Contas=make_set_if\(Conta, TimeGenerated >= fimBase, 5\)' -and
+    $shellQuery -cmatch '(?m)^\| where Execucoes > 0\r?\n\| extend VistoAntes=EventosBase > 0$' -and
     $shellQuery -cmatch 'DiasComProcessos = coalesce\(DiasComProcessos, 0\)' -and
     $shellQuery -cmatch 'BaseSuficiente = DiasComProcessos > 0 and PrimeiroProcesso < inicioBase \+ 1d and DiasComProcessos >= diasBase \* 0\.9' -and
     $shellQuery -cmatch 'Historico = case\(coalesce\(VistoAntes, false\), [^,]+, not\(BaseSuficiente\),') "$language shell classification uses exact aligned buckets, not localized labels or future events"
+  $overviewQuery = $byName['visao_kpi_trafego']['query']
+  Assert-True ($overviewQuery -cmatch 'distinct DeviceId;' -and
+    $overviewQuery -cmatch 'summarize Sucesso=countif\(ActionType == ''ConnectionSuccess''\) by DeviceId' -and
+    $overviewQuery -cmatch 'ServidoresObservados=count\(\), ComSaida=countif\(Sucesso > 0\), SemSucesso=countif\(Sucesso == 0\)' -and
+    $overviewQuery -cnotmatch 'join|dcount|make_set') "$language traffic KPI counts observed devices without unused per-device details"
+  $mitreQuery = $byName['m8_2_mitre_rec']['query']
+  Assert-True ($mitreQuery -cmatch "where tostring\(properties.metadata.severity\) =~ 'High' \| extend Recomendacao" -and
+    $mitreQuery -cmatch "where tostring\(properties.metadata.severity\) =~ 'Medium' \| extend Recomendacao" -and
+    $mitreQuery -cmatch "where tostring\(properties.metadata.severity\) !~ 'High' and tostring\(properties.metadata.severity\) !~ 'Medium' \| extend Recomendacao" -and
+    $mitreQuery -cmatch '\| take 600' -and $mitreQuery -cmatch '\| take 250' -and $mitreQuery -cmatch '\| take 150') "$language MITRE severity filtering precedes aggregation and retains branch limits"
+  Assert-True ($byName['soc_rep']['query'] -cmatch 'arg_max\(TimeGenerated, Entities, AlertName, AlertSeverity, Status\) by TenantId, SystemAlertId' -and
+    $byName['exe_enc']['query'] -cmatch 'order by Execucoes desc, Servidor asc, DeviceId asc') "$language repeated alerts retain required fields and encoded PowerShell uses stable tie-breakers"
   $requiredTables = @{ wid1 = 'AADRiskyServicePrincipals'; wid2 = 'AADServicePrincipalRiskEvents'; ado1 = 'AzureDevOpsAuditing'; dv3 = 'AADServicePrincipalSignInLogs'; app_secret = 'AuditLogs' }
   foreach ($name in $requiredTables.Keys) {
     $source = $requiredTables[$name]
