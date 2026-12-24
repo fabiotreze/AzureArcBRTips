@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md)
 
-**Current version: 2.8.1** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
+**Current version: 2.9.0** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
 
 [Changelog](CHANGELOG.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -36,7 +36,7 @@ How ready **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go 
 | Inventory | Per-host evidence, search, export |
 | Architecture and cores | VM versus physical, cores, pCore, unlimited virtualization |
 | SQL on Azure VMs | `Microsoft.SqlVirtualMachine` (not Arc): PAYG, AHUB and DR by edition |
-| Validations | ESU, CSP consent, connectivity, pCore, tags, extension, PAYG change history |
+| Validations | ESU, CSP consent, connectivity, OS and agent support, pCore, tags, extension, PAYG change history |
 | References | Execution path, sources, last five versions |
 
 ## Requirements and permissions
