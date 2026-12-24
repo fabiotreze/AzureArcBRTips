@@ -60,6 +60,7 @@ $allow = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WorkbookStandard.All
 $allowedPalettes = @{}
 foreach ($entry in $allow.palettes) { $allowedPalettes["$($entry.project)|$($entry.item)|$($entry.column)|$($entry.palette)"] = $true }
 $bilingualAllowed = @($allow.bilingualLabels)
+$changelogExceptions = @($allow.changelogBilingualExceptions)
 
 function Get-Items($Items, [object[]]$Conditions = @(), [bool]$Top = $true) {
   foreach ($item in $Items) {
@@ -240,6 +241,21 @@ function Test-Docs([string]$Folder, [string]$Name, [string]$Version) {
   Assert-True ($lines[0] -ceq "# Changelog $emDash $Name") "$Folder/CHANGELOG.md: H1 is '# Changelog - $Name' (em dash)" $lines[0]
   $top = @($lines | Select-Object -First 8 | Where-Object { $_ -like '## *' }) | Select-Object -First 1
   Assert-True ([string]$top -cmatch "^## $([regex]::Escape($Version)) $emDash \d{4}-\d{2}-\d{2}$") "$Folder/CHANGELOG.md: top heading is '## $Version - YYYY-MM-DD' within 8 lines" ([string]$top)
+  Test-ChangelogBilingual $Folder $changelog
+}
+
+function Test-ChangelogBilingual([string]$Folder, [string]$ChangelogPath) {
+  $text = Get-LfText $ChangelogPath
+  $sections = [regex]::Split($text, '(?m)^## ') | Select-Object -Skip 1
+  $missing = @()
+  foreach ($section in $sections) {
+    $version = ($section -split '\s', 2)[0]
+    if (-not $section.Contains((U 'Portugu\u00eas'))) {
+      $isException = @($changelogExceptions | Where-Object { $_.project -eq $Folder -and $_.version -eq $version }).Count -gt 0
+      if (-not $isException) { $missing += "$Folder $version" }
+    }
+  }
+  Assert-True ($missing.Count -eq 0) "$Folder/CHANGELOG.md: every non-grandfathered entry has Portuguese text" (($missing | Select-Object -First 5) -join '; ')
 }
 
 # ---------- Arc workbooks (independent workbook and template per edition) ----------

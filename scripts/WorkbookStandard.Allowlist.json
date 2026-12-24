@@ -448,5 +448,136 @@
   ],
   "bilingualLabels": [
     "Language / Idioma"
+  ],
+  "changelogBilingualExceptionsNote": "Versions below predate the mandatory bilingual CHANGELOG convention (introduced around 5.1.0 / 2.6.3 / 1.3.0) or already carry Portuguese text inline without the '**Português:**' marker the newer entries use. They are historical record and are intentionally not rewritten. Any new CHANGELOG entry must have both languages; this list must not grow.",
+  "changelogBilingualExceptions": [
+    {
+      "project": "arc-sql-payg-readiness",
+      "version": "2.2.3"
+    },
+    {
+      "project": "arc-sql-payg-readiness",
+      "version": "2.2.2"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "5.0.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.9.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.8.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.7.1"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.7.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.9"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.8"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.7"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.6"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.5"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.4"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.3"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.6.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.5.1"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.5.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.4.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.3.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.2.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.1.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "4.0.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.9.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.8.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.7.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.6.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.5.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.4.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.3.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.2.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.1.0"
+    },
+    {
+      "project": "arc-agent-support",
+      "version": "3.0.0"
+    }
   ]
 }

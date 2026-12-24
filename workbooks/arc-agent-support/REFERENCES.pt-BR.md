@@ -1,0 +1,14 @@
+# Referências e exemplos — Azure Arc Connected Machine Agent Versions (5.4.4)
+
+Material estático; abrir este anexo não executa consultas. Uma linha por regra verificada pelo workbook. O trecho é citado literalmente da página do Microsoft Learn em inglês, mesmo nesta edição em português, porque traduzi-lo deixaria de ser uma citação verificável; siga o link para ler no idioma de sua preferência. "Nenhuma citação exata encontrada" significa que a página sustenta o tema geral da regra, mas não tem uma frase única que a declare diretamente — leia a página completa antes de confiar na regra. Fontes verificadas em 2026-12-24; reverifique periodicamente, pois páginas do Learn mudam.
+
+| Regra | Fonte Microsoft Learn | Trecho de apoio (literal, em inglês) |
+|---|---|---|
+| A página de notas de versão lista cada versão do agente por mês de lançamento (títulos, não uma frase) | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | *Nenhuma citação exata encontrada* |
+| A Microsoft recomenda manter a versão mais recente do agente | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | "Microsoft recommends staying up to date with the latest agent version whenever possible." |
+| Só são oficialmente suportadas as versões do agente lançadas no último ano | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) | "Only Connected Machine agent versions released within the last year are officially supported by the product group." |
+| A última versão do agente compatível com um SO depreciado continua com serviço por 12 meses após seu lançamento | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/prerequisites#azure-connected-machine-agent-os-support-and-deprecation) | "Microsoft continues to support and service the final compatible agent version for 12 months after the final agent release." |
+| A atualização automática exige agente 1.67 ou posterior | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | "Azure Connected Machine agent version 1.67 or later is required." |
+| As atualizações automáticas são distribuídas em lotes em horários de baixo uso | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | "Upgrades roll out in batches across regions and initiate during off-peak hours to help maintain stability and minimize disruption." |
+| O agente se comunica para fora, com o Azure, pela porta TCP 443 | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/network-requirements) | "The Azure Connected Machine agent for Linux and Windows securely communicates outbound to Azure Arc over TCP port 443." |
+| *.his.arc.azure.com precisa estar sempre acessível para metadados e serviços de identidade híbrida | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/network-requirements) | "Metadata and hybrid identity services." |
