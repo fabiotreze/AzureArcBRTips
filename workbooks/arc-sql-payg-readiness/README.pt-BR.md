@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.8.1** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.9.0** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
 [Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
@@ -36,7 +36,7 @@ O quanto as **instâncias do SQL Server habilitadas pelo Azure Arc** estão pron
 | Inventário | Evidências por host, busca, exportação |
 | Arquitetura e núcleos | VM x físico, núcleos, pCore, virtualização ilimitada |
 | SQL em VMs do Azure | `Microsoft.SqlVirtualMachine` (não Arc): PAYG, AHUB e DR por edição |
-| Validações | ESU, consentimento CSP, conectividade, pCore, tags, extensão, histórico de mudanças PAYG |
+| Validações | ESU, consentimento CSP, conectividade, SO e suporte do agente, pCore, tags, extensão, histórico de mudanças PAYG |
 | Referências | Roteiro de execução, fontes, cinco últimas versões |
 
 ## Requisitos e permissões
