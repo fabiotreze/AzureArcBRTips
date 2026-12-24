@@ -194,7 +194,7 @@
                 "criteriaContext": {
                   "operator": "Default",
                   "resultValType": "static",
-                  "resultVal": "SQL instance status other than Connected on an existing Arc machine"
+                  "resultVal": "SQL instance or Arc machine status other than Connected"
                 }
               }
             ]
@@ -469,7 +469,7 @@
     {
       "type": 1,
       "content": {
-        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.3 · read-only queries · scope: {Subscription:label} · permissions: Reader"
+        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.4 · read-only queries · scope: {Subscription:label} · permissions: Reader"
       },
       "name": "header-EN",
       "conditionalVisibility": {
@@ -979,7 +979,7 @@
           {
             "type": 1,
             "content": {
-              "json": "SQL instances with a status other than Connected, instances whose host has no SQL extension, and SQL extensions with health or upload problems. Connection mode is not judged."
+              "json": "SQL instances with a status other than Connected or on an Arc machine not Connected, instances whose host has no SQL extension, and SQL extensions with health or upload problems. Connection mode is not judged."
             },
             "name": "connectivity-note-EN",
             "conditionalVisibility": {
@@ -1011,7 +1011,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend containerId=tolower(tostring(properties.containerResourceId))\n| where containerId !contains '/providers/microsoft.compute/virtualmachines/'\n| join kind=inner (Resources | where type =~ 'microsoft.hybridcompute/machines' | project containerId=tolower(id),hostMachine=name,hostMachineId=id,hostStatus=tostring(properties.status)) on containerId\n| extend sqlStatus=tostring(properties.status),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime)\n| extend statusIssue=isempty(sqlStatus) or sqlStatus !~ 'Connected'\n| where statusIssue\n| extend findingStatus=iff(isempty(sqlStatus),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='InstanceFreshness',resourceName=name,sqlStatus,hostMachine,hostStatus,lastInventoryUploadTime,lastUsageUploadTime,provisioningState=tostring(properties.provisioningState),resourceId=id,parentResourceId=hostMachineId,finding=strcat(iff('{Language}'=='PT','Status da instância SQL ','SQL instance status '),iff(isempty(sqlStatus),iff('{Language}'=='PT','(ausente)','(missing)'),sqlStatus)),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=strcat('https://portal.azure.com/#resource',hostMachineId)\n| order by resourceId asc",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend containerId=tolower(tostring(properties.containerResourceId))\n| where containerId !contains '/providers/microsoft.compute/virtualmachines/'\n| join kind=inner (Resources | where type =~ 'microsoft.hybridcompute/machines' | project containerId=tolower(id),hostMachine=name,hostMachineId=id,hostStatus=tostring(properties.status)) on containerId\n| extend sqlStatus=tostring(properties.status),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime)\n| extend hostIssue=hostStatus !~ 'Connected'\n| extend statusIssue=isempty(sqlStatus) or sqlStatus !~ 'Connected' or hostIssue\n| where statusIssue\n| extend findingStatus=iff(isempty(sqlStatus),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='InstanceFreshness',resourceName=name,sqlStatus,hostMachine,hostStatus,lastInventoryUploadTime,lastUsageUploadTime,provisioningState=tostring(properties.provisioningState),resourceId=id,parentResourceId=hostMachineId,finding=case(hostIssue,strcat(iff('{Language}'=='PT','Máquina Arc do host não está Connected (','Host Arc machine not Connected ('),iff(isempty(hostStatus),iff('{Language}'=='PT','ausente','missing'),hostStatus),')'),strcat(iff('{Language}'=='PT','Status da instância SQL ','SQL instance status '),iff(isempty(sqlStatus),iff('{Language}'=='PT','(ausente)','(missing)'),sqlStatus))),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=strcat('https://portal.azure.com/#resource',hostMachineId)\n| order by resourceId asc",
               "size": 0,
               "title": "{T_conn_instance_status}",
               "timeContext": {
@@ -2224,7 +2224,7 @@
     {
       "type": 1,
       "content": {
-        "json": "### Version history (last 5)\n\n| Version | Date | Change |\n| --- | --- | --- |\n| 1.3.3 | 2026-12-21 | Local candidate: version history shown with Guidance On (History switch removed); opposite-edition hidden text removed. |\n| 1.3.2 | 2026-12-20 | Local candidate: tabs update the section directly; portal retest pending. |\n| 1.3.1 | 2026-12-20 | Local candidate: independent English edition, consolidated filters and current-section label. |\n| 1.3.0 | 2026-12-20 | Status column with standard icons in the 15 grids, titles and tabs per language, Guidance switch, standard header and footer; same filters. |\n| 1.2.12 | 2026-12-19 | Standardized the notice about AI assistance, human review and data protection. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
+        "json": "### Version history (last 5)\n\n| Version | Date | Change |\n| --- | --- | --- |\n| 1.3.4 | 2026-12-23 | Connectivity: instances on an Arc machine that is not Connected are now listed (Learn extension health query checks the machine status). |\n| 1.3.3 | 2026-12-21 | Local candidate: version history shown with Guidance On (History switch removed); opposite-edition hidden text removed. |\n| 1.3.2 | 2026-12-20 | Local candidate: tabs update the section directly; portal retest pending. |\n| 1.3.1 | 2026-12-20 | Local candidate: independent English edition, consolidated filters and current-section label. |\n| 1.3.0 | 2026-12-20 | Status column with standard icons in the 15 grids, titles and tabs per language, Guidance switch, standard header and footer; same filters. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
       },
       "name": "changelog-EN",
       "conditionalVisibilities": [
