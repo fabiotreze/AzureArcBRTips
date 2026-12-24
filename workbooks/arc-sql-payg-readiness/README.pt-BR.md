@@ -4,9 +4,9 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.10.1** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.11.0** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
-[Changelog](CHANGELOG.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
+[Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Farc-sql-payg-readiness-pt-br-azuredeploy.json)
 

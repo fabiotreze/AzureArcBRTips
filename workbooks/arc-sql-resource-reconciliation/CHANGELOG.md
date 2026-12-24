@@ -1,5 +1,12 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
+## 1.3.5 — 2026-12-24
+
+- **References:** new standalone annex (`REFERENCES.md` / `REFERENCES.pt-BR.md`), one row per rule the workbook checks, with the Microsoft Learn source and a verbatim supporting excerpt; entries without a single clean supporting sentence say so explicitly instead of paraphrasing. No query change. Checked 2026-12-24.
+- **CI:** `Test-WorkbookStandard.Tests.ps1` now requires every CHANGELOG entry (current and historical) to carry Portuguese text, with a documented, closed allowlist (`WorkbookStandard.Allowlist.json`) for entries that predate the bilingual convention; no new entry may be added to that list.
+- **Português:** **Referências:** novo anexo independente (`REFERENCES.md` / `REFERENCES.pt-BR.md`), uma linha por regra verificada pelo workbook, com a fonte do Microsoft Learn e um trecho de apoio literal; entradas sem uma frase única de apoio dizem isso explicitamente, em vez de parafrasear. Sem mudança de consulta. Verificado em 2026-12-24.
+- **CI:** `Test-WorkbookStandard.Tests.ps1` agora exige que toda entrada do CHANGELOG (atual e histórica) tenha texto em português, com uma lista de exceção documentada e fechada (`WorkbookStandard.Allowlist.json`) para entradas anteriores ao padrão bilíngue; nenhuma entrada nova pode entrar nessa lista.
+
 ## 1.3.4 — 2026-12-23
 
 - **Connectivity (`InstanceFreshness`)** now also lists SQL instances whose Arc machine is not Connected (Disconnected, Expired, AwaitingConnection), as in the machine status check of [Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension). Before, only the instance status was filtered, so an instance reported as Connected on an Expired machine was missed. The 3-day limit of the extension health check is unchanged because it is the default of the Microsoft query. Portal not verified.
