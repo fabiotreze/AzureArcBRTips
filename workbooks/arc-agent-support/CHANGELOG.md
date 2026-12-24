@@ -8,6 +8,7 @@
 ## 5.4.2 — 2026-12-20
 
 - **Local navigation candidate (not published):** one native tab bar writes directly to hidden `SelectedTab`, the same state that controls the content. Filters, Guidance, queries and icons are unchanged. Portal retest pending for both editions.
+- **Português:** **Candidato local de navegação (não publicado):** uma única barra de abas nativa grava diretamente no `SelectedTab` oculto, o mesmo estado que controla o conteúdo. Filtros, Orientações, consultas e ícones não mudaram. Reteste no portal pendente nas duas edições.
 
 ## 5.4.1 — 2026-12-20
 
