@@ -242,6 +242,14 @@ function Test-Docs([string]$Folder, [string]$Name, [string]$Version) {
   $top = @($lines | Select-Object -First 8 | Where-Object { $_ -like '## *' }) | Select-Object -First 1
   Assert-True ([string]$top -cmatch "^## $([regex]::Escape($Version)) $emDash \d{4}-\d{2}-\d{2}$") "$Folder/CHANGELOG.md: top heading is '## $Version - YYYY-MM-DD' within 8 lines" ([string]$top)
   Test-ChangelogBilingual $Folder $changelog
+  foreach ($ref in @(@{ File = 'REFERENCES.md'; Lang = 'EN' }, @{ File = 'REFERENCES.pt-BR.md'; Lang = 'PT' })) {
+    $refPath = Join-Path $dir $ref.File
+    if (Test-Path -LiteralPath $refPath) {
+      $refText = Get-LfText $refPath
+      if ($ref.Lang -eq 'PT') { Assert-True (-not $refText.Contains('learn.microsoft.com/en-us/')) "$Folder/$($ref.File): Learn links without /en-us/" }
+      Assert-True (-not (Test-Bom $refPath) -and -not [IO.File]::ReadAllText($refPath).Contains("`r")) "$Folder/$($ref.File): UTF-8 without BOM, LF"
+    }
+  }
 }
 
 function Test-ChangelogBilingual([string]$Folder, [string]$ChangelogPath) {
