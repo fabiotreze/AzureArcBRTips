@@ -9,7 +9,7 @@ function Invoke-ArcReadRequest {
   for ($attempt = 0; ; $attempt++) {
     $response = Invoke-AzRestMethod @arguments
     if ($response.StatusCode -eq 200) { return $response }
-    if ($response.StatusCode -ne 429) { break }
+    if ($response.StatusCode -notin 408, 429, 500, 502, 503, 504) { break }
     $Throttles.Value++
     if ($attempt -ge $MaxRetries) { break }
 

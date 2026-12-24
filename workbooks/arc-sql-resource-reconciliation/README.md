@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md). Findings are candidates for investigation: confirm relationships with direct resource provider reads before concluding. Keep environment data, exports and diagnostics private.
 
-**Current version: 1.3.3** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
+**Current version: 1.3.4** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
 
 [Changelog](CHANGELOG.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -59,7 +59,7 @@ flowchart TD
 | Relationships | Database/AG to instance | Parent instance absent, containerless, or on an absent machine (transitive orphan candidate) |
 | Relationships | Extension to machine | Parent Arc machine absent from ARG |
 | Relationships | Database host | Host connection unconfirmed (missing status and `AwaitingConnection` are separate findings), or SQL extension absent or not Succeeded |
-| Connectivity | Instance status | Not Connected on an existing Arc machine (inventory time is context only) |
+| Connectivity | Instance status | Instance or its Arc machine not Connected (inventory time is context only) |
 | Connectivity | Instance without extension | Existing Arc machine has no SQL extension |
 | Connectivity | Extension health | Provisioning, health message, upload status or last upload outside [Microsoft's definition](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) (verified 2026-11-13); plugin statuses are not judged |
 | FCI | Projections | Incomplete metadata, absent referenced instance (`sqlInstanceId`), missing consolidated projection or inconsistent summary (heuristic) |
