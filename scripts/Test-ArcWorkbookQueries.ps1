@@ -17,11 +17,12 @@
     -FilterCombos  OneFactor | Full | Subsets   Re-runs the tab queries for combinations of the multi-select filters
                    (OsFilter, StatusFilter, SupportFilter, AutoUpgradeFilter) to test parameter combinations.
                    Subsets includes every non-empty subset and the explicit All selection.
+    -UseAzCli      Authenticates with the signed-in Azure CLI session (az login) instead of Az PowerShell.
     -CacheQueries Reuses identical expanded queries within this run and records CacheHit in the CSV.
     -ExtensionDrill N  Agent workbook only: simulates clicking the first N rows of the Extensions table.
     -AllExtensionTargets  With -ExtensionDrill, tests every version offered by each regional comparison table.
 
-  Requirements: PowerShell 7+, Az.Accounts, Reader on the subscriptions. Read-only against Azure.
+  Requirements: PowerShell 7+, Az.Accounts (or Azure CLI with -UseAzCli), Reader on the subscriptions. Read-only against Azure.
 
   -SetParam overrides are applied before dependent parameters are resolved.
   Exit codes: 1 for failed queries, incomplete results, unresolved tokens or parameter failures; otherwise 0.
@@ -47,6 +48,8 @@
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook-pt-br.json -Burst
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-agent-support-workbook.json -Language EN -FilterCombos OneFactor -ExtensionDrill 3
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-agent-support-workbook.json -DryRun
+  az login --tenant <tenant-id>
+  ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook.json -Subscriptions <subscription-id> -UseAzCli
 #>
 [CmdletBinding()]
 param(
@@ -54,6 +57,7 @@ param(
   [string[]]$Subscriptions,
   [ValidateSet('EN','PT')][string]$Language = 'PT',
   [switch]$DryRun,
+  [switch]$UseAzCli,
   [switch]$Burst,
   [ValidateSet('None','OneFactor','Full','Subsets')][string]$FilterCombos = 'None',
   [switch]$CacheQueries,
@@ -380,7 +384,7 @@ function Invoke-Tab {
       }
     )
     if (-not $items.Count) { return }
-    $tok = (Get-AzAccessToken -ResourceUrl 'https://management.azure.com').Token
+    $tok = if ($UseAzCli) { Get-AzCliToken } else { (Get-AzAccessToken -ResourceUrl 'https://management.azure.com').Token }
     if ($tok -is [securestring]) { $tok = [System.Net.NetworkCredential]::new('', $tok).Password }
     Write-Host ("  burst on tab {0}: {1} queries at the same time" -f $Tab, $items.Count)
     $definitions = foreach ($name in 'Invoke-ArmQuery','Invoke-WorkbookQuery') {
@@ -423,7 +427,26 @@ function Invoke-Tab {
 }
 
 # ---------- main ----------
-if (-not $DryRun) {
+if ($UseAzCli -and -not $DryRun) {
+  # Uses the signed-in Azure CLI session (useful when Az PowerShell is signed in to another tenant).
+  function Get-AzCliToken {
+    $t = (& az account get-access-token --resource https://management.azure.com --query accessToken -o tsv) | Select-Object -First 1
+    if (-not $t) { throw 'Run az login first.' }
+    $t
+  }
+  function Invoke-AzRestMethod {
+    param($Method, $Path, $Payload, $ErrorAction)
+    $arguments = @{
+      Uri = 'https://management.azure.com' + $Path
+      Headers = @{ Authorization = "Bearer $(Get-AzCliToken)" }
+      Method = $Method; SkipHttpErrorCheck = $true; ErrorAction = 'Stop'
+    }
+    if ($Payload) { $arguments.Body = $Payload; $arguments.ContentType = 'application/json' }
+    $response = Invoke-WebRequest @arguments
+    [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = [string]$response.Content; Headers = $response.Headers }
+  }
+  if (-not $Subscriptions) { $Subscriptions = @(& az account list --query "[?state=='Enabled'].id" -o tsv) }
+} elseif (-not $DryRun) {
   if (-not (Get-AzContext)) { throw 'Run Connect-AzAccount first.' }
   if (-not $Subscriptions) { $Subscriptions = @(Get-AzSubscription | Where-Object State -eq 'Enabled' | ForEach-Object Id) }
 } else { if (-not $Subscriptions) { $Subscriptions = @('00000000-0000-0000-0000-000000000000') } }
