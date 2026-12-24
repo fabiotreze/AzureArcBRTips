@@ -187,7 +187,7 @@
                   "rightValType": "static",
                   "rightVal": "PT",
                   "resultValType": "static",
-                  "resultVal": "Status da instância SQL diferente de Connected em máquina Arc existente"
+                  "resultVal": "Status da instância SQL ou da máquina Arc diferente de Connected"
                 }
               },
               {
@@ -469,7 +469,7 @@
     {
       "type": 1,
       "content": {
-        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.3 · consultas somente leitura · escopo: {Subscription:label} · permissões: Leitor"
+        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.4 · consultas somente leitura · escopo: {Subscription:label} · permissões: Leitor"
       },
       "name": "header-PT",
       "conditionalVisibility": {
@@ -613,7 +613,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -702,7 +702,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -791,7 +791,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -880,7 +880,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -979,7 +979,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Instâncias SQL com status diferente de Connected, instâncias cujo host não tem extensão SQL e extensões SQL com problema de saúde ou de upload. O modo de conexão não é julgado."
+              "json": "Instâncias SQL com status diferente de Connected ou em máquina Arc fora de Connected, instâncias cujo host não tem extensão SQL e extensões SQL com problema de saúde ou de upload. O modo de conexão não é julgado."
             },
             "name": "connectivity-note-PT",
             "conditionalVisibility": {
@@ -1011,7 +1011,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend containerId=tolower(tostring(properties.containerResourceId))\n| where containerId !contains '/providers/microsoft.compute/virtualmachines/'\n| join kind=inner (Resources | where type =~ 'microsoft.hybridcompute/machines' | project containerId=tolower(id),hostMachine=name,hostMachineId=id,hostStatus=tostring(properties.status)) on containerId\n| extend sqlStatus=tostring(properties.status),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime)\n| extend statusIssue=isempty(sqlStatus) or sqlStatus !~ 'Connected'\n| where statusIssue\n| extend findingStatus=iff(isempty(sqlStatus),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='InstanceFreshness',resourceName=name,sqlStatus,hostMachine,hostStatus,lastInventoryUploadTime,lastUsageUploadTime,provisioningState=tostring(properties.provisioningState),resourceId=id,parentResourceId=hostMachineId,finding=strcat(iff('{Language}'=='PT','Status da instância SQL ','SQL instance status '),iff(isempty(sqlStatus),iff('{Language}'=='PT','(ausente)','(missing)'),sqlStatus)),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=strcat('https://portal.azure.com/#resource',hostMachineId)\n| order by resourceId asc",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend containerId=tolower(tostring(properties.containerResourceId))\n| where containerId !contains '/providers/microsoft.compute/virtualmachines/'\n| join kind=inner (Resources | where type =~ 'microsoft.hybridcompute/machines' | project containerId=tolower(id),hostMachine=name,hostMachineId=id,hostStatus=tostring(properties.status)) on containerId\n| extend sqlStatus=tostring(properties.status),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime)\n| extend hostIssue=hostStatus !~ 'Connected'\n| extend statusIssue=isempty(sqlStatus) or sqlStatus !~ 'Connected' or hostIssue\n| where statusIssue\n| extend findingStatus=iff(isempty(sqlStatus),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='InstanceFreshness',resourceName=name,sqlStatus,hostMachine,hostStatus,lastInventoryUploadTime,lastUsageUploadTime,provisioningState=tostring(properties.provisioningState),resourceId=id,parentResourceId=hostMachineId,finding=case(hostIssue,strcat(iff('{Language}'=='PT','Máquina Arc do host não está Connected (','Host Arc machine not Connected ('),iff(isempty(hostStatus),iff('{Language}'=='PT','ausente','missing'),hostStatus),')'),strcat(iff('{Language}'=='PT','Status da instância SQL ','SQL instance status '),iff(isempty(sqlStatus),iff('{Language}'=='PT','(ausente)','(missing)'),sqlStatus))),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=strcat('https://portal.azure.com/#resource',hostMachineId)\n| order by resourceId asc",
               "size": 0,
               "title": "{T_conn_instance_status}",
               "timeContext": {
@@ -1022,7 +1022,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1111,7 +1111,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1200,7 +1200,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1342,7 +1342,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1431,7 +1431,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1520,7 +1520,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1609,7 +1609,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1702,7 +1702,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1791,7 +1791,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -1933,7 +1933,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -2079,7 +2079,7 @@
               "gridSettings": {
                 "filter": true,
                 "sortBy": [],
-                "rowLimit": 1000,
+                "rowLimit": 10000,
                 "formatters": [
                   {
                     "columnMatch": "findingStatus",
@@ -2224,7 +2224,7 @@
     {
       "type": 1,
       "content": {
-        "json": "### Histórico de versões (5 últimas)\n\n| Versão | Data | Alteração |\n| --- | --- | --- |\n| 1.3.3 | 2026-12-21 | Candidato local: histórico de versões exibido com Orientações On (chave Histórico removida); texto oculto da outra edição removido. |\n| 1.3.2 | 2026-12-20 | Candidato local: as abas atualizam a seção diretamente; reteste no portal pendente. |\n| 1.3.1 | 2026-12-20 | Candidato local: edição independente em português, filtros reunidos e seção atual identificada. |\n| 1.3.0 | 2026-12-20 | Coluna de situação com ícones padrão nas 15 grades, títulos e abas por idioma, chave Orientações, cabeçalho e rodapé padrão; mesmos filtros. |\n| 1.2.12 | 2026-12-19 | Padronizou o aviso sobre apoio de IA, revisão humana e proteção de dados. |\n\nHistórico completo: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
+        "json": "### Histórico de versões (5 últimas)\n\n| Versão | Data | Alteração |\n| --- | --- | --- |\n| 1.3.4 | 2026-12-23 | Conectividade: instâncias em máquina Arc fora de Connected passam a ser listadas (a query de saúde da extensão no Learn verifica o status da máquina). |\n| 1.3.3 | 2026-12-21 | Candidato local: histórico de versões exibido com Orientações On (chave Histórico removida); texto oculto da outra edição removido. |\n| 1.3.2 | 2026-12-20 | Candidato local: as abas atualizam a seção diretamente; reteste no portal pendente. |\n| 1.3.1 | 2026-12-20 | Candidato local: edição independente em português, filtros reunidos e seção atual identificada. |\n| 1.3.0 | 2026-12-20 | Coluna de situação com ícones padrão nas 15 grades, títulos e abas por idioma, chave Orientações, cabeçalho e rodapé padrão; mesmos filtros. |\n\nHistórico completo: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
       },
       "name": "changelog-PT",
       "conditionalVisibilities": [

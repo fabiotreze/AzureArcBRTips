@@ -1,5 +1,10 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
+## 1.3.4 — 2026-12-23
+
+- **Connectivity (`InstanceFreshness`)** now also lists SQL instances whose Arc machine is not Connected (Disconnected, Expired, AwaitingConnection), as in the machine status check of [Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension). Before, only the instance status was filtered, so an instance reported as Connected on an Expired machine was missed. The 3-day limit of the extension health check is unchanged because it is the default of the Microsoft query. Portal not verified.
+- **Português:** **Conectividade (`InstanceFreshness`)** passa a listar também instâncias SQL cuja máquina Arc não está Connected (Disconnected, Expired, AwaitingConnection), como na checagem de status da máquina de [Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/en-us/sql/sql-server/azure-arc/troubleshoot-extension). Antes, só o status da instância era filtrado, e uma instância Connected em máquina Expired não aparecia. O limite de 3 dias da saúde da extensão não mudou, por ser o padrão da query da Microsoft. Portal não verificado.
+
 ## 1.3.3 — 2026-12-21
 
 - **Layout:** the *History* switch was removed from the global filter row; the last 5 versions now appear with **Guidance** On (default Off), leaving two global controls so the row fits with long subscription names. Hidden text, footer and parameters of the other language were removed from each edition; queries, `SelectedTab` navigation and icons are unchanged. Published on 2026-12-21: both editions were deployed from their own public Deploy to Azure buttons and the workbook resources were present; navigation was spot-checked separately in a lab (not exhaustive).

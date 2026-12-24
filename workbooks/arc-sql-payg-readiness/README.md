@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md)
 
-**Current version: 2.6.3** · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
+**Current version: 2.8.0** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
 
 [Changelog](CHANGELOG.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -66,8 +66,8 @@ az deployment group create --resource-group <resource-group> --template-file tem
 | Host | Estimate |
 |---|---|
 | Any | Minimum 4; unknown values kept |
-| VM or unknown form factor, Standard | Up to 24 through SQL Server 2022, 32 for 2025 ([engine compute capacity](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server), not a billing cap) |
-| Physical | All physical cores (Learn: a host without VMs is billed for all of them at its highest edition; verified 2026-11-13) |
+| Standard (VM, physical or unknown form factor) | Up to 24 through SQL Server 2022, 32 for 2025 ([engine compute capacity](https://learn.microsoft.com/sql/sql-server/compute-capacity-limits-by-edition-of-sql-server); [Learn billing](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing) states 24 virtual or physical cores; verified 2026-12-23) |
+| Physical, other editions | All physical cores (Learn: a host without VMs is billed for all of them at its highest edition; verified 2026-11-13) |
 | Free editions only | 0 |
 
 - A missing status or `AwaitingConnection` needs validation, not a disconnection finding. Days in an Arc state are not the billing interval ([billing FAQ](https://learn.microsoft.com/sql/sql-server/azure-arc/faq#pay-as-you-go-billing)).
