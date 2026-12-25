@@ -1,7 +1,7 @@
 function Invoke-ArcReadRequest {
   param(
     [string]$Method, [string]$Path, [string]$Payload,
-    [int]$MaxRetries = 5, [ref]$Throttles = [ref]0
+    [int]$MaxRetries = 5, [ref]$Throttles = [ref]0, [ref]$OtherRetries = [ref]0
   )
 
   $arguments = @{ Method = $Method; Path = $Path; ErrorAction = 'Stop' }
@@ -10,7 +10,9 @@ function Invoke-ArcReadRequest {
     $response = Invoke-AzRestMethod @arguments
     if ($response.StatusCode -eq 200) { return $response }
     if ($response.StatusCode -notin 408, 429, 500, 502, 503, 504) { break }
-    $Throttles.Value++
+    # Count real 429 (rate limiting) separately from the other transient codes, so a 500-then-200 retry is not
+    # reported as if the service had throttled us.
+    if ($response.StatusCode -eq 429) { $Throttles.Value++ } else { $OtherRetries.Value++ }
     if ($attempt -ge $MaxRetries) { break }
 
     $delay = [math]::Min(30, [math]::Pow(2, $attempt + 1))
@@ -33,7 +35,7 @@ function Invoke-ArcReadRequest {
 
 function Invoke-ArcGraphQuery {
   param([string]$Query, [string[]]$Subs, [int]$RowLimit = [int]::MaxValue,
-        [int]$MaxRetries = 5, [ref]$Throttles = [ref]0)
+        [int]$MaxRetries = 5, [ref]$Throttles = [ref]0, [ref]$OtherRetries = [ref]0)
 
   $rows = [Collections.Generic.List[object]]::new()
   $skip = $null; $expected = $null
@@ -45,7 +47,7 @@ function Invoke-ArcGraphQuery {
     if ($Subs) { $request.subscriptions = @($Subs) }
     $payload = $request | ConvertTo-Json -Depth 10
     $response = Invoke-ArcReadRequest -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' `
-      -Payload $payload -MaxRetries $MaxRetries -Throttles $Throttles
+      -Payload $payload -MaxRetries $MaxRetries -Throttles $Throttles -OtherRetries $OtherRetries
     $page = $response.Content | ConvertFrom-Json -Depth 100
     if (-not $page.PSObject.Properties['count'] -or $page.count -isnot [long] -or $page.totalRecords -isnot [long] -or
         $page.data -isnot [array] -or [string]$page.resultTruncated -notin @('true', 'false')) {

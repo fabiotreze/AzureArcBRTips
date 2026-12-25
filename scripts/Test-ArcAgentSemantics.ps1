@@ -142,10 +142,10 @@ foreach ($test in @(@{ Name = 'kpi-row0-tiles'; Count = 5 }, @{ Name = 'kpi-row1
     Get-Source $cases
     '| project agentRank = toint(c.agent), latestRank = toint(c.reference), autoUpgradeLabel = tostring(c.enabled), status = tostring(c.status), lastAttemptStatus = tostring(c.attempt)'
     '| extend minAutoRank = 1067, floorRank = 1061'
-    Get-Line $base '| extend versionsBehind ='
-    Get-Line $base '| extend versionComparison ='
-    Get-Line $base '| extend upgradeHealth ='
-    Get-Line $base '| extend securityFloor ='
+    Get-Line $kpi '| extend versionsBehind ='
+    Get-Line $kpi '| extend versionComparison ='
+    Get-Line $kpi '| extend upgradeHealth ='
+    Get-Line $kpi '| extend securityFloor ='
     $kpi.Substring($kpi.IndexOf('| summarize Total ='))
     '| extend Expected = case(Order == 1, 3, Order in (2,6,7), 2, Order in (3,5,9), 0, 1)'
     '| project Order, Expected, Actual = Value, Passed = Expected == Value'
@@ -236,11 +236,15 @@ $query = @(
 Invoke-Fixture 'upgrade-path-blockers' $query $cases.Count
 
 $available = Get-Query 'ext-available'
-$available = $available.Replace("resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'", @"
+$extensionsSourcePattern = "resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'"
+if (-not $available.Contains($extensionsSourcePattern)) { throw "Fixture substitution pattern not found in 'ext-available' (extensions source); update the pattern to match the current query text." }
+$available = $available.Replace($extensionsSourcePattern, @"
 resources | take 1
 | project id = 'fixture/machine/extensions/test', location = 'test', properties = dynamic({"publisher":"test","type":"test","typeHandlerVersion":"1.2.3"})
 "@)
-$available = $available.Replace("    resources`n    | where type =~ 'microsoft.hybridcompute/machines'", @"
+$machinesJoinSourcePattern = "    resources`n    | where type =~ 'microsoft.hybridcompute/machines'"
+if (-not $available.Contains($machinesJoinSourcePattern)) { throw "Fixture substitution pattern not found in 'ext-available' (machines join source); update the pattern to match the current query text." }
+$available = $available.Replace($machinesJoinSourcePattern, @"
     resources | take 1
     | project id = 'fixture/machine', properties = dynamic({"osType":"windows","status":"Connected","agentUpgrade":{"enableAutomaticUpgrade":true}})
 "@)
@@ -285,7 +289,9 @@ foreach ($test in @(
 | project Server, Passed = case(Server startswith 'inventory-', AutoUpgrade == 'N/A' and UpgradeHealth == 'Inventory only' and VersionSource == 'Not reported' and Latest == '-' and ConnectionStatus == iff(Server == 'inventory-awaiting', 'AwaitingConnection', 'Not reported'), Server == 'linked-with-agent', AutoUpgrade == 'Enabled' and ConnectionStatus == 'Connected' and VersionSource == 'Azure Resource Graph', Server == 'site-connector', ConnectionStatus == 'Disconnected' and VersionSource == 'Azure Resource Graph', Server == 'status-unreported', ConnectionStatus == 'Not reported' and VersionSource == 'Azure Resource Graph', false)
 '@ }
 )) {
-  $query = $machineSource.Replace((Get-Query $test.Item), $fixtureSource, 1)
+  $sourceQuery = Get-Query $test.Item
+  if (-not $machineSource.IsMatch($sourceQuery)) { throw "Fixture substitution pattern not found in '$($test.Item)' query; update `$machineSource` to match the current workbook text." }
+  $query = $machineSource.Replace($sourceQuery, $fixtureSource, 1)
   foreach ($parameter in $fixtureParameters.Keys) {
     $value = if ($parameter -eq 'Language' -and $test.Language) { $test.Language } else { $fixtureParameters[$parameter] }
     $query = $query.Replace("{$parameter}", $value)
