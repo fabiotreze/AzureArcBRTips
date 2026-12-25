@@ -167,6 +167,12 @@ foreach ($language in $guides.Keys) {
   $queryPanels = @($items | Where-Object { $_['type'] -eq 3 -and $_['content']['queryType'] -in @(0, 1) })
   $withoutOpen = @($queryPanels | Where-Object { $_['content']['showAnalytics'] -ne $true } | ForEach-Object { $_['name'] })
   Assert-True ($queryPanels.Count -gt 0 -and $withoutOpen.Count -eq 0) "$language all Logs/ARG panels enable the native query action" ($withoutOpen -join ', ')
+  # mv-apply is valid KQL for Log Analytics/Sentinel/ADX but is NOT in Azure Resource Graph's
+  # supported tabular-operator list (https://learn.microsoft.com/azure/governance/resource-graph/concepts/query-language);
+  # an ARG panel using it fails outright. Use mv-expand (+ summarize to re-aggregate) instead.
+  $argPanels = @($queryPanels | Where-Object { $_['content']['queryType'] -eq 1 })
+  $argPanelsWithMvApply = @($argPanels | Where-Object { $_['content']['query'] -cmatch '\bmv-apply\b' } | ForEach-Object { $_['name'] })
+  Assert-True ($argPanels.Count -gt 0 -and $argPanelsWithMvApply.Count -eq 0) "$language no Resource Graph (queryType 1) panel uses the unsupported mv-apply operator" ($argPanelsWithMvApply -join ', ')
   $parentLabel = if ($language -ceq 'en-us') { 'Parent processes' } else { 'Processos pai' }
   $encLabels = @($byName['exe_enc']['gridSettings']['labelSettings'] | Where-Object { $_['columnId'] -ceq 'Pais' })
   Assert-True ($encLabels.Count -eq 1 -and $encLabels[0]['label'] -ceq $parentLabel) "$language encoded PowerShell panel labels parent processes, not geography"
