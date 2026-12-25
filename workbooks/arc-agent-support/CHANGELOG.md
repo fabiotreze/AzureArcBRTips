@@ -1,5 +1,14 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.5 — 2026-12-24
+
+- **Fix (full-repo audit):** *Advanced summary* and *Policy compliance* now apply the same Configuration-Manager-inventory-only exclusion filter already used by the other 22 items in this workbook, so a machine that exists only as a Configuration Manager connector stub (no Arc agent version reported, awaiting connection) is no longer counted as an agent or policy finding.
+- **Text:** fixed a Portuguese typo ("manuaa" → "manual") in the latest-version and update-paths references (9 occurrences). No query change.
+- Queries verified live against an Azure subscription with Arc machines: 18/18 OK in both editions.
+- **Português:** **Correção (auditoria completa do repositório):** *Resumo avançado* e *Conformidade de política* passam a aplicar o mesmo filtro de exclusão de máquinas somente-inventário do Configuration Manager já usado pelos outros 22 itens deste workbook, então uma máquina que existe só como stub do conector do Configuration Manager (sem versão do agente Arc informada, aguardando conexão) deixa de ser contada como achado de agente ou de política.
+- **Texto:** corrigido erro de digitação em português ("manuaa" → "manual") nas referências de versão mais recente e caminhos de atualização (9 ocorrências). Sem mudança de consulta.
+- Consultas verificadas ao vivo em uma assinatura Azure com máquinas Arc: 18/18 OK nas duas edições.
+
 ## 5.4.4 — 2026-12-24
 
 - **References:** new standalone annex (`REFERENCES.md` / `REFERENCES.pt-BR.md`), one row per rule the workbook checks, with the Microsoft Learn source and a verbatim supporting excerpt; entries without a single clean supporting sentence say so explicitly instead of paraphrasing. No query change. Checked 2026-12-24.

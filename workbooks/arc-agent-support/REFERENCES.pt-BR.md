@@ -1,4 +1,4 @@
-# Referências e exemplos — Azure Arc Connected Machine Agent Versions (5.4.4)
+# Referências e exemplos — Azure Arc Connected Machine Agent Versions (5.4.5)
 
 Material estático; abrir este anexo não executa consultas. Uma linha por regra verificada pelo workbook. O trecho é citado literalmente da página do Microsoft Learn em inglês, mesmo nesta edição em português, porque traduzi-lo deixaria de ser uma citação verificável; siga o link para ler no idioma de sua preferência. "Nenhuma citação exata encontrada" significa que a página sustenta o tema geral da regra, mas não tem uma frase única que a declare diretamente — leia a página completa antes de confiar na regra. Fontes verificadas em 2026-12-24; reverifique periodicamente, pois páginas do Learn mudam.
 
