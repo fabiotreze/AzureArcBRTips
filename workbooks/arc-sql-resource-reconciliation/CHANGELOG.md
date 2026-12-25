@@ -1,6 +1,6 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
-## 1.3.6 — 2026-12-24
+## 1.3.6 — 2026-12-25
 
 - **Fixes (calculation logic, full-repo audit):**
   1. *FCI host not matched*: the join key is now built from the short host name (`split(hostName,'.')[0]`) before comparing, matching the normalization already used correctly in the Node and Consolidated items; previously an FQDN-vs-short-name mismatch could make a healthy, correctly connected node show up as "not matched."
