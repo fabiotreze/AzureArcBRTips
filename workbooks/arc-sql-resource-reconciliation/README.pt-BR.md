@@ -41,7 +41,7 @@ flowchart TD
 
     DB["Bancos<br/>sqlserverinstances/databases"]
     AG["Grupos de disponibilidade"]
-    LIC["Licença SQL ou ESU<br/>escopo da assinatura"]
+    LIC["Licença SQL ou ESU<br/>metadados de escopo"]
 
     X -->|"instalada em"| M
     I1 -->|"containerResourceId"| M
@@ -65,7 +65,7 @@ flowchart TD
 | FCI | Projeções | Metadados incompletos, instância referenciada ausente (`sqlInstanceId`), projeção consolidada ausente ou resumo divergente (heurística) |
 | FCI | Host declarado / nó | Host declarado sem projeção de nó, ou projeção de nó fora dos hosts declarados |
 | Grupos de disponibilidade | Saúde do AG | Metadados não saudáveis, ausentes ou conflitantes |
-| Licenças | Metadados de licença | Campos de licença SQL incompletos, ou licença ESU cujo `activationState` não é Active |
+| Licenças | Metadados de licença | Campos SQL incompletos ou ESU sem `Active`; exclui `Terminated`, `Completed` e `Deleted` |
 | Guia de validação | — | ARG versus leitura direta no provedor; sem ações de alteração |
 
 ## Requisitos e permissões
@@ -112,19 +112,21 @@ $wb = './workbooks/arc-sql-resource-reconciliation-workbook-pt-br.json'
 ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Language PT -Burst
 ```
 
-Confira: código de saída `0` e "No failed queries or parameter failures."; mantenha privado o CSV em `./workbook-test-results/`. Depois, valide esta edição isoladamente no portal: cada botão abre sua seção, o rótulo da seção atual acompanha a seleção, só essa seção carrega consultas e lacunas conhecidas mantêm os ícones originais.
+Confira o código `0` e "No failed queries or parameter failures."; mantenha o CSV privado. No portal, teste navegação, rótulos, escopo e ícones desta edição.
 
 ## Recursos em preview
 
-Nenhum item em preview (verificado em 2026-12-20). As consultas leem só o ARG (sem `api-version`); as páginas do Learn de FCI, AG e licenciamento não os marcam como preview.
+| Item | Onde é usado | Fonte | Estado |
+|---|---|---|---|
+| Extensão do Azure para SQL Server no Linux | Evidências de extensão em Conectividade e Relacionamentos | [Notas de versão](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (verificado em 2026-12-25) |
 
 ## Validação realizada
 
-Em 2026-11-06, numa assinatura de laboratório, as 15 consultas rodaram sem erro em PT e EN, normal e burst (sem erro, não achados reais); só a aba **Conectividade** foi **verificada no portal**. Nada foi alterado no Azure. A versão 1.3.0 passou nas verificações offline em 2026-12-20; a renderização no portal não foi verificada.
+Em 2026-11-06, as 15 consultas rodaram sem erro em PT e EN no laboratório (normal e burst). Só a aba Conectividade foi verificada no portal. A versão 1.3.0 passou nas verificações offline em 2026-12-20.
 
-Histórico, antes da publicação: o candidato local foi comparado offline com a base quanto à incorporação no template, aos filtros, à navegação, às consultas e aos ícones.
+Esta revisão foi verificada offline nos dois idiomas, sem verificar consultas ou renderização no Azure.
 
-1.3.3 publicada (2026-12-21): as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Relacionamentos → Conectividade, escopo mantido em All); não exaustiva.
+Em 2026-12-21, o usuário implantou as duas edições (1.3.3). Em laboratório, foi verificada a navegação de Relacionamentos para Conectividade, com escopo All; não exaustiva.
 
 - **Observado:** host desconectado ou expirado; host declarado de FCI sem projeção de nó; AG WSFC básico; instância cuja máquina Arc foi excluída.
 - **Executado, sem caso positivo:** extensão SQL para Linux; instância fora de Connected (exemplo documentado `Registered`); extensão removida com a instância remanescente.
@@ -146,10 +148,10 @@ Verificada em 2026-11-06 ou 2026-11-13, salvo indicação:
 ## Limites
 
 - **ARG com consistência eventual.** Um 404 é inconclusivo até conferir ID, versão da API, acesso e escopo; mudar de grupo de recursos ou assinatura parece ausência.
-- **FCI.** A classificação usa arrays de metadados observados (formato **não verificado**); nomes de host são comparados sem sufixo de domínio; o momento da coleta gera divergências transitórias.
-- **AGs.** As projeções são correlacionadas por `availabilityGroupId`; isso não mostra que todas as réplicas foram encontradas.
+- **FCI.** A comparação usa a mesma assinatura e grupo de recursos, sem sufixo de domínio. `alwaysOnRole` tem precedência. Arrays e diferenças no horário de coleta podem gerar divergência transitória.
+- **AGs.** `availabilityGroupId` é correlacionado dentro da assinatura, sem confirmar todas as réplicas.
 - **Licenças.** Metadados ausentes são sinal de revisão; o estado de provisionamento não é usado porque não consta nos specs da API de licenças (verificado em 2026-11-10). Direitos e cobrança não são inferidos: veja o [guia de prontidão PAYG](../arc-sql-payg-readiness/README.pt-BR.md).
-- **Linhas.** As grades mostram até 1.000 linhas; visão sem achados não é exportação exaustiva.
+- **Linhas.** As grades solicitam até 10.000 linhas; o ARG retorna até [1.000 por requisição](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data). Paginação no portal não verificada. Vazio significa sem exceções visíveis, não ambiente saudável.
 - **Rótulos.** Os rótulos dos parâmetros estão em português; `validationResult` fica em inglês.
 - Sem comandos de exclusão/alteração, botões de correção ou inventário saudável completo.
 

@@ -258,7 +258,7 @@ foreach ($test in @(
   $query = $available.Replace('{ExtPublisher}', 'test').Replace('{ExtType}', 'test').Replace('{ExtLocation}', 'test').
     Replace('{ExtAvailable}', '1.2.3').Replace('{ExtAvailableJson}', '1.2.3').
     Replace('{OsFilter}', "'$($test.OS)'").Replace('{StatusFilter}', "'$($test.State)'").Replace('{AutoUpgradeFilter}', "'$($test.Auto)'")
-  $query += "`n| summarize Total = sum(Machines) | project Passed = Total == $($test.Expected)"
+  $query += "`n| summarize Total = sumif(Machines, Version startswith 'TOTAL ('), VersionCount = sumif(Machines, not(Version startswith 'TOTAL (')) | project Passed = Total == $($test.Expected) and VersionCount == $($test.Expected)"
   Invoke-Fixture "extension-count-$($test.Name)" $query 1
 }
 

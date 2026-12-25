@@ -32,13 +32,13 @@ Version comparison is operational: minor-version distance does not measure relea
 
 | Tab | What it shows |
 |---|---|
-| 1-2 Overview | Connection, floor, version comparison and upgrade counts; servers that need action (first 50). The *Distribution charts* switch, inside this tab, adds 6 chart queries when On. |
-| 3 Advisor | Advisor recommendations and later connection changes; freshness and resolution are not established. |
+| 1-2 Overview | Connection, floor, version and upgrade signals (first 50 matches). Empty does not cover Advisor, Policy, extensions or OS support. *Distribution charts* adds 6 queries. |
+| 3 Advisor | Visible recommendations and later connection changes. Percentages use each tenant's filtered fleet, or the subscription if the tenant is not reported. |
 | 4 Inventory | Up to 1,000 servers with reported OS fields; *Guidance* On shows the dated summary of both official OS tables. |
 | 5 Automatic upgrade | Minimum version met (not full eligibility), settings, blockers and last attempt. |
 | 6 Reference and paths | Reference per OS, exact downloads and OS-compatible next steps; no rollout or downgrade recommendation. |
 | 7 Policy | Evaluations of policies that manage the agent or its automatic upgrade. |
-| 8 Extensions | Publisher, type and region, catalog versions and diagnostics. Select a row (▸) to load the comparison grids; select it again to clear. |
+| 8 Extensions | Publisher, type, region and diagnostics. Select ▸ to read the regional [catalog](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01) using a subscription from that row; select again to clear. |
 
 The navigation buttons, titles, messages and calculated values are in English in this edition. Column names stay as technical identifiers, and states reported by Azure (`Connected`, `Succeeded`, `Failed`…) appear as reported.
 
@@ -74,7 +74,7 @@ Template parameters: `workbookDisplayName` (default *Azure Arc Connected Machine
 | `SupportWindow` | 12 | Minor-version distance, **not months or support** |
 | `AutoUpgradeTolerance` | 1 | Heuristic for *On track*; also requires connection and no failed last attempt |
 | `MinAutoUpgradeVersion` | 1.67 | Minimum version only; other [requirements](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) are not validated |
-| `SecurityFloorVersion` | 1.65 | Configured threshold, not a vulnerability detector; agents below 1.65 are affected by CVE-2026-47632 (below 1.63 also CVE-2026-40381) |
+| `SecurityFloorVersion` | 1.70 | Operational floor, not a vulnerability detector. [Agent release notes](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes#version-170---november-2026) recommend 1.70 for CVE-2026-111497 (checked on 2026-12-25). |
 | `LatestOverride` | empty | Manual reference; when filled it **takes priority over every other source**. Update or clear it after each release |
 
 **Configuration Manager.** A [linked device](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) without `agentVersion` and with a blank or `AwaitingConnection` status is *Inventory only*: listed, but excluded from agent, disconnection and upgrade metrics.
@@ -99,7 +99,8 @@ Expected: exit code `0` and 0 FAIL. Rows marked **Skipped (aguarda seleção)** 
 
 | Item | Where it is used | Source | Status |
 |---|---|---|---|
-| Microsoft.HybridCompute api-version `2024-05-20-preview` | *Official sources* (Guidance On): REST call that enables automatic upgrade; not used by any query | [Automatically upgrade the agent](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | Preview (checked on 2026-12-20) |
+| Configuration Manager connector | Inventory-only classification | [Connector overview](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview) | Preview (checked on 2026-12-25) |
+| Microsoft.HybridCompute api-version `2024-05-20-preview` | *Official sources*: example for enabling automatic upgrade; not called by the workbook | [Automatically upgrade the agent](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | Preview (checked on 2026-12-25) |
 
 The queries use api-versions without `-preview` (`ApiVersion` 2025-01-13, `ExtApiVersion` 2026-09-01). Preview items can change or be withdrawn; check their status at each review.
 
@@ -113,7 +114,7 @@ The queries use api-versions without `-preview` (`ApiVersion` 2025-01-13, `ExtAp
 | 2026-12-20 | Local candidate, offline (historical, before publication) | Compared the edition's ARM, scope and filter defaults, queries, icons and routes with the baseline. |
 | 2026-12-21 | 5.4.3, published, EN and PT | Deployed by the user from each edition's own public **Deploy to Azure** button; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Overview → Inventory, scope kept at All); not exhaustive. |
 
-This evidence covers deployment and sampled navigation, not every panel, query or semantic case. Details per change: [CHANGELOG](CHANGELOG.md).
+This revision was checked offline in both languages; no live queries or portal clicks. Historical validation was sampled. See the [changelog](CHANGELOG.md).
 
 ## Official documentation
 

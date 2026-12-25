@@ -46,12 +46,14 @@ if ($Worker) {
       [Console]::WriteLine("OBSERVED=$($Query.Substring(8))")
       [pscustomobject]@{ value = $Query.Substring(8) }
     } elseif ($Query -eq 'extensions') {
-      [pscustomobject]@{ Publisher = 'MockPublisher'; ExtensionType = 'MockType'; Location = 'MockLocation' }
+      [pscustomobject]@{ Publisher = 'MockPublisher'; ExtensionType = 'MockType'; Location = 'MockLocation'; CatalogSubscription = '00000000-0000-0000-0000-000000000001' }
     } elseif ($Query -eq 'choices') {
       [pscustomobject]@{ value = 'first'; selected = $false }
       [pscustomobject]@{ value = 'chosen'; selected = $true }
+    } elseif ($Query -eq 'ordinal-dropdown') {
+      [pscustomobject][ordered]@{ id = 'stable-key'; value = 'Display label'; selected = $true }
     } elseif ($Query -eq 'apostrophe') {
-      [pscustomobject]@{ value = "O'Brien" }
+      [pscustomobject]@{ value = "C:\O'Brien`t" }
     } elseif ($Query -eq 'multi-selected') {
       [pscustomobject]@{ value = 'linux'; selected = $true }
       [pscustomobject]@{ value = 'windows'; selected = $false }
@@ -108,10 +110,11 @@ if ($Worker) {
       $body = @{ count = $data.Count; totalRecords = $total; data = $data; resultTruncated = $truncated }
       if ($query -eq 'missing-count') { $body.Remove('count') }
       if ($skip) { $body.'$skipToken' = $skip }
-      return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 20) }
+      $headers = if ($query -eq 'scope-truncated') { @{ 'x-ms-tenant-subscription-limit-hit' = @('true') } } else { @{} }
+      return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 20); Headers = $headers }
     }
     [Console]::WriteLine("ARM_PATH=$Path")
-    if ($Case -eq 'selection-drill-failure' -and $Path -like '/selected/*') { throw 'Mock selected extension failure' }
+    if ($Case -eq 'selection-drill-failure' -and $Path -like '*/selected/*') { throw 'Mock selected extension failure' }
     if ($Path -like '/fail-*') { throw "Mock error: $Path" }
     if ($Case -eq 'arm-nested-column') {
       return [pscustomobject]@{ StatusCode = 200; Content = '{"value":[{"properties":{"publisher":"contoso","version":"9.9"}}]}' }
@@ -165,6 +168,7 @@ if ($Worker) {
     'arg-retry-page' { $items = @(New-Query 'retry-page'); $arguments.MaxRetries = 1 }
     'arg-retry-500' { $items = @(New-Query 'retry-500'); $arguments.MaxRetries = 1 }
     'arg-incomplete' { $items = @(New-Query 'incomplete') }
+    'arg-incomplete-scope' { $items = @(New-Query 'scope-truncated') }
     'arg-missing-count' { $items = @(New-Query 'missing-count') }
     'arg-exact-cap' { $items = @(New-Query 'exact-cap') }
     'arg-repeated-token' { $items = @(New-Query 'repeated-token') }
@@ -196,6 +200,17 @@ if ($Worker) {
       )
       $items = @(New-Query 'observe:{DerivedSummary}')
       $arguments.FilterCombos = 'OneFactor'
+    }
+    'combo-dependency-chain' {
+      $parameters = @(
+        [pscustomobject]@{ name = 'OsFilter'; type = 2; quote = "'"; value = @('windows'); jsonData = '["linux"]' },
+        (New-Parameter 'Derived' 'derive:{OsFilter}'),
+        (New-Parameter 'Final' 'derive:resolved {Derived}'),
+        (New-Parameter 'Manual' 'fail-{OsFilter}')
+      )
+      $items = @(New-Query 'observe:{Final}/{Manual}')
+      $arguments.FilterCombos = 'OneFactor'
+      $arguments.SetParam = @{ Manual = 'manual' }
     }
     'combo-explosion-capped' {
       # Two filters x 51 selections (50 values + "All") = 2601 scenarios, over the overall cap, even though
@@ -316,6 +331,14 @@ if ($Worker) {
       $items = @(New-Query 'let x = union A, B; x | join (C) on k | join (D) on k | join (E) on k')
       $arguments.DryRun = $true
     }
+    'arg-mv-apply-panel' {
+      $items = @(New-Query 'resources | mv-apply x = y on (summarize count())')
+      $arguments.DryRun = $true
+    }
+    'arg-mv-apply-parameter' {
+      $parameters = @(New-Parameter 'Unsupported' 'resources | mv-apply x = y on (summarize count())')
+      $arguments.DryRun = $true
+    }
     { $_ -in 'combined-limit-dry', 'combined-limit-burst', 'combined-limit-parameter' } {
       $text = 'union A, B | join (C) on k | union (D) | join (E) on k'
       if ($Case -eq 'combined-limit-parameter') { $parameters = @(New-Parameter 'OverLimit' $text) }
@@ -324,7 +347,7 @@ if ($Worker) {
       $arguments.Burst = $Case -eq 'combined-limit-burst'
     }
     'operator-limit-ok' {
-      $text = ('T | where x == "{0}" // | union (B)' -f '| join | union | join | join') + "`n| join (A) on k | union (B) | union (C) | mv-expand y"
+      $text = ('T | where x == "{0}" // | union (B)' -f '| join | union | join | join | mv-apply') + "`n| join (A) on k | union (B) | union (C) | mv-expand y"
       $items = @(New-Query $text)
       $arguments.DryRun = $true
     }
@@ -352,6 +375,10 @@ if ($Worker) {
     }
     'selected-dropdown' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'choices'; queryType = 1 })
+      $items = @(New-Query 'observe:{Choice}')
+    }
+    'ordinal-dropdown' {
+      $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'ordinal-dropdown'; queryType = 1 })
       $items = @(New-Query 'observe:{Choice}')
     }
     'lazy-selected-dropdown' {
@@ -394,9 +421,10 @@ if ($Worker) {
       $selection.content.exportedParameters = @(
         @{ fieldName = 'Location'; parameterName = 'ExtLocation' },
         @{ fieldName = 'Publisher'; parameterName = 'ExtPublisher' },
-        @{ fieldName = 'ExtensionType'; parameterName = 'ExtType' }
+        @{ fieldName = 'ExtensionType'; parameterName = 'ExtType' },
+        @{ fieldName = 'CatalogSubscription'; parameterName = 'ExtSubscription' }
       )
-      $path = '/selected/{ExtLocation}/{ExtPublisher}/{ExtType}'
+      $path = '/subscriptions/{ExtSubscription}/selected/{ExtLocation}/{ExtPublisher}/{ExtType}'
       if ($Case -eq 'selection-drill-unresolved') {
         $selection.content.exportedParameters += @{ fieldName = 'Other'; parameterName = 'UnfilledSelection' }
         $path += '/{UnfilledSelection}'
@@ -471,6 +499,7 @@ $cases = @(
   @{ Name = 'arg-retry-page'; Exit = 0; Status = 'OK_AFTER_429'; Rows = 2; N429 = 1; Required = 'ARG_PAGE=first'; RequiredCount = 1; RequiredWait = 'WAIT_SECONDS=7' },
   @{ Name = 'arg-retry-500'; Exit = 0; Status = 'OK'; Rows = 1; Retries = 1 },
   @{ Name = 'arg-incomplete'; Exit = 1; Status = 'INCOMPLETE' },
+  @{ Name = 'arg-incomplete-scope'; Exit = 1; Status = 'INCOMPLETE' },
   @{ Name = 'arg-missing-count'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arg-exact-cap'; Exit = 0; Rows = 10000 },
   @{ Name = 'arg-repeated-token'; Exit = 1; Status = 'FAILED' },
@@ -479,6 +508,7 @@ $cases = @(
   @{ Name = 'burst-cache-rejected'; Exit = 1 },
   @{ Name = 'subset-combinations'; Exit = 0; Required = "OBSERVED='windows','linux'"; QueryCount = 5 },
   @{ Name = 'combo-dependent-recompute'; Exit = 0; Required = "OBSERVED='windows'" },
+  @{ Name = 'combo-dependency-chain'; Exit = 0; Required = "OBSERVED=resolved 'linux'/manual"; Forbidden = 'FAILED_PARAMETER_QUERY=' },
   @{ Name = 'combo-explosion-capped'; Exit = 1 },
   @{ Name = 'nested-language'; Exit = 0; Forbidden = 'ARG_CALL=fail-hidden' },
   @{ Name = 'hidden-language-parameter-no-overwrite'; Exit = 0; Observed = 'Oi' },
@@ -495,7 +525,7 @@ $cases = @(
   @{ Name = 'arm-missing-value'; Exit = 1; Parameter = 'MissingValue' },
   @{ Name = 'version-filter-semantic'; Exit = 0; Observed = '1.10' },
   @{ Name = 'arm-urlencode'; Exit = 0; Required = 'ARM_PATH=/encode?api-version=2026-09-01&filter=a%26b' },
-  @{ Name = 'quote-escaping'; Exit = 0; Observed = "'O''Brien'" },
+  @{ Name = 'quote-escaping'; Exit = 0; Observed = "'C:\\O\'Brien\t'" },
   @{ Name = 'multiselect-selected-rows'; Exit = 0; Observed = "'linux'" },
   @{ Name = 'empty-rows-select-all'; Exit = 0; Observed = "'All'" },
   @{ Name = 'failed-query'; Exit = 1; Status = 'FAILED' },
@@ -504,6 +534,8 @@ $cases = @(
   @{ Name = 'unresolved-live'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'operator-limit-dry'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'operator-limit-let-union'; Exit = 1; Status = 'FAILED' },
+  @{ Name = 'arg-mv-apply-panel'; Exit = 1; Status = 'FAILED'; Forbidden = 'ARG_CALL=' },
+  @{ Name = 'arg-mv-apply-parameter'; Exit = 1; Parameter = 'Unsupported'; Forbidden = 'ARG_CALL=' },
   @{ Name = 'combined-limit-dry'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'combined-limit-burst'; Exit = 1; Status = 'FAILED'; Forbidden = 'token requests are disabled' },
   @{ Name = 'combined-limit-parameter'; Exit = 1; Parameter = 'OverLimit'; Forbidden = 'ARG_CALL=' },
@@ -514,6 +546,7 @@ $cases = @(
   @{ Name = 'language-casing-normalized'; Exit = 0; Observed = 'PT' },
   @{ Name = 'scalar-arm'; Exit = 0; Observed = '1.69' },
   @{ Name = 'selected-dropdown'; Exit = 0; Observed = 'chosen' },
+  @{ Name = 'ordinal-dropdown'; Exit = 0; Observed = 'stable-key' },
   @{ Name = 'lazy-selected-dropdown'; Exit = 0; Observed = 'chosen' },
   @{ Name = 'global-arg-failure'; Exit = 1; Parameter = 'GlobalFailure' },
   @{ Name = 'global-arm-failure'; Exit = 1; Parameter = 'GlobalFailure' },
@@ -526,7 +559,7 @@ $cases = @(
   @{ Name = 'selection-default-single'; Exit = 0; Skipped = 1; Forbidden = '<Red>' },
   @{ Name = 'selection-lazy-default'; Exit = 0; Skipped = 2; Forbidden = '<Red>' },
   @{ Name = 'selection-unknown'; Exit = 1; Parameter = 'Waiting' },
-  @{ Name = 'selection-drill-success'; Exit = 0; Skipped = 2; Required = 'ARM_PATH=/selected/MockLocation/MockPublisher/MockType'; RequiredCount = 2; Forbidden = '<Red>' },
+  @{ Name = 'selection-drill-success'; Exit = 0; Skipped = 2; Required = 'ARM_PATH=/subscriptions/00000000-0000-0000-0000-000000000001/selected/MockLocation/MockPublisher/MockType'; RequiredCount = 2; Forbidden = '<Red>' },
   @{ Name = 'selection-drill-failure'; Exit = 1; Skipped = 2; Parameter = 'ExtAvailable'; Scenario = 'drill:MockType' },
   @{ Name = 'selection-drill-unresolved'; Exit = 1; Skipped = 2; Parameter = 'ExtAvailable'; Scenario = 'drill:MockType' },
   @{ Name = 'workbook-agent-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
@@ -803,6 +836,25 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "Diagnostic color rules must not present unassessed health as success: $name"
       }
     }
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+      $agent = @{}; foreach ($item in $editionItems.Items) { $agent[$item.name] = $item.content.query }
+      foreach ($param in $editionItems.Items.content.parameters | Where-Object name -in 'ExtAvailable','ExtAvailableJson') {
+        if (($param.query | ConvertFrom-Json).path -cnotlike '/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/*') {
+          throw 'The Extension Metadata API must use a subscription from the selected row.'
+        }
+      }
+      if (-not $agent['ext-available'].Contains('pack_array(key,long(-1))') -or $agent['ext-available'] -match '\|\s*union\b') {
+        throw 'Per-version counts and the TOTAL row must share the filtered input.'
+      }
+      if (-not $agent['adv-summary'].Contains(') on ScopeKey') -or
+          [regex]::Matches($agent['adv-summary'], "'tenant:',tolower\(tenantId\)").Count -ne 2) {
+        throw 'Advisor numerator and denominator must share the same scope key.'
+      }
+      if ($agent['ext-detail'] -match '\bdcountif\(' -or
+          -not $agent['ext-detail'].Contains('| distinct ver, vr, selRank, a, ar')) {
+        throw 'Extension version distances must count deduplicated catalog versions exactly.'
+      }
+    }
   } elseif ($project -eq 'arc-sql-payg-readiness') {
     $estimators = @($items | Where-Object { $_.type -eq 3 -and $_.content.query.Contains('| extend CoreEstimate = case(') })
     if ($estimators.Count -ne 7) { throw 'Unexpected SQL estimator count.' }
@@ -811,6 +863,20 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
           -not $item.content.query.Contains('min_of(RawCores, StandardCoreLimit)') -or
           -not $item.content.query.Contains("TopEdition == 'Not identified' or isnull(RawCores)")) {
         throw "SQL capacity regression: $($item.name)"
+      }
+    }
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+      $payg = @{}; foreach ($item in $editionItems.Items) { $payg[$item.name] = $item.content.query }
+      foreach ($name in 'summary_metrics','license_matrix','review_table','firstwave_table','full_inventory','architecture_options','official_billable_connected') {
+        $query = $payg[$name]
+        if ($query -notmatch "ActiveStdLimit=max\(iff\(EditionRank == 5 and (?:InstLic|InstanceLicenseType) !~ 'HADR'" -or
+            ($query -match 'EsuVersionInstances=countif' -and $query -notmatch "EsuVersionInstances=countif[^\r\n]+?Edition has_any \('Developer','Evaluation','Express','Web'\)")) {
+          throw "Standard capacity or ESU edition filters diverged in $name."
+        }
+      }
+      if ($payg['version_matrix'] -match '\bdcount\(' -or $payg['chart_license'] -match '\bdcount\(' -or
+          -not $payg['pcore_alignment'].Contains("set_has_element(RgPlans, strcat(tolower(resourceGroup),'|',toupper(HostLicenseType)))")) {
+        throw 'PAYG charts must use exact counts and RG pCore matches must stay in the host RG.'
       }
     }
     $architectureQuery = ($items | Where-Object name -eq 'architecture_options').content.query
@@ -867,6 +933,23 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         -not $ag.content.query.Contains('missingHealth=countif(isempty(synchronizationHealth))') -or
         -not $license.content.query.Contains('| where isnotempty(finding)')) {
       throw 'Reconciliation exception-only filters or unknown-metadata preservation regressed.'
+    }
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+      $recon = @{}; foreach ($item in $editionItems.Items) { $recon[$item.name] = $item.content.query }
+      foreach ($check in @(@('fci-host-no-node', 'nodeKey'), @('fci-node-not-declared', 'clusterKey'))) {
+        $query = $recon[$check[0]]
+        if (-not $query.Contains("on subKey,rgKey,$($check[1])") -or
+            [regex]::Matches($query, 'rgKey=tolower\(resourceGroup\)').Count -ne 2 -or
+            [regex]::Matches($query, "!contains '/providers/microsoft.compute/virtualmachines/'").Count -ne 2) {
+          throw "Both sides of $($check[0]) must use the SQL resource scope and exclude Azure VM projections."
+        }
+      }
+      if (-not $recon['license-exceptions'].Contains("activationState !in~ ('Terminated','Completed','Deleted')")) {
+        throw 'ESU terminal states must not be counted as license exceptions.'
+      }
+      if (-not $recon['conn-extension-health'].Contains("findingStatus=case(provisioningState =~ 'Failed',")) {
+        throw 'A missing extension message must not mask a reported provisioning failure.'
+      }
     }
   }
   Write-Host "PASS workbook invariants: $project"

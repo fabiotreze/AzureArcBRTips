@@ -241,6 +241,8 @@ function Test-Docs([string]$Folder, [string]$Name, [string]$Version) {
     }
     if ($guide.Lang -eq 'PT') { Assert-True (-not $text.Contains('learn.microsoft.com/en-us/')) "$Folder/$($guide.File): Learn links without /en-us/" }
     Assert-True (-not (Test-Bom $path) -and -not [IO.File]::ReadAllText($path).Contains("`r")) "$Folder/$($guide.File): UTF-8 without BOM, LF"
+    $words = [regex]::Matches($text, '\S+').Count
+    Assert-True ($words -le 1500) "$Folder/$($guide.File): at most 1,500 words" "$words whitespace-delimited tokens"
   }
   $changelog = Join-Path $dir 'CHANGELOG.md'
   $lines = (Get-LfText $changelog).Split("`n")
@@ -331,6 +333,21 @@ Assert-True (-not $rootPt.Contains('learn.microsoft.com/en-us/')) 'README.md: Le
 foreach ($name in @($arc.Values) + $postureName) {
   Assert-True ($rootPt.Contains("[$name](") -and $rootEn.Contains("[$name](")) "catalogs list '$name'"
 }
+$catalogPattern = '(?m)^\|[^\r\n]+\]\(workbooks/(?<project>[^/]+)/README(?:\.pt-BR)?\.md\)[^\r\n]+?\| (?<created>\d{4}-\d{2}-\d{2}) \| \[(?<review>\d{4}-\d{2}-\d{2})\]\(workbooks/\k<project>/CHANGELOG\.md\) \|$'
+$catalogs = @{}
+foreach ($edition in @(@{ Lang = 'PT'; Text = $rootPt }, @{ Lang = 'EN'; Text = $rootEn })) {
+  $catalogs[$edition.Lang] = @(foreach ($match in [regex]::Matches($edition.Text, $catalogPattern)) {
+    $project = $match.Groups['project'].Value
+    $logHead = [regex]::Match((Get-LfText (Join-Path $root "workbooks/$project/CHANGELOG.md")), '(?m)^## \d+\.\d+\.\d+ \u2014 (\d{4}-\d{2}-\d{2})$')
+    $revision = $match.Groups['review'].Value
+    Assert-True ($logHead.Success -and $revision -ceq $logHead.Groups[1].Value) "$($edition.Lang) catalog revision matches $project changelog"
+    [pscustomobject]@{ Project = $project; Created = $match.Groups['created'].Value; Revision = $revision }
+  })
+  $rows = $catalogs[$edition.Lang]
+  $expected = @($rows.Revision | Sort-Object -Descending)
+  Assert-True ($rows.Count -eq ($arc.Count + 1) -and ($rows.Revision -join ',') -eq ($expected -join ',')) "$($edition.Lang) catalog dates are newest first"
+}
+Assert-True ((ConvertTo-Json -InputObject $catalogs.PT -Compress) -ceq (ConvertTo-Json -InputObject $catalogs.EN -Compress)) 'root catalogs agree on order and dates'
 $current = @(Get-ChildItem -Path (Join-Path $root 'workbooks') -Recurse -File -Include '*.json', '*.md' | Where-Object Name -ne 'CHANGELOG.md') +
   @(Get-ChildItem -LiteralPath (Join-Path $root 'templates') -File -Filter '*.json') +
   @(Get-Item -LiteralPath (Join-Path $root 'README.md'), (Join-Path $root 'README.en-US.md'), (Join-Path $root 'DISCLAIMER.md'))

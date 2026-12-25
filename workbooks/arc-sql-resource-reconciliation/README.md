@@ -41,7 +41,7 @@ flowchart TD
 
     DB["Databases<br/>sqlserverinstances/databases"]
     AG["Availability groups"]
-    LIC["SQL or ESU license<br/>subscription scope"]
+    LIC["SQL or ESU license<br/>scope metadata"]
 
     X -->|"installed on"| M
     I1 -->|"containerResourceId"| M
@@ -65,7 +65,7 @@ flowchart TD
 | FCI | Projections | Incomplete metadata, absent referenced instance (`sqlInstanceId`), missing consolidated projection or inconsistent summary (heuristic) |
 | FCI | Declared host / node | Declared host without node projection, or node projection outside the declared hosts |
 | Availability groups | AG health | Unhealthy, missing or conflicting metadata |
-| Licenses | License metadata | Incomplete SQL license fields, or ESU license whose `activationState` is not Active |
+| Licenses | License metadata | Incomplete SQL license fields or ESU without `Active`; excludes `Terminated`, `Completed` and `Deleted` |
 | Validation guide | — | ARG versus direct provider checks; no resource-changing actions |
 
 ## Requirements and permissions
@@ -116,13 +116,15 @@ Check: exit code `0` and "No failed queries or parameter failures."; keep the CS
 
 ## Preview features
 
-No preview items (checked on 2026-12-20). The queries read only ARG (no `api-version`); the Learn pages on FCI, AGs and licensing do not mark them as preview.
+| Item | Where it is used | Source | Status |
+|---|---|---|---|
+| Azure Extension for SQL Server on Linux | SQL extension evidence in Connectivity and Relationships | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-25) |
 
 ## Validation performed
 
 On 2026-11-06, in a lab subscription, the 15 queries ran without error in PT and EN, normal and burst (no error, not real findings); only the **Connectivity** tab was **verified in the portal**. Nothing in Azure was changed. Version 1.3.0 passed the offline checks on 2026-12-20; its portal rendering is not verified.
 
-Historical, before publication: the local candidate was compared offline with the baseline for template embedding, filters, navigation, queries and icons.
+This revision was checked offline in both languages; its queries and portal rendering were not verified in Azure.
 
 Published 1.3.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Relationships → Connectivity, scope kept at All); not exhaustive.
 
@@ -146,10 +148,10 @@ Verified on 2026-11-06 or 2026-11-13 unless stated:
 ## Known limits
 
 - **ARG is eventually consistent.** A 404 is inconclusive until ID, API version, access and scope are checked; a move between resource groups or subscriptions looks like an absence.
-- **FCI.** Classification uses observed metadata arrays (shape **not verified**); host names are compared without domain suffix; collection timing can cause transient gaps.
-- **AGs.** Projections correlate by `availabilityGroupId`; that does not show that all replicas were found.
+- **FCI.** Host/node comparisons use the same subscription and resource group; domain suffixes are ignored. `alwaysOnRole` takes precedence. Array-based fallback and collection timing can still cause transient gaps.
+- **AGs.** `availabilityGroupId` is correlated within each subscription; this does not show that all replicas were found.
 - **Licenses.** Missing metadata is a review signal; provisioning state is not used because the license API specs lack it (verified 2026-11-10). Entitlement and billing are not inferred: see the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
-- **Rows.** Grids show up to 1,000 rows; a clean view is not an exhaustive export.
+- **Rows.** Grids request up to 10,000 rows; ARG returns at most [1,000 per request](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data). Portal paging is not verified. Empty means no visible matching exceptions, not a healthy estate.
 - **Labels.** Parameter labels match this edition; `validationResult` stays in English.
 - No delete/update commands, remediation buttons or full healthy inventory.
 

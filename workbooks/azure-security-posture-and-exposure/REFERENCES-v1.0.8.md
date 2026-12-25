@@ -1,6 +1,6 @@
 # References and examples — Posture 1.0.8 (EN-US)
 
-Static material; opening this annex does not run queries. Also applies to 1.0.9 through 1.0.15; see the CHANGELOG for changes to grids and exported columns.
+Historical material for 1.0.8; opening this annex does not run queries. These examples are not current workbook queries. Use the [guide](README.md), the panel's native query and the [changelog](CHANGELOG.md) to check current filters, time windows and output fields.
 
 ## ideal-fontes
 

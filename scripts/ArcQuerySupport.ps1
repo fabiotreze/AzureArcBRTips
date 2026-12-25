@@ -37,8 +37,10 @@ function Invoke-ArcGraphQuery {
   param([string]$Query, [string[]]$Subs, [int]$RowLimit = [int]::MaxValue,
         [int]$MaxRetries = 5, [ref]$Throttles = [ref]0, [ref]$OtherRetries = [ref]0)
 
+  if ($Subs.Count -gt 1000) { throw 'ARG accepts at most 1,000 explicit subscriptions per query. Narrow the scope.' }
   $rows = [Collections.Generic.List[object]]::new()
   $skip = $null; $expected = $null
+  $scopeTruncated = $false
   $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
   do {
     $options = @{ '$top' = [math]::Min(1000, $RowLimit - $rows.Count); resultFormat = 'objectArray' }
@@ -48,6 +50,9 @@ function Invoke-ArcGraphQuery {
     $payload = $request | ConvertTo-Json -Depth 10
     $response = Invoke-ArcReadRequest -Method POST -Path '/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01' `
       -Payload $payload -MaxRetries $MaxRetries -Throttles $Throttles -OtherRetries $OtherRetries
+    if ($response.Headers -and [string]($response.Headers['x-ms-tenant-subscription-limit-hit'] | Select-Object -First 1) -eq 'true') {
+      $scopeTruncated = $true
+    }
     $page = $response.Content | ConvertFrom-Json -Depth 100
     if (-not $page.PSObject.Properties['count'] -or $page.count -isnot [long] -or $page.totalRecords -isnot [long] -or
         $page.data -isnot [array] -or [string]$page.resultTruncated -notin @('true', 'false')) {
@@ -65,5 +70,5 @@ function Invoke-ArcGraphQuery {
     if ($rows.Count -ge $RowLimit) { break }
   } while ($skip)
 
-  [pscustomobject]@{ Rows = $rows.ToArray(); Truncated = $more }
+  [pscustomobject]@{ Rows = $rows.ToArray(); Truncated = $more -or $scopeTruncated }
 }

@@ -72,9 +72,30 @@ $physical.Manufacturer = 'Example Manufacturer'
 $physical.Model = 'Bare metal'
 $physical.PhysicalCores = 64
 $physicalRows = @(New-HostRecords -Instances @((Inst 'std' 'Standard Edition' 'SQL Server 2019')) -Machines @($physical) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
-Assert-Equal $physicalRows[0].CoreEstimateNotBilling 64 'physical Standard uses physical cores without a VM capacity cap'
+Assert-Equal $physicalRows[0].CoreEstimateNotBilling 24 'snapshot applies the workbook capacity estimate to physical Standard, not a billing cap'
 $mixedRows = @(New-HostRecords -Instances @((Inst 'std' 'Standard Edition' 'SQL Server 2019'), (Inst 'std' 'Express Edition' 'SQL Server 2025')) -Machines @((Mach 'std' 'Connected' 64)) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal $mixedRows[0].CoreEstimateNotBilling 24 'Express 2025 does not increase the Standard capacity estimate'
+$mixedRows = @(New-HostRecords -Instances @(
+    (Inst 'std' 'Standard Edition' 'SQL Server 2019'),
+    (Inst 'std' 'Standard Developer' 'SQL Server 2025'),
+    (Inst 'std' 'Standard' 'SQL Server 2025' 'HADR'),
+    (Inst 'std' 'Web Edition' 'SQL Server 2016')
+  ) -Machines @((Mach 'std' 'Connected' 64)) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
+Assert-Equal $mixedRows[0].CoreEstimateNotBilling 24 'Developer and HADR versions do not increase active Standard capacity'
+Assert-Equal ($mixedRows[0].Findings -like '*ESU_MISSING*') $false 'a Web 2016 instance on a mixed host does not open an ESU gap'
+Assert-Equal (Row 'pcoreok').CoreEstimateNotBilling $null 'pCore hosts are excluded from the direct core estimate'
+
+$scopeHost = Mach 'pcoreok'
+$scopeHost | Add-Member -NotePropertyName TenantId -NotePropertyValue 'tenant-test-a'
+$scopeLicenses = @(
+  [pscustomobject]@{ LicenseSubscriptionId = $sub; LicenseTenantId = 'tenant-test-b'; BillingPlan = 'PAYG'; ActivationState = 'Activated'; ScopeType = 'Tenant' },
+  [pscustomobject]@{ LicenseSubscriptionId = $sub; LicenseResourceGroup = 'other-rg'; BillingPlan = 'PAYG'; ActivationState = 'Activated'; ScopeType = 'ResourceGroup' },
+  [pscustomobject]@{ LicenseTenantId = 'TENANT-TEST-A'; BillingPlan = 'Paid'; ActivationState = 'Activated'; ScopeType = 'Tenant' }
+)
+$scopeRows = @(New-HostRecords -Instances $instances -Machines @($scopeHost) -Extensions $exts -Licenses $scopeLicenses -SnapshotLabel 'T' -CapturedAt 'x')
+$scopeRow = $scopeRows | Where-Object HostId -eq (Hid 'pcoreok')
+Assert-Equal $scopeRow.PhysicalCoreLicensePlans 'Paid' 'wrong tenant and resource group do not supply a matching plan'
+Assert-Equal ($scopeRow.Findings -like '*PCORE_PLAN_MISMATCH*') $true 'wrong scope cannot clear a plan mismatch'
 
 # Compare: host moves from NotPAYG to DirectPAYG; one planned host stays.
 $snapBefore = @(New-HostRecords -Instances $instances -Machines $machines -Extensions @((Ext 'direct' 'Paid'), (Ext 'paid2016' 'Paid'), (Ext 'std' 'Paid'), (Ext 'free' 'Paid'), (Ext 'pcoreok' 'Paid'), (Ext 'pcoremismatch' 'Paid')) -Licenses $lic -SnapshotLabel 'Before' -CapturedAt 'b')
@@ -90,6 +111,13 @@ $v = @(Get-PlannedVerdicts -Planned $planned -AfterRows $rows)
 Assert-Equal ($v | Where-Object Planned -eq 'direct').Verdict 'CONVERTED' 'planned converted'
 Assert-Equal ($v | Where-Object Planned -eq 'std').Verdict 'NOT_CONVERTED' 'planned not converted'
 Assert-Equal ($v | Where-Object Planned -eq 'ghost').Verdict 'NOT_FOUND_AFTER' 'planned not found'
+$paidPcore = [pscustomobject]@{ HostId = 'fake-a'; MachineName = 'duplicate'; Scenario = 'PhysicalCoreLicense'; LicenseType = 'Paid'; Check = 'OK'; PhysicalCoreLicensePlans = 'Paid' }
+$paygPcore = [pscustomobject]@{ HostId = 'fake-b'; MachineName = 'duplicate'; Scenario = 'PhysicalCoreLicense'; LicenseType = 'PAYG'; Check = 'OK'; PhysicalCoreLicensePlans = 'PAYG' }
+$planned = @([pscustomobject]@{ HostId = 'fake-a' }, [pscustomobject]@{ HostId = 'fake-b' }, [pscustomobject]@{ MachineName = 'duplicate' })
+$v = @(Get-PlannedVerdicts -Planned $planned -AfterRows @($paidPcore, $paygPcore))
+Assert-Equal ($v | Where-Object Planned -eq 'fake-a').Verdict 'NOT_CONVERTED' 'Paid pCore is not a PAYG conversion'
+Assert-Equal ($v | Where-Object Planned -eq 'fake-b').Verdict 'CONVERTED' 'configured PAYG pCore with a matching plan'
+Assert-Equal ($v | Where-Object Planned -eq 'duplicate').Verdict 'AMBIGUOUS_AFTER' 'duplicate display names require a full HostId'
 
 # CSV round trip keeps UTF-8 and values.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("arcpayg_" + [guid]::NewGuid().ToString('N') + '.csv')

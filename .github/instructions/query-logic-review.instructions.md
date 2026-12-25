@@ -1,5 +1,5 @@
 ---
-applyTo: "workbooks/*.json,scripts/*.ps1"
+applyTo: "workbooks/*.json,templates/*.json,scripts/*.ps1"
 ---
 # Query logic review checklist
 
@@ -44,9 +44,10 @@ calling a review done; cite the official source for each threshold or enum claim
    summary/attention panel evaluates (and which it doesn't — e.g. Advisor, Policy, OS support) so an
    empty result isn't read as broader coverage than the query actually provides.
 10. **Classify every finding as one of three kinds** and say which: a confirmed bug (behavior contradicts
-    an official source or the product's own documented claim), a documented limitation/false-positive
-    risk (behavior is correct but worth flagging to the reader), or an interpretation risk (no official
-    source either way). Only the first requires a logic change.
+    an official source, a documented claim or another provable part of the pipeline), a documented
+    limitation risk (the behavior is correct but needs a caveat), or cosmetic/consistency (presentation
+    or naming without a data change). Only the first requires a logic change. Mark unverified
+    interpretations as limitations, not as confirmed bugs.
 11. **Dead/unreachable branches.** Check that every `case()` branch or classification value is reachable
     given upstream `where` filters in the same pipeline — a branch computed after a filter that already
     excludes it will never fire, silently breaking any legend/README claim that it can.
