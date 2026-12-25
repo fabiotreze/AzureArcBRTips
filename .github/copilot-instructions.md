@@ -74,7 +74,7 @@ Owner-approved on 2026-12-20 for every workbook; `scripts/Test-WorkbookStandard.
 
 ## Definition of done for any workbook change
 1. JSON parses; no undefined `{Parameter}` references.
-2. `scripts/Test-ArcWorkbookQueries.ps1` passes: `-DryRun`, `-Language PT`, `-Language EN`, `-Burst` (an occasional `OK_AFTER_429` is acceptable; failures are not).
+2. `scripts/Test-ArcWorkbookQueries.ps1` passes: `-DryRun`, `-Burst`, once per edition against that edition's own workbook JSON (the workbook is fixed per edition via a hidden `Language` parameter; an occasional `OK_AFTER_429` is acceptable; failures are not).
 3. Imported in the portal (Advanced Editor), tabs and buttons clicked in PT and EN.
 4. Version, changelogs, READMEs (EN/PT), template and catalog updated (rules 2, 4, 5, 6).
 5. Posture project: `scripts/Test-PosturePackage.Tests.ps1` and the exporter `-SelfTest -Language pt-br` and `en-us` pass offline. Every project: `scripts/Test-WorkbookStandard.Tests.ps1` passes offline.
