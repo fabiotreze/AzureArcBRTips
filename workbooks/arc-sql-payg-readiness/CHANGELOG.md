@@ -1,6 +1,6 @@
 # Changelog — Azure Arc SQL Server PAYG Readiness
 
-## 2.11.1 — 2026-12-24
+## 2.11.1 — 2026-12-25
 
 - **Fixes (calculation logic, full-repo audit):**
   1. *Platform support*: the SQL-Server-2012-or-earlier detection extracted a 4-digit number from the raw version string with a regex that could capture a build number instead of a year, both missing real old instances and falsely flagging current ones; replaced with the same string-match pattern (`has 'SQL Server 2012'`, `startswith '11.'`, etc.) already used correctly elsewhere in the workbook.
