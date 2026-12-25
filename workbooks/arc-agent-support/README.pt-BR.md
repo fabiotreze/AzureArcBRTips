@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 5.4.6** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
+**Versão atual: 5.4.7** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json)
 
