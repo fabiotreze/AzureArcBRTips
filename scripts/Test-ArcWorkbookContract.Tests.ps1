@@ -54,6 +54,10 @@ Assert-Equal (@(Get-QueryPropertyPaths "resources | extend p=properties | projec
 
 $literalQuery = "resources | where SomeColumn == 'properties.inexistente'"
 Assert-Equal (@(Get-QueryPropertyPaths $literalQuery | Where-Object { -not $_.InLiteral }).Count) 0 'a quoted literal is flagged InLiteral, not treated as a code reference'
+$quotedPath = 'resources | project x=properties["status"]'
+Assert-Equal (Get-QueryPropertyPaths $quotedPath).Text 'properties.status' 'double-quoted property accessors are also recognized'
+$enumPaths = "resources | where properties.status == 'Connected' or properties.Status == 'WrongCase' // properties.status == 'comment'"
+Assert-Equal ((Get-QueryEnumChecks $enumPaths | Sort-Object Literal | ForEach-Object { "$($_.Path)=$($_.Literal)" }) -join ',') 'properties.status=Connected,properties.Status=WrongCase' 'enum checks keep property casing and ignore comments'
 $indexQuery = "resources | where properties.lista[0].inexistente == 'x'"
 $idxPath = @(Get-QueryPropertyPaths $indexQuery)[0]
 Assert-Equal $idxPath.Text 'properties.lista' 'a numeric index still stops segment parsing at the bracket'
@@ -71,6 +75,7 @@ Assert-Equal (Test-ArmPathInSpec -ArmPath '/providers/Microsoft.HybridCompute/os
 Assert-Equal (Get-SourceNote -PathText 'properties.impactedField' -Types @('microsoft.resources/subscriptions', 'microsoft.advisor/recommendations')) 'Learn Resource Graph samples (Advisor, FinOps) and Advisor REST spec 2025-01-01' 'documented source, Advisor field'
 Assert-Equal ([bool](Get-SourceNote -PathText 'properties.impactedField' -Types @('microsoft.policyinsights/policystates'))) $false 'source is scoped by resource type'
 Assert-Equal ([bool](Get-SourceNote -PathText 'properties.hardwareProfile.vmSize' -Types @('microsoft.compute/virtualmachines'))) $true 'vmSize documented by Azure Policy alias'
+Assert-Equal ([bool](Get-SourceNote -PathText 'properties.hardwareProfile.vmsize' -Types @('microsoft.compute/virtualmachines'))) $false 'a misspelled property casing does not inherit documented evidence'
 
 $spec.Files['a.json'].definitions.Machine = $root
 $spec.Files['a.json'].definitions.MachineExtension = @{ type = 'object'; properties = @{ properties = @{ type = 'object'; properties = @{
@@ -97,6 +102,9 @@ function Get-WorkbookQueries([string]$Path) {
       "resources | where type =~ 'microsoft.hybridcompute/machines' | where tostring(properties.status) in~ ('Expired', 'UnknownState')"
     }
     'live.json' { "resources | where type =~ 'microsoft.hybridcompute/machines' | project properties.status" }
+    'literal-before-path.json' {
+      "resources | where type =~ 'microsoft.hybridcompute/machines' | extend label='properties.notInSpec' | project x=properties.notInSpec"
+    }
     'bad-table.json' { "// a comment`nNotATable | take 1" }
     'bad-arm.json' { '{not valid json' }
     'bad-method.json' { '{"method":"DELETE","path":"/providers/Microsoft.HybridCompute/machines/x","urlParams":[]}' }
@@ -106,7 +114,7 @@ function Get-WorkbookQueries([string]$Path) {
   }
   [pscustomobject]@{ Queries = @([pscustomobject]@{ Name = 'fixture'; Query = $query }) }
 }
-$findings = Invoke-ContractCheck -Workbooks @('changes.json', 'other.json', 'sentinels.json', 'agent-status.json', 'bad-table.json', 'bad-arm.json', 'bad-method.json', 'join-ambiguous.json')
+$findings = Invoke-ContractCheck -Workbooks @('changes.json', 'other.json', 'sentinels.json', 'agent-status.json', 'bad-table.json', 'bad-arm.json', 'bad-method.json', 'join-ambiguous.json', 'literal-before-path.json')
 $documented = @($findings | Where-Object { $_.Workbook -eq 'changes' -and $_.Item -like '*settings.*' -and $_.Status -eq 'DOCUMENTED' })
 Assert-Equal $documented.Count 4 'four SQL extension settings have public evidence for the change-key check'
 Assert-Equal (@($documented | Where-Object Detail -match 'https://learn.microsoft.com/').Count) 4 'each documented setting reports a first-party reference'
@@ -116,6 +124,7 @@ Assert-Equal (@($findings | Where-Object { $_.Workbook -eq 'sentinels' -and $_.S
 Assert-Equal (($findings | Where-Object { $_.Workbook -eq 'bad-table' }).Status) 'FAIL' 'a comment before an unrecognized table still produces a finding, not silence'
 Assert-Equal (($findings | Where-Object { $_.Workbook -eq 'bad-arm' }).Status) 'FAIL' 'malformed ARM query JSON produces a FAIL finding, not silence'
 Assert-Equal (($findings | Where-Object { $_.Workbook -eq 'bad-method' }).Status) 'FAIL' 'a non-GET/GETARRAY ARM method fails even when the endpoint supports GET'
+Assert-Equal (($findings | Where-Object { $_.Workbook -eq 'literal-before-path' -and $_.Layer -eq 'Property' }).Status) 'FAIL' 'a preceding string literal cannot suppress a real property reference'
 $ambiguous = $findings | Where-Object { $_.Workbook -eq 'join-ambiguous' -and $_.Item -like '*properties.status' }
 Assert-Equal $ambiguous.Status 'UNVERIFIED' 'a property found under only one of several joined/covered types is UNVERIFIED, not OK'
 Assert-Equal ([bool]($ambiguous.Detail -match 'cannot be confirmed statically')) $true 'the ambiguous-join finding explains why the source type could not be confirmed'

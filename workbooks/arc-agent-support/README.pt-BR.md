@@ -32,13 +32,13 @@ A comparação de versões é operacional: a distância entre versões menores n
 
 | Aba | O que mostra |
 |---|---|
-| 1-2 Visão geral | Contagens de conexão, piso, comparação de versões e upgrade; servidores que precisam de ação (primeiros 50). A chave *Gráficos de distribuição*, dentro desta aba, acrescenta 6 consultas quando On. |
-| 3 Advisor | Recomendações do Advisor e mudanças de conexão posteriores; atualidade e resolução não são comprovadas. |
+| 1-2 Visão geral | Conexão, piso, versões e upgrade (primeiros 50 achados). Vazio não cobre Advisor, Política, extensões ou suporte do SO. *Gráficos de distribuição* acrescenta 6 consultas. |
+| 3 Advisor | Recomendações visíveis e mudanças de conexão. Percentuais por tenant, ou por assinatura se o tenant não for informado. |
 | 4 Inventário | Até 1.000 servidores com os campos de SO reportados; *Orientações* On mostra o resumo datado das duas tabelas oficiais de SO. |
 | 5 Upgrade automático | Mínimo de versão atendido (não é elegibilidade completa), configuração, bloqueios e última tentativa. |
 | 6 Referência e caminhos | Referência por SO, downloads por versão exata e próximos passos compatíveis com o SO; sem recomendação de rollout ou downgrade. |
 | 7 Policy | Avaliações das políticas que gerenciam o agente ou o upgrade automático. |
-| 8 Extensões | Publisher, tipo e região, versões do catálogo e diagnósticos. Clique numa linha (▸) para carregar as grades de comparação; clique de novo para limpar. |
+| 8 Extensões | Publisher, tipo, região e diagnósticos. A seleção ▸ usa uma assinatura da linha no [catálogo regional](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01); clique novamente para limpar. |
 
 Os botões de navegação, títulos, mensagens e valores calculados são exibidos em português nesta edição. Os nomes de coluna ficam como identificadores técnicos, e os estados reportados pelo Azure (`Connected`, `Succeeded`, `Failed`…) aparecem como reportados.
 
@@ -74,7 +74,7 @@ Parâmetros do template: `workbookDisplayName` (padrão *Azure Arc Connected Mac
 | `SupportWindow` | 12 | Distância em versões menores, **não meses nem suporte** |
 | `AutoUpgradeTolerance` | 1 | Heurística para *Em dia*; também exige conexão e última tentativa sem falha |
 | `MinAutoUpgradeVersion` | 1.67 | Só a versão mínima; os demais [requisitos](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) não são validados |
-| `SecurityFloorVersion` | 1.65 | Limite configurado, não detector de vulnerabilidade; agentes abaixo de 1.65 são afetados pela CVE-2026-47632 (abaixo de 1.63, também pela CVE-2026-40381) |
+| `SecurityFloorVersion` | 1.70 | Piso operacional, não detector de vulnerabilidade. As [notas do agente](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes#version-170---november-2026) recomendam 1.70 para a CVE-2026-111497 (verificado em 2026-12-25). |
 | `LatestOverride` | vazio | Referência manual; preenchida, **tem prioridade sobre todas as fontes**. Atualize ou limpe a cada release |
 
 **Configuration Manager.** Um [dispositivo vinculado](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) sem `agentVersion` e com status vazio ou `AwaitingConnection` é *Somente inventário*: listado, mas fora das métricas de agente, desconexão e upgrade.
@@ -99,7 +99,8 @@ Esperado: código de saída `0` e 0 FAIL. Linhas **Skipped (aguarda seleção)**
 
 | Item | Onde é usado | Fonte | Situação |
 |---|---|---|---|
-| api-version `2024-05-20-preview` do Microsoft.HybridCompute | *Fontes oficiais* (Orientações On): chamada REST que ativa o upgrade automático; nenhuma consulta usa | [Upgrade automático do agente](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | Preview (verificado em 2026-12-20) |
+| Conector do Configuration Manager | Classificação de inventário sem agente | [Visão geral do conector](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview) | Preview (verificado em 2026-12-25) |
+| api-version `2024-05-20-preview` do Microsoft.HybridCompute | *Fontes oficiais*: exemplo para ativar upgrade automático; o workbook não o executa | [Upgrade automático do agente](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | Preview (verificado em 2026-12-25) |
 
 As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiVersion` 2026-09-01). Itens em preview podem mudar ou ser retirados; confira a situação a cada revisão.
 
@@ -110,10 +111,10 @@ As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiV
 | 2026-11-12 | 28 máquinas, PT e EN | 719 consultas com sucesso por idioma; DryRun e Burst aprovados; 73 casos semânticos; contrato 0 FAIL |
 | 2026-11-13 | Diagnóstico de extensões, 612 máquinas | 57 linhas agrupadas em 7; condições SQL não saudáveis forçadas numa cópia de teste |
 | 2026-12-20 | 5.4.0, offline | Emulação em Python das verificações offline do CI em PT e EN; PowerShell indisponível |
-| 2026-12-20 | Candidato local, offline (histórico, antes da publicação) | Comparação do ARM, dos padrões de escopo e filtros, das consultas, dos ícones e das rotas desta edição com a base. |
-| 2026-12-21 | 5.4.3, publicada, PT e EN | Implantada pelo usuário com o botão público **Deploy to Azure** do guia de cada edição; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Visão geral → Inventário, escopo mantido em All); não exaustiva. |
+| 2026-12-20 | Candidato local, offline | Templates, filtros, consultas e navegação comparados com a base. |
+| 2026-12-21 | 5.4.3, publicada, PT e EN | Duas edições implantadas pelo usuário. Navegação amostrada em laboratório (Visão geral → Inventário, escopo All). |
 
-Esta evidência cobre a implantação e a navegação por amostragem, não todos os painéis, consultas ou casos semânticos. Detalhes por mudança: [CHANGELOG](CHANGELOG.md).
+Esta revisão foi verificada offline nos dois idiomas, sem consultas ou navegação no Azure. A validação histórica foi amostral. Veja o [histórico](CHANGELOG.md).
 
 ## Documentação oficial
 

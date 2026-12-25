@@ -84,7 +84,7 @@ $after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $su
 ./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
 ```
 
-Confira: sem o aviso "Some subscriptions returned no Arc data"; hosts convertidos mostram `NotPAYG -> DirectPAYG` ou `NotPAYG -> PhysicalCoreLicense`; revise cada host *ATTENTION*. `-PlannedHostsCsv <arquivo>` marca os hosts planejados como `CONVERTED`, `CONVERTED_WITH_ATTENTION`, `NOT_CONVERTED` ou `NOT_FOUND_AFTER`. Nenhum snapshot parcial é gravado. Os CSV têm nomes de hosts e IDs de assinaturas: mantenha-os fora do Git e exclua-os após o uso.
+Compare `LicenseType` e revise cada host *ATTENTION*. `-PlannedHostsCsv <arquivo>` verifica configuração PAYG observada, não a cobrança nem a transição histórica. Use `HostId` para resolver `AMBIGUOUS_AFTER`; pCore sem plano PAYG ativo coincidente exige revisão. Mantenha os CSVs privados.
 
 **Execute as verificações de consulta.** Comece pelo lint offline e rode as consultas desta edição (HTTP 429 tem nova tentativa):
 
@@ -99,14 +99,16 @@ Confira: "No failed queries or parameter failures." e código de saída `0`. Os 
 
 ## Recursos em preview
 
-Nenhum item em preview (verificado em 2026-12-20).
+| Item | Onde é usado | Fonte | Estado |
+|---|---|---|---|
+| Extensão do Azure para SQL Server no Linux | Inventário e Validações incluem evidências da extensão Linux | [Notas de versão](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (verificado em 2026-12-25) |
 
 ## Validação realizada
 
 - 2.6.3 publicada (2026-12-21): as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Como usar → Inventário, escopo mantido em All, linhas de hosts SQL do Arc retornadas); não exaustiva.
 - Histórico, antes da publicação — candidato local: comparação offline da incorporação no template, dos filtros, da navegação, das consultas e dos ícones com a base. Verificações anteriores cobriram simulação e mocks e mostraram que o filtro das *Pendências de reconciliação* selecionava as mesmas linhas da 2.5.3 na emulação offline.
 - O [validador](../../scripts/Test-ArcWorkbookQueries.ps1) compartilhado executa as consultas somente leitura; resultados **INCOMPLETE** reprovam. Um laboratório pequeno não comprova o comportamento em escala.
-- Esta evidência cobre a implantação e a navegação por amostragem, não todas as abas, consultas nem a exportação CSV.
+- Esta revisão foi verificada offline nos dois idiomas, sem revalidar consultas, implantação ou portal.
 
 ## Documentação oficial
 
@@ -122,9 +124,10 @@ Nenhum item em preview (verificado em 2026-12-20).
 
 - *Script selecionaria (ARG)* aproxima o exemplo fixado no commit `e1163bf`; não o executa nem prevê o resultado. Revise o [fluxo separado de consentimento de cobrança recorrente](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) e obtenha aprovação antes de qualquer mudança.
 - Direitos (Software Assurance), cobrança e contratos CSP não são visíveis.
-- As dicas de ESU não têm datas. Segundo o Learn (verificado em 2026-11-10), o suporte estendido terminou para o [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) em 2024-07-09 e para o [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) em 2026-07-14.
+- Dicas de ESU não calculam elegibilidade. O suporte estendido terminou em julho de 2024 para [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) e julho de 2026 para [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) (verificado em 2026-12-25). Confira as datas de cobrança separadamente.
 - `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` e `ConsentToRecurringPAYG.Consented` são configurações livres ([configuração](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)), não propriedades tipadas do ARM; o ARG pode omiti-las.
-- O pCore compara os planos dos [recursos SQLServerLicense](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) em `Activated` na mesma assinatura; coincidência não comprova cobertura.
+- O pCore compara [planos SQLServerLicense](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) em `Activated` no tenant, assinatura ou grupo de recursos correspondente. Coincidência é candidata, não cobertura.
+- As tabelas de lançamento são estáticas. Versões não mapeadas e meses no limite exigem conferência na fonte, sem veredito de suporte.
 - O ARG retorna no máximo 1.000 registros por requisição; a paginação até as 10.000 linhas configuradas na grade não foi verificada ([limites de workbooks](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-limits)). Confirme a completude antes de usar uma exportação.
 
 ## Aviso, uso de IA e atribuições

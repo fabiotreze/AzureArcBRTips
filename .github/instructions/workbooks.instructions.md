@@ -12,8 +12,8 @@ applyTo: "workbooks/*.json,templates/*.json"
 - Never put subscription IDs, tenant IDs, resource IDs or tokens in a workbook default value.
 - A workbook change is not finished until: the editorial changelog (or the posture `VersaoWorkbook` and `ChangeLog` parameters) inside the workbook, `workbooks/<project>/CHANGELOG.md`, the "Current version" line in both READMEs, and the templates (`templates/<project>-azuredeploy.json` and `templates/<project>-pt-br-azuredeploy.json`; posture: `templates/azure-security-posture-and-exposure-v<version>-<en-us|pt-br>-azuredeploy.json`) are updated (embed the matching edition JSON; set contentVersion to `X.Y.Z.0`; workbookId stays [newGuid()]).
 - Posture: any change to a compact workbook changes its SHA-256; update the exporter allowlist (hash of the LF file as stored in Git) in the same change. Keep each template below 2,000,000 bytes.
-- Validation commands (run from the repo root; replace the placeholders):
-  `./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath <workbook.json> -Subscriptions <subscription-id> -DryRun`
-  then `-Burst` against that edition. The two editions belong in the QA matrix only; test each independently with its own JSON, ARM template and resource.
+- Arc validation (run from the repo root; replace the placeholders):
+  `./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath <workbook.json> -DryRun`
+  then, only with authorization, use `-Subscriptions <subscription-id> -Burst` without `-DryRun`. Test each edition independently. The Arc harness does not emulate the Posture workbook's data sources.
   Every project (offline): `./scripts/Test-WorkbookStandard.Tests.ps1`.
   Posture (offline): `./scripts/Test-PosturePackage.Tests.ps1`, then the exporter `-SelfTest -Language pt-br` and `-SelfTest -Language en-us` (must end with `0 failed`).

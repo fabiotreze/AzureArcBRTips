@@ -2,6 +2,12 @@
 
 ## 1.3.6 — 2026-12-25
 
+- A reported SQL extension provisioning failure remains a source failure when the status message is absent.
+- **Português:** a falha informada de provisionamento da extensão SQL continua sendo falha da fonte quando não há mensagem.
+
+- Final offline review: FCI host/node joins use the subscription and resource group on both sides, exclude Azure VM projections on both sides, and classify explicit `alwaysOnRole` consistently across the summary and reference panels. Removed unreachable informational/health-difference branches. License exceptions exclude ESU `Terminated`, `Completed` and `Deleted`; the guides distinguish ARG page size from the grid limit and identify Linux extension evidence as preview.
+- **Português:** revisão offline final: junções FCI de hosts/nós usam assinatura e grupo de recursos em ambos os lados, excluem projeções de VMs Azure nos dois lados e classificam `alwaysOnRole` de forma consistente no resumo e nos painéis de referência. Removidos ramos informativos/de divergência de saúde inalcançáveis. Exceções de licença excluem ESU `Terminated`, `Completed` e `Deleted`; os guias distinguem o tamanho da página ARG do limite da grade e indicam o preview da extensão Linux.
+
 - **Fixes (calculation logic, full-repo audit):**
   1. *FCI host not matched*: the join key is now built from the short host name (`split(hostName,'.')[0]`) before comparing, matching the normalization already used correctly in the Node and Consolidated items; previously an FQDN-vs-short-name mismatch could make a healthy, correctly connected node show up as "not matched."
   2. *FCI summary*, *FCI host, no node* and *FCI node not declared*: Consolidated-versus-Node classification now prefers the documented `alwaysOnRole` property (`FailoverClusterInstance`/`FailoverClusterNode`, [Learn](https://learn.microsoft.com/rest/api/arcdata/sql-server-instances/get): "alwaysOnRole — The role of the SQL Server, based on availability" with enum values `None`, `FailoverClusterInstance`, `FailoverClusterNode`, `AvailabilityGroupReplica`) when it resolves the role, falling back to the previous array-presence heuristic only when `alwaysOnRole` is empty or `None`.

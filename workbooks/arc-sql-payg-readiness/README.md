@@ -84,7 +84,7 @@ $after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $su
 ./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
 ```
 
-Check: no "Some subscriptions returned no Arc data" warning; converted hosts show `NotPAYG -> DirectPAYG` or `NotPAYG -> PhysicalCoreLicense`; review each *ATTENTION* host. `-PlannedHostsCsv <file>` marks planned hosts `CONVERTED`, `CONVERTED_WITH_ATTENTION`, `NOT_CONVERTED` or `NOT_FOUND_AFTER`. No partial snapshot is written. The CSV files hold host names and subscription IDs: keep them out of Git and delete them after use.
+Compare the configured `LicenseType` and review each *ATTENTION* host. `-PlannedHostsCsv <file>` checks observed PAYG configuration, not actual billing or a historical transition. Use `HostId` to disambiguate `AMBIGUOUS_AFTER`; a pCore result without an active matching PAYG plan needs review. The CSVs contain environment IDs; keep them private.
 
 **Run the query checks yourself.** Start with offline lint, then run queries against this edition (HTTP 429 is retried):
 
@@ -99,14 +99,16 @@ Check: "No failed queries or parameter failures." and exit code `0`. Results go 
 
 ## Preview features
 
-No preview items (checked on 2026-12-20).
+| Item | Where it is used | Source | Status |
+|---|---|---|---|
+| Azure Extension for SQL Server on Linux | Inventory and Validations include Linux extension evidence | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-25) |
 
 ## Validation performed
 
 - Published 2.6.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (How to use → Inventory, scope kept at All, Arc SQL host rows returned); not exhaustive.
 - Historical, before publication — local candidate: offline comparison of template embedding, filters, navigation, queries and icons against the baseline. Earlier checks covered the harness in dry-run and mock mode and showed the *Reconciliation backlog* filter selected the same rows as 2.5.3 in the offline emulation.
 - The shared [harness](../../scripts/Test-ArcWorkbookQueries.ps1) runs the queries read-only; **INCOMPLETE** results fail. A small lab does not prove behavior at scale.
-- This evidence covers deployment and sampled navigation, not every tab, query or the CSV export.
+- This revision was checked offline in both languages. Live queries, deployment and portal behavior were not re-verified.
 
 ## Official documentation
 
@@ -122,9 +124,10 @@ No preview items (checked on 2026-12-20).
 
 - *Script would select (ARG)* approximates the sample pinned at commit `e1163bf`; it neither runs it nor predicts the result. Review the separate [recurring billing consent workflow](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) and get approval before any change.
 - Entitlement (Software Assurance), billing and CSP agreements are not visible.
-- ESU hints have no dates. Per Learn (verified 2026-11-10), extended support ended for [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) on 2024-07-09 and [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) on 2026-07-14.
+- ESU hints do not calculate eligibility dates. Extended support ended in July 2024 for [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) and July 2026 for [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) (checked on 2026-12-25). Check exact ESU billing dates separately.
 - `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` and `ConsentToRecurringPAYG.Consented` are free-form settings ([configuration](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)), not typed ARM properties; ARG may omit them.
-- pCore compares plans of `Activated` [SQLServerLicense resources](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) in the same subscription; a match does not prove coverage.
+- pCore compares `Activated` [SQLServerLicense plans](https://learn.microsoft.com/azure/templates/microsoft.azurearcdata/2026-01-01/sqlserverlicenses) in the matching tenant, subscription or resource group. A match is a candidate, not coverage.
+- Release-month tables are static. Unmapped agent/extension versions and release months at the window boundary need source review, not a support verdict.
 - ARG returns at most 1,000 records per request; paging to the 10,000-row grid setting is not verified ([workbook limits](https://learn.microsoft.com/azure/azure-monitor/visualize/workbooks-limits)). Confirm completeness before relying on an export.
 
 ## Notice, AI use and attributions

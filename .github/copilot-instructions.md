@@ -29,7 +29,7 @@ The three Arc projects use the stable names above. `azure-security-posture-and-e
 6. **CHANGELOG.** H1 `# Changelog — {name}` and no preamble; `## X.Y.Z — YYYY-MM-DD` headings (em dash), newest first, the English bullet(s) and then a `**Português:**` bullet. The top heading stays within the first 8 lines (CI reads them); older entries are kept as they are.
 7. **Files:** UTF-8 without BOM; LF line endings (`.gitattributes` keeps `*.json`, `*.ps1`, `*.md`, `*.yml` as LF in every working tree; do not change it, the exporter hashes the workbook files as checked out); Markdown tables start after a blank line; relative links only; no secrets, subscription IDs, tenant IDs or tokens anywhere (examples use placeholders).
 8. **Facts need a source.** Licensing, support and API statements must be checked against Microsoft Learn (or the cited script/CVE record) and linked. If something could not be verified, write "not verified" instead of asserting it. Do not copy Microsoft documentation text; summarize and link. Cite only generally available versions (for example the GA Microsoft cloud security benchmark); label preview content as preview or leave it out.
-9. **Read-only by design.** Workbooks only read (Azure Resource Graph / ARM GET). Never add actions that change customer resources.
+9. **Read-only by design.** Workbooks read through ARG, Logs, Metrics and reviewed ARM endpoints. `POST` is used only for read queries (Resource Graph, Logs or Cost Management), not changes. Never add actions that change customer resources.
 10. **Never push.** Prepare commits locally; the owner pushes (account differences exist). Never change history that was already pushed.
 11. **Dated facts.** Anything that can change (an API returning a version, support dates, prices) is written with "verified on <date>" and a source, never as a timeless statement.
 12. **Describe overrides exactly as implemented.** `LatestOverride`, when filled, takes priority over every other source (it is not a maximum); banners, parameter descriptions, methodology text and READMEs must say so and tell the reader to update or clear it on each release.
@@ -74,7 +74,7 @@ Owner-approved on 2026-12-20 for every workbook; `scripts/Test-WorkbookStandard.
 
 ## Definition of done for any workbook change
 1. JSON parses; no undefined `{Parameter}` references.
-2. `scripts/Test-ArcWorkbookQueries.ps1` passes: `-DryRun`, `-Burst`, once per edition against that edition's own workbook JSON (the workbook is fixed per edition via a hidden `Language` parameter; an occasional `OK_AFTER_429` is acceptable; failures are not).
+2. For Arc only, `scripts/Test-ArcWorkbookQueries.ps1` passes `-DryRun` per edition, then `-Burst` in an authorized Azure scope. The harness is not a Posture data-source validator. An occasional `OK_AFTER_429` is acceptable; failures are not.
 3. Imported in the portal (Advanced Editor), tabs and buttons clicked in PT and EN.
 4. Version, changelogs, READMEs (EN/PT), template and catalog updated (rules 2, 4, 5, 6).
 5. Posture project: `scripts/Test-PosturePackage.Tests.ps1` and the exporter `-SelfTest -Language pt-br` and `en-us` pass offline. Every project: `scripts/Test-WorkbookStandard.Tests.ps1` passes offline.
@@ -86,7 +86,7 @@ Owner-approved on 2026-12-20 for every workbook; `scripts/Test-WorkbookStandard.
 
 ## GitHub CI
 
-The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1`, `Test-WorkbookStandard.Tests.ps1` (visual and text standard, four projects) and the posture exporter `-SelfTest` in both languages (expected `181 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
+The [workbook CI workflow](workflows/workbook-ci.yml) runs on pull requests to `main` and on pushes to `main`: the offline query, contract and SQL PAYG snapshot suites (three Arc projects), `Test-PosturePackage.Tests.ps1`, `Test-WorkbookStandard.Tests.ps1` (visual and text standard, four projects) and the posture exporter `-SelfTest` in both languages (expected `183 passed, 0 failed`; update `POSTURE_SELFTEST_EXPECTED` in the workflow when the exporter changes its number of checks). The **Offline workbook tests** check uses mock data and does not connect to Azure or deploy resources. Continue to follow the live and portal validation requirements above.
 
 ## How to answer in this repo
 - Reply in the language of the file or of the user's message (Portuguese for pt-BR files).
