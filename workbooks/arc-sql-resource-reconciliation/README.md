@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md). Findings are candidates for investigation: confirm relationships with direct resource provider reads before concluding. Keep environment data, exports and diagnostics private.
 
-**Current version: 1.3.5** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
+**Current version: 1.3.6** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 

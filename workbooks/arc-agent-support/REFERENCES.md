@@ -1,4 +1,4 @@
-# References and examples — Azure Arc Connected Machine Agent Versions (5.4.4)
+# References and examples — Azure Arc Connected Machine Agent Versions (5.4.5)
 
 Static material; opening this annex does not run queries. One row per rule the workbook checks. The excerpt is quoted verbatim from the cited Microsoft Learn page in English, even in this Portuguese edition, because translating it would no longer be a verifiable quote; follow the link to read it in your preferred language. "No clean quote found" means the page supports the rule's general topic but has no single sentence that states it directly — read the full page before relying on the rule. Sources checked on 2026-12-24; re-verify periodically, since Learn pages change.
 
