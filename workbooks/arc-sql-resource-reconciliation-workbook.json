@@ -469,7 +469,7 @@
     {
       "type": 1,
       "content": {
-        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.4 · read-only queries · scope: {Subscription:label} · permissions: Reader"
+        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.6 · read-only queries · scope: {Subscription:label} · permissions: Reader"
       },
       "name": "header-EN",
       "conditionalVisibility": {
