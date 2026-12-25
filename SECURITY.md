@@ -6,7 +6,7 @@
 
 Use coordinated disclosure for suspected vulnerabilities in this repository. Do not disclose technical details in public issues, comments or pull requests.
 
-Use GitHub's [private vulnerability report form](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), also available under **Security > Advisories > Report a vulnerability**. Private reporting was verified as enabled on 2026-12-19.
+Use GitHub's [private vulnerability report form](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), also available under **Security and quality > Report a vulnerability**. Private reporting was verified as enabled on 2026-12-19.
 
 If the form is unavailable, do not move the report to a public issue or pull request. Arrange disclosure only through a trusted private channel already known to you; otherwise, withhold sensitive details until a private channel is available.
 
@@ -24,7 +24,7 @@ Review artifacts before use, apply least privilege and keep exports and validati
 
 Adote a divulgação coordenada para suspeitas de vulnerabilidade neste repositório. Não publique detalhes técnicos em issues, comentários nem pull requests públicos.
 
-Use o [formulário privado de reporte de vulnerabilidades do GitHub](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), também disponível em **Security > Advisories > Report a vulnerability**. O reporte privado foi verificado como habilitado em 2026-12-19.
+Use o [formulário privado de reporte de vulnerabilidades do GitHub](https://github.com/fabiotreze/AzureArcBRTips/security/advisories/new), também disponível em **Security and quality > Report a vulnerability**. O reporte privado foi verificado como habilitado em 2026-12-19.
 
 Se o formulário estiver indisponível, não transfira o relato para uma issue ou pull request pública. Combine a divulgação somente por um canal privado de confiança que você já conheça; caso contrário, aguarde um canal privado disponível antes de compartilhar detalhes sensíveis.
 
