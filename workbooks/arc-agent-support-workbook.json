@@ -4194,7 +4194,7 @@
           {
             "type": 1,
             "content": {
-              "json": "**Published by Azure – {ExtType}** · select a row (▸) to use that version as the target · empty = the Extension Metadata API returned no version for this extension and region"
+              "json": "**Published by Azure – {ExtType}** · select a row (▸) to use that version as the target · empty = the Extension Metadata API returned no version for this extension and region · the **TOTAL** row counts distinct machines across every version (not filtered by OS/status/auto-upgrade)"
             },
             "customWidth": "35",
             "conditionalVisibilities": [
@@ -4233,7 +4233,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion))\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id)\n) on machineId\n| extend key = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| summarize ver = max(ver) by machineId, key\n| summarize Machines = count(), Installed = make_set(ver) by key\n| join kind=fullouter (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | take 1\n    | project avail = extract_all(@'(\\d+(?:\\.\\d+)*)', strcat('{ExtAvailable}', ',', '{ExtAvailableJson}'))\n    | mv-expand a = avail to typeof(string) limit 2000\n    | where isnotempty(a)\n    | extend key = (coalesce(tolong(split(a, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(a, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(a, '.')[2]), 0) * 100000 + coalesce(tolong(split(a, '.')[3]), 0))\n    | summarize pubSet = make_set(a) by key\n    | extend Published = tostring(pubSet[0])\n) on key\n| extend k = iff(isnull(key), key1, key)\n| extend Version = case(isnotempty(Published), Published, isnotempty(tostring(Installed[0])), tostring(Installed[0]), 'Unknown'), PublishedByAzure = iff(isnotempty(Published), 'Yes', 'Not returned (installed only; support not assessed)'), Machines = iff(isnull(Machines), 0, Machines)\n| order by k desc\n| project Version, PublishedByAzure, Machines\n| extend isPt = '{Language}' == 'PT'\n| extend PublishedByAzure = iff(isPt, case(PublishedByAzure == 'Yes', 'Sim', PublishedByAzure == 'Not returned (installed only; support not assessed)', 'Não retornada (só instalada; suporte não avaliado)', PublishedByAzure), PublishedByAzure)\n| project-away isPt\n| union (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines/extensions'\n    | where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n    | extend machineId = tolower(tostring(split(id, '/extensions/')[0]))\n    | summarize by machineId\n    | summarize Machines = count()\n    | extend Version = '—', PublishedByAzure = iff('{Language}'=='PT', 'Total (todas as versões desta extensão; sem os filtros de SO/status/atualização)', 'Total (all versions of this extension; OS/status/auto-upgrade filters not applied)')\n    | project Version, PublishedByAzure, Machines\n)\n",
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion))\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id)\n) on machineId\n| extend key = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| summarize ver = max(ver) by machineId, key\n| summarize Machines = count(), Installed = make_set(ver) by key\n| join kind=fullouter (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | take 1\n    | project avail = extract_all(@'(\\d+(?:\\.\\d+)*)', strcat('{ExtAvailable}', ',', '{ExtAvailableJson}'))\n    | mv-expand a = avail to typeof(string) limit 2000\n    | where isnotempty(a)\n    | extend key = (coalesce(tolong(split(a, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(a, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(a, '.')[2]), 0) * 100000 + coalesce(tolong(split(a, '.')[3]), 0))\n    | summarize pubSet = make_set(a) by key\n    | extend Published = tostring(pubSet[0])\n) on key\n| extend k = iff(isnull(key), key1, key)\n| extend Version = case(isnotempty(Published), Published, isnotempty(tostring(Installed[0])), tostring(Installed[0]), 'Unknown'), PublishedByAzure = iff(isnotempty(Published), 'Yes', 'Not returned (installed only; support not assessed)'), Machines = iff(isnull(Machines), 0, Machines)\n| order by k desc\n| project Version, PublishedByAzure, Machines\n| extend isPt = '{Language}' == 'PT'\n| extend PublishedByAzure = iff(isPt, case(PublishedByAzure == 'Yes', 'Sim', PublishedByAzure == 'Not returned (installed only; support not assessed)', 'Não retornada (só instalada; suporte não avaliado)', PublishedByAzure), PublishedByAzure)\n| project-away isPt\n| union (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines/extensions'\n    | where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n    | extend machineId = tolower(tostring(split(id, '/extensions/')[0]))\n    | summarize by machineId\n    | summarize Machines = count()\n    | extend Version = iff('{Language}'=='PT', 'TOTAL (todas as versões)', 'TOTAL (all versions)'), PublishedByAzure = ''\n    | project Version, PublishedByAzure, Machines\n)\n",
               "size": 0,
               "showAnalytics": true,
               "title": "",
@@ -4280,6 +4280,12 @@
                           "operator": "==",
                           "thresholdValue": "Sim",
                           "representation": "success",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "",
+                          "representation": "Blank",
                           "text": "{0}{1}"
                         },
                         {
@@ -4676,6 +4682,21 @@
                     "formatter": 8,
                     "formatOptions": {
                       "palette": "blue"
+                    }
+                  },
+                  {
+                    "columnMatch": "^Target$",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        }
+                      ]
                     }
                   }
                 ],
