@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 5.4.5** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
+**Versão atual: 5.4.6** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json)
 
@@ -74,7 +74,7 @@ Parâmetros do template: `workbookDisplayName` (padrão *Azure Arc Connected Mac
 | `SupportWindow` | 12 | Distância em versões menores, **não meses nem suporte** |
 | `AutoUpgradeTolerance` | 1 | Heurística para *Em dia*; também exige conexão e última tentativa sem falha |
 | `MinAutoUpgradeVersion` | 1.67 | Só a versão mínima; os demais [requisitos](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) não são validados |
-| `SecurityFloorVersion` | 1.61 | Limite configurado, não detector de vulnerabilidade; os CVEs citados descrevem Windows |
+| `SecurityFloorVersion` | 1.65 | Limite configurado, não detector de vulnerabilidade; agentes abaixo de 1.65 são afetados pela CVE-2026-47632 (abaixo de 1.63, também pela CVE-2026-40381) |
 | `LatestOverride` | vazio | Referência manual; preenchida, **tem prioridade sobre todas as fontes**. Atualize ou limpe a cada release |
 
 **Configuration Manager.** Um [dispositivo vinculado](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) sem `agentVersion` e com status vazio ou `AwaitingConnection` é *Somente inventário*: listado, mas fora das métricas de agente, desconexão e upgrade.
