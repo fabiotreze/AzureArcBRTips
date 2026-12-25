@@ -11,8 +11,9 @@
     - console summary: scenario transitions, hosts added or removed, hosts that changed, hosts still not PAYG, hosts with ATTENTION after
     - a CSV with one row per changed field (Change, HostId, MachineName, Field, Before, After)
   -PlannedHostsCsv (optional): a CSV with a column MachineName or HostId listing the hosts you meant to convert.
-    Each planned host gets a verdict: CONVERTED (After scenario is DirectPAYG or PhysicalCoreLicense with Check OK),
-    CONVERTED_WITH_ATTENTION, NOT_CONVERTED, or NOT_FOUND_AFTER.
+    CONVERTED means the after snapshot reports PAYG configuration and Check OK, with a matching active PAYG plan
+    candidate for pCore. Other results: CONVERTED_WITH_ATTENTION, NOT_CONVERTED, NOT_FOUND_AFTER, AMBIGUOUS_AFTER.
+    Use HostId instead of MachineName for duplicate names. This checks the after state, not when a change happened.
   Timing note: the ARG state can lag behind the change; run the AFTER snapshot after the change has propagated
   (how long it takes is not verified).
   Cores are estimates, not billing. This script does not prove billing, entitlement or compliance.
@@ -71,14 +72,24 @@ function Get-PlannedVerdicts {
   $byId = @{}; $byName = @{}
   foreach ($r in $AfterRows) {
     $byId[[string]$r.HostId] = $r
-    if ([string]$r.MachineName) { $byName[([string]$r.MachineName).ToLowerInvariant()] = $r }
+    if ([string]$r.MachineName) {
+      $name = [string]$r.MachineName
+      if (-not $byName.ContainsKey($name)) { $byName[$name] = [Collections.Generic.List[object]]::new() }
+      $byName[$name].Add($r)
+    }
   }
   foreach ($p in $Planned) {
     $key = if ($p.PSObject.Properties['HostId'] -and [string]$p.HostId) { [string]$p.HostId } else { [string]$p.MachineName }
-    $row = if ($p.PSObject.Properties['HostId'] -and [string]$p.HostId) { $byId[$key.ToLowerInvariant()] } else { $byName[$key.ToLowerInvariant()] }
-    $verdict = if (-not $row) { 'NOT_FOUND_AFTER' }
-    elseif ($row.Scenario -in $script:PaygScenarios -and $row.Check -eq 'OK') { 'CONVERTED' }
-    elseif ($row.Scenario -in $script:PaygScenarios) { 'CONVERTED_WITH_ATTENTION' }
+    $rows = @(if ($p.PSObject.Properties['HostId'] -and [string]$p.HostId) {
+      if ($byId.ContainsKey($key)) { $byId[$key] }
+    } else { $byName[$key] })
+    $row = if ($rows.Count -eq 1 -and $rows[0]) { $rows[0] }
+    $payg = $row.Scenario -in $script:PaygScenarios -and $row.LicenseType -eq 'PAYG'
+    $verdict = if ($rows.Count -gt 1) { 'AMBIGUOUS_AFTER' }
+    elseif (-not $row) { 'NOT_FOUND_AFTER' }
+    elseif ($payg -and $row.Check -eq 'OK' -and
+        ($row.Scenario -ne 'PhysicalCoreLicense' -or ($row.PhysicalCoreLicensePlans -split ';') -contains 'PAYG')) { 'CONVERTED' }
+    elseif ($payg) { 'CONVERTED_WITH_ATTENTION' }
     else { 'NOT_CONVERTED' }
     [pscustomobject]@{ Planned = $key; Verdict = $verdict; ScenarioAfter = [string]$row.Scenario; LicenseTypeAfter = [string]$row.LicenseType; CheckAfter = [string]$row.Check; FindingsAfter = [string]$row.Findings }
   }

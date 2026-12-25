@@ -92,7 +92,7 @@ $script:DocumentedSources = @(
 function Get-SourceNote {
   param([string]$PathText, [string[]]$Types)
   foreach ($e in $script:DocumentedSources) {
-    if (@($Types | Where-Object { $_ -like "$($e.Type)*" }) -and $e.Paths -contains $PathText) { return $e.Source }
+    if (@($Types | Where-Object { $_ -like "$($e.Type)*" }) -and $e.Paths -ccontains $PathText) { return $e.Source }
   }
 }
 
@@ -297,8 +297,13 @@ function Get-QueryPropertyPaths {
   $Query = Expand-QueryPropertyAliases $Query
   $spans = Get-QueryNonCodeSpans $Query
   $paths = [Collections.Generic.List[object]]::new()
-  foreach ($m in [regex]::Matches($Query, "(?<![\w])properties((?:\.[A-Za-z_]\w*|\['[^']+'\])+)")) {
-    $segs = @('properties') + @([regex]::Matches($m.Groups[1].Value, "\.([A-Za-z_]\w*)|\['([^']+)'\]") | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
+  $segment = @'
+\.([A-Za-z_]\w*)|\[(?:'([^']+)'|"([^"]+)")\]
+'@
+  foreach ($m in [regex]::Matches($Query, "(?<![\w])properties((?:$segment)+)")) {
+    $segs = @('properties') + @([regex]::Matches($m.Groups[1].Value, $segment) | ForEach-Object {
+      foreach ($g in $_.Groups | Select-Object -Skip 1) { if ($g.Success) { $g.Value; break } }
+    })
     # A trailing unquoted bracket (e.g. the numeric/variable index in properties.lista[0].inexistente) is not a
     # segment form we parse; flag it rather than silently truncating the path to what matched so far.
     $end = $m.Index + $m.Length
@@ -330,15 +335,19 @@ function Get-QueryEnumChecks {
   # Heuristic: literals compared directly with a property (or with an alias assigned from it).
   param([string]$Query)
   $Query = Expand-QueryPropertyAliases $Query
+  $spans = Get-QueryNonCodeSpans $Query
   $checks = [Collections.Generic.List[object]]::new()
-  $keys = @{}
-  foreach ($m in [regex]::Matches($Query, "(?<![\w])properties(?:\.[A-Za-z_]\w*)+")) { $keys[$m.Value] = $m.Value }
+  $keys = [Collections.Hashtable]::new()
+  foreach ($m in [regex]::Matches($Query, "(?<![\w])properties(?:\.[A-Za-z_]\w*)+")) {
+    if (-not (Test-InNonCodeSpan $m.Index $spans)) { $keys[$m.Value] = $m.Value }
+  }
   foreach ($m in [regex]::Matches($Query, "([A-Za-z_]\w*)\s*=\s*(?:tostring|tolower|toupper)?\(?\s*(properties(?:\.[A-Za-z_]\w*)+)")) {
-    if (-not $keys.ContainsKey($m.Groups[1].Value)) { $keys[$m.Groups[1].Value] = $m.Groups[2].Value }
+    if (-not $keys.ContainsKey($m.Groups[1].Value) -and -not (Test-InNonCodeSpan $m.Index $spans)) { $keys[$m.Groups[1].Value] = $m.Groups[2].Value }
   }
   foreach ($k in $keys.Keys) {
     $pat = "(?<![\w\.])(?<fn>tostring\(|tolower\(|toupper\()?$([regex]::Escape($k))\)?\s*(?<op>==|=~|!=|!~|in~|in)\s*(?<lits>\([^)]*\)|'[^']*')"
     foreach ($m in [regex]::Matches($Query, $pat)) {
+      if (Test-InNonCodeSpan $m.Index $spans) { continue }
       # KQL == / != / bare "in" are case-sensitive; =~ / !~ / "in~" and any tolower()/toupper() wrapper are not.
       $caseSensitive = $m.Groups['op'].Value -notmatch '~' -and $m.Groups['fn'].Value -notmatch 'tolower|toupper'
       foreach ($lit in [regex]::Matches($m.Groups['lits'].Value, "'([^']*)'")) {
@@ -463,9 +472,9 @@ function Invoke-ContractCheck {
           else { & $add 'ARG-type' $wbName "$($q.Name): $t" 'FAIL' 'target type is not listed under any Learn table' }
         }
         $changeKeys = @(Get-ChangeMapKeyLiterals $text)
-        foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique -CaseSensitive)) {
+        foreach ($pth in (Get-QueryPropertyPaths $text | Where-Object { -not $_.InLiteral -or $_.Text -cin $changeKeys } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
           $src = Get-SourceNote -PathText $pth.Text -Types @('resourcechanges')
-          if (-not $src -and $pth.Text -in $changeKeys) {
+          if (-not $src -and $pth.Text -cin $changeKeys) {
             $settingSource = Get-SourceNote -PathText $pth.Text -Types $types
             if ($settingSource) { $src = "$settingSource. Compared as a change-map key, not guaranteed to appear in history." }
           }
@@ -485,8 +494,7 @@ function Invoke-ContractCheck {
       $uncovered = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -match 'microsoft\.(advisor|policyinsights|authorization|resources)/' })
       $other = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -notin $uncovered })
       $statusRank = @{ Found = 3; CaseOnly = 2; Freeform = 1 }
-      foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique -CaseSensitive)) {
-        if ($pth.InLiteral) { continue } # text inside a string literal (e.g. 'properties.inexistente'), not a code reference.
+      foreach ($pth in (Get-QueryPropertyPaths $text | Where-Object { -not $_.InLiteral } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
         if ($pth.Unparsed) {
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' 'syntax not analyzed beyond this point (e.g. a numeric/variable array index)'
           continue

@@ -1,10 +1,10 @@
 # Referências e exemplos — Azure Arc SQL Resource Reconciliation (1.3.6)
 
-Material estático; abrir este anexo não executa consultas. Uma linha por regra verificada pelo workbook. O trecho é citado literalmente da página do Microsoft Learn em inglês, mesmo nesta edição em português, porque traduzi-lo deixaria de ser uma citação verificável; siga o link para ler no idioma de sua preferência. "Nenhuma citação exata encontrada" significa que a página sustenta o tema geral da regra, mas não tem uma frase única que a declare diretamente — leia a página completa antes de confiar na regra. Fontes verificadas em 2026-12-24; reverifique periodicamente, pois páginas do Learn mudam.
+Material de referência, sem consultas. Inclui contexto operacional que o workbook não avalia. Notas verificadas em 2026-12-24, salvo indicação.
 
-| Regra | Fonte Microsoft Learn | Trecho de apoio (literal, em inglês) |
+| Regra | Fonte Microsoft Learn | Nota de leitura ou trecho |
 |---|---|---|
-| Saúde da extensão é definida pela mensagem de status, não por um estado "Unhealthy" separado | [Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) | "This article describes ways to identify unhealthy extensions that aren’t installed correctly, running properly, or not connected to Azure." |
+| Saúde da extensão não é um único estado ARM | [Solucionar problemas de extensão](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) | O workbook verifica provisionamento, mensagem e envio; o exemplo Learn também verifica o host. Verificado em 2026-12-25. |
 | O Resource Graph pode unir (join) tipos de recurso relacionados para montar relacionamentos | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/concepts/query-language) | "Resource Graph tables can be used with the join operator to get properties from related resource types." |
 | O Resource Graph troca consistência forte por escala e throughput (resultados podem atrasar) | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy) | "ARG trades strong consistency for scale and throughput." |
 | As APIs do Resource Graph têm menor latência e cotas de limitação maiores que as do ARM | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/concepts/get-list-query-service-differences) | "This lets you query and retrieve resource details efficiently, with lower latency and substantially higher throttling quotas compared to traditional Azure Resource Manager APIs." |

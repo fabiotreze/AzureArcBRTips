@@ -323,8 +323,8 @@ $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> approved SHA-256), including prior releases for ZIP compatibility.
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json' = @('66740afe2712b359af1e54a92dde3d73191fd6c452bebed0cfd0c32e97c7164d', 'a1e9f94ca3b5f08e4ce620797856d872e51a42703dc187c311eb453697bcf604', '6a1b5a07e5e55b31de87fc8536e3676adbfd9a0fca9eb28a40dd4ef6c6eebba5', '99b5e424e9864bd5ab44c5b706009c6e83f1966f472dab0718a8aad81e86146a', 'd4f51bbbd02d50faaefa2d21f13fed1e88c0541232fed799144d53a62e7a2016', '1ff32cdbc7a89dc68534f42a8c389050e9cd58fbf7345169753c64c27db4f51c', '0d04f5de9fbc9e34fca482a78e77d52f81389ac11cf3bc085ba07d0d81c359d6', '6543c859fc3cbcd0c0b572bfae2452550f2a247bef436cb98c108c05b505de26', 'b588cc8958bdb7cda8a1d51f097bc6133ee74c913f670d55f6f68de76a3979f7', '1b0e4478fe3792bae64f775873e117cc7c8c081d0e674b22d143f9aad565cdf0', 'e5b64a4bb934fcf9fbf05b3b14b4c6dee12c201fbf8367a4f7dd307026ab6cb5', '57587620766b90542403d8456bd7c171a49b9b62e7dac05006037f643ec99753', '1a85e769ca2cc4d0f0e315fe11c2a989fc750912a89511c5d9c19506408186c4')
-    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json' = @('e1000616196c31e5f6a1f13106a81f67765fbbd39cb7ebced1194d943cb07aa5', 'ffce24151c816f507457fbcaf7eaca7adc6e83ff7a87a978c82074b6d9394ee0', 'd8c2bec9b0fe3d398d4e4f1e9d7cd44a15e67f4f7719a8001116bc9018fdf5a4', 'd183bd79014b362edfb78d4d362b6e2832451b0ff549270ce3c7eb6d75706dc8', 'a154994ab0a0b92b88b2e59a8b60a5aba46ca497a54e69ef1b0986ec310ab8b5', 'ab0e5358a4ef49da515bd91550ee41646ff99c69190a3f281a86b15506aa1e2e', 'bf63aefcf5a2f255881c4bdaa0fcd3a93912c80d6130df9247200bc5b959907f', '1ad1cfe40b9487a5bcac840fcc73799642afd1462427b552fd2c0ea14986b7c9', '03f072811d457f1d6cde98dce4149af2070fae5b4113f73ff044eb65c7ee30a2', '84ba731a8d8dad6caaa0218f0cbcb0be3581e710b25fd7caf089b36f22867605', 'f0204b874146e766538c3837487df73af3f9148b58f855a53066e02b0cbdfd65', '2d4f4fff6746ccfcf77a02f1649d7285ea4598b0ca7769d61c9e9b58c50a66f7', 'd67bba8fee0531471e04c87f9356f99bceab86accf22a51bc57a5d376f143f57')
+    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json' = @('66740afe2712b359af1e54a92dde3d73191fd6c452bebed0cfd0c32e97c7164d', 'a1e9f94ca3b5f08e4ce620797856d872e51a42703dc187c311eb453697bcf604', '6a1b5a07e5e55b31de87fc8536e3676adbfd9a0fca9eb28a40dd4ef6c6eebba5', '99b5e424e9864bd5ab44c5b706009c6e83f1966f472dab0718a8aad81e86146a', 'd4f51bbbd02d50faaefa2d21f13fed1e88c0541232fed799144d53a62e7a2016', '1ff32cdbc7a89dc68534f42a8c389050e9cd58fbf7345169753c64c27db4f51c', '0d04f5de9fbc9e34fca482a78e77d52f81389ac11cf3bc085ba07d0d81c359d6', '6543c859fc3cbcd0c0b572bfae2452550f2a247bef436cb98c108c05b505de26', 'b588cc8958bdb7cda8a1d51f097bc6133ee74c913f670d55f6f68de76a3979f7', '1b0e4478fe3792bae64f775873e117cc7c8c081d0e674b22d143f9aad565cdf0', 'e5b64a4bb934fcf9fbf05b3b14b4c6dee12c201fbf8367a4f7dd307026ab6cb5', '57587620766b90542403d8456bd7c171a49b9b62e7dac05006037f643ec99753', '1a85e769ca2cc4d0f0e315fe11c2a989fc750912a89511c5d9c19506408186c4', 'bfb1a5f84a0c735d379b9a8ca2c9ca5ceaab5d7bc30e765984134c9aebb72bee')
+    'azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json' = @('e1000616196c31e5f6a1f13106a81f67765fbbd39cb7ebced1194d943cb07aa5', 'ffce24151c816f507457fbcaf7eaca7adc6e83ff7a87a978c82074b6d9394ee0', 'd8c2bec9b0fe3d398d4e4f1e9d7cd44a15e67f4f7719a8001116bc9018fdf5a4', 'd183bd79014b362edfb78d4d362b6e2832451b0ff549270ce3c7eb6d75706dc8', 'a154994ab0a0b92b88b2e59a8b60a5aba46ca497a54e69ef1b0986ec310ab8b5', 'ab0e5358a4ef49da515bd91550ee41646ff99c69190a3f281a86b15506aa1e2e', 'bf63aefcf5a2f255881c4bdaa0fcd3a93912c80d6130df9247200bc5b959907f', '1ad1cfe40b9487a5bcac840fcc73799642afd1462427b552fd2c0ea14986b7c9', '03f072811d457f1d6cde98dce4149af2070fae5b4113f73ff044eb65c7ee30a2', '84ba731a8d8dad6caaa0218f0cbcb0be3581e710b25fd7caf089b36f22867605', 'f0204b874146e766538c3837487df73af3f9148b58f855a53066e02b0cbdfd65', '2d4f4fff6746ccfcf77a02f1649d7285ea4598b0ca7769d61c9e9b58c50a66f7', 'd67bba8fee0531471e04c87f9356f99bceab86accf22a51bc57a5d376f143f57', '8c21be1a7d0eef0168f8926d8ce3f284d6139c45bcf2371093d01fe08ad127cf')
     'azure-security-posture-and-exposure-workbook-v1.0.14-compact-en-us.json' = @('44e683f011388cbf7fd72303a6d711a30998f0c9116292c4058c0914a417b9a2')
     'azure-security-posture-and-exposure-workbook-v1.0.14-compact-pt-br.json' = @('4a37abfef9e6b0c4f9f82ed852a3d9c7cc83928af58620b38592a9c685db1940')
     'azure-security-posture-and-exposure-workbook-v1.0.13-compact-en-us.json' = @('50b206721922ee6995625ae2342660750c1a2e55a0ddbaedf9ce14e440f196ab')
@@ -1655,13 +1655,26 @@ function Invoke-WbArg($Req) {
             $res.State = if ($res.Pages -gt 1) { 'partial' } else { 'error-response' }
             $res.SourceTruncated = $res.Pages -gt 1; $res.Reason = 'ARG response lacks a data array'; break
         }
-        foreach ($row in @($j['data'])) { if ($null -ne $row) { $res.Rows.Add($row) } }
-        if ([string](Get-WbHeader $h.Headers 'x-ms-tenant-subscription-limit-hit') -eq 'true') { $subLimitHit = $true }
+        $data = $j['data']
         $skip = Get-WbKey $j '$skipToken'
+        if ($data.Count -gt $top -or
+            ($j.Contains('count') -and ($j['count'] -isnot [long] -or $j['count'] -ne $data.Count)) -or
+            @($data | Where-Object { $_ -isnot [System.Collections.IDictionary] }).Count -ne 0 -or
+            ($skip -and $data.Count -eq 0)) {
+            if ($res.Pages -eq 1) { $res.State = 'error-response'; $res.Reason = 'Invalid ARG page rows/count or continuation' }
+            else { Stop-WbPages $res 'Later ARG page has invalid rows/count or continuation' }
+            break
+        }
+        if ([string](Get-WbHeader $h.Headers 'x-ms-tenant-subscription-limit-hit') -eq 'true') { $subLimitHit = $true }
         if ($j.Contains('totalRecords')) {
             $pageTotal = [long]$j['totalRecords']
-            if ($null -eq $total -or $pageTotal -gt $total) { $total = $pageTotal }
+            if ($pageTotal -lt ($res.Rows.Count + $data.Count) -or ($null -ne $total -and $pageTotal -ne $total)) {
+                Stop-WbPages $res 'ARG totalRecords is inconsistent across pages or with returned rows'
+                break
+            }
+            $total = $pageTotal
         }
+        foreach ($row in $data) { $res.Rows.Add($row) }
         $reportedTruncated = [string](Get-WbKey $j 'resultTruncated') -eq 'true'
         if ($skip -and -not $seenTokens.Add([string]$skip)) {
             $res.State = 'partial'; $res.SourceTruncated = $true; $res.Reason = 'ARG repeated a continuation token'; break
@@ -3098,6 +3111,13 @@ function Invoke-WbSelfTest([string]$TplPath) {
     $script:MockQueue.Clear(); $script:MockQueue.Enqueue(@{ Status = 200; Content = '{"totalRecords":1,"count":1,"data":[{"a":1}],"resultTruncated":"false"}'; Headers = @{ 'x-ms-tenant-subscription-limit-hit' = 'true' } })
     $tl = Invoke-WbArg @{ Query = 'mock-sub-limit'; Subs = @($sub); Hash = 'mock-sub-limit' }
     Check ($tl.State -eq 'partial' -and $tl.SourceTruncated -and $tl.Rows.Count -eq 1 -and $tl.Reason -match 'subscription-limit-hit') 'x-ms-tenant-subscription-limit-hit = true makes the Resource Graph result partial'
+    $script:MockQueue.Enqueue(@{ Status = 200; Content = '{"count":2,"totalRecords":1,"data":[{"a":1}],"resultTruncated":"false"}' })
+    $badPage = Invoke-WbArg @{ Query = 'mock-count-mismatch'; Subs = @($sub); Hash = 'mock-count-mismatch' }
+    Check ($badPage.State -eq 'error-response' -and $badPage.Rows.Count -eq 0) 'ARG count mismatch never becomes evidence'
+    $script:MockQueue.Enqueue(@{ Status = 200; Content = '{"count":1,"totalRecords":2,"data":[{"a":1}],"resultTruncated":"true","$skipToken":"next"}' })
+    $script:MockQueue.Enqueue(@{ Status = 200; Content = '{"count":0,"totalRecords":2,"data":[],"resultTruncated":"true","$skipToken":"next2"}' })
+    $badNext = Invoke-WbArg @{ Query = 'mock-empty-next-page'; Subs = @($sub); Hash = 'mock-empty-next-page' }
+    Check ($badNext.State -eq 'partial' -and $badNext.SourceTruncated -and $badNext.Rows.Count -eq 1 -and $badNext.Pages -eq 2) 'ARG continuation without progress stays partial'
     $script:ArgCache = @{}
     $t = Invoke-StSeq @((& $r429 @{ 'Retry-After' = '6' }), @{ Status = 200; Content = '{"tables":[]}' }) 'POST' $logsUri '{"query":"x"}'
     Check ($t.Http.Status -eq 200 -and $t.Entry.retries -eq 1 -and $t.Entry.retryWaitSeconds -ge 6 -and $t.Entry.throttleSource -eq 'logs') 'Logs 429 honours Retry-After'

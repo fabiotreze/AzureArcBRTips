@@ -28,8 +28,7 @@ $guides = [ordered]@{ 'en-us' = 'README.md'; 'pt-br' = 'README.pt-BR.md' }
 $rawBase = 'https://raw.githubusercontent.com/fabiotreze/AzureArcBRTips/main/'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 
-# Text as stored in Git (LF). The exporter hashes the bytes of the file it reads; the reviewed hashes are of the
-# LF form, so CRLF from a checkout with core.autocrlf=true is normalized here.
+# Normalize documentation only; workbook and embedded bytes must match exactly as the exporter sees them.
 function Get-LfText([string]$Path) { [IO.File]::ReadAllText($Path, $utf8).Replace("`r`n", "`n") }
 function Get-Sha256Hex([byte[]]$Bytes) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes)).ToLowerInvariant() }
 function Test-Bom([string]$Path) {
@@ -135,12 +134,13 @@ foreach ($language in $guides.Keys) {
   $bomFiles += @($wbPath, $tplPath, $guidePath) | Where-Object { Test-Path -LiteralPath $_ }
   if (-not ($haveWb -and $haveTpl)) { continue }
 
-  $wbText = Get-LfText $wbPath
-  $tplText = Get-LfText $tplPath
+  $wbBytes = [IO.File]::ReadAllBytes($wbPath)
+  $wbText = $utf8.GetString($wbBytes)
+  $tplText = [IO.File]::ReadAllText($tplPath, $utf8)
   $template = $tplText | ConvertFrom-Json -AsHashtable -Depth 200
   $resource = @($template['resources'] | Where-Object { [string]$_['type'] -ieq 'microsoft.insights/workbooks' }) | Select-Object -First 1
   $serialized = if ($resource) { [string]$resource['properties']['serializedData'] } else { $null }
-  Assert-True ($null -ne $serialized -and $serialized.Replace("`r`n", "`n") -ceq $wbText) "$language template serializedData equals the compact workbook"
+  Assert-True ($null -ne $serialized -and $serialized -ceq $wbText) "$language template serializedData equals the compact workbook byte for byte"
 
   $tplBytes = [Text.Encoding]::UTF8.GetByteCount($tplText)
   Assert-True ($tplBytes -lt 2000000) "$language template is below 2,000,000 bytes" "$tplBytes bytes"
@@ -153,6 +153,7 @@ foreach ($language in $guides.Keys) {
   $history = @($parameters | Where-Object { $_['name'] -ceq 'ChangeLog' }) | Select-Object -First 1
   Assert-True ($badge -and [string]$badge['value'] -ceq $version) "$language in-workbook version (VersaoWorkbook) is $version" $(if ($badge) { [string]$badge['value'] })
   Assert-True ($history -and [string]$history['value'] -match "^VERS(?:ION|\u00c3O) $([regex]::Escape($version))\b") "$language in-workbook history (ChangeLog) starts with VERSION/VERSAO $version"
+  Assert-True ([regex]::Matches([string]$history['value'], '(?m)^VERS(?:ION|\u00c3O) \d+\.\d+\.\d+').Count -eq 5) "$language workbook history includes five releases"
 
   $items = @(Get-WorkbookItems $workbook['items'])
   $querySignatures[$language] = @(Get-WorkbookQuerySignatures $workbook['items'])
@@ -163,8 +164,21 @@ foreach ($language in $guides.Keys) {
   })
   Assert-True ($withoutId.Count -eq 0) "$language all nine Plan evidence queries expose SubscriptionId" ($withoutId -join ', ')
   $byName = @{}; foreach ($item in $items) { if ($item['name']) { $byName[$item['name']] = $item['content'] } }
+  Assert-True ($byName['mcsb1']['query'] -cmatch '\bby Padrao, Familia\b' -and
+    $byName['mcsb2']['query'] -cmatch '\bby Benchmark=Padrao, Controle=') "$language MCSB results do not combine different standards"
+  Assert-True ($byName['rs_lg']['query'] -cmatch 'countif\(isnull\(d\)\)' -and
+    $byName['exr']['query'] -cmatch 'tostring\(WSKnown\)' -and
+    $byName['m2_7_wscfg']['query'] -cmatch "Ing =~ 'Enabled' or Qry =~ 'Enabled'") "$language retention rollups distinguish unknown settings and either public endpoint differs from the ideal"
+  Assert-True ($byName['app_secret']['query'] -cmatch 'by AADTenantId, Id, ObjetoId=' -and
+    $byName['app_secret']['query'] -cmatch '\bEventos=count\(\)' -and
+    $byName['soc_rep']['query'] -cmatch 'by TenantId, AlertName, Identificacao, HostId, SystemAlertId' -and
+    $byName['soc_rep']['query'] -cmatch '\bAlertasDistintos=count\(\)') "$language audit and repeated alert counts deduplicate native activity IDs"
   Assert-True ($byName['dados_defender']['query'] -cmatch '\|\s*project\s+IdItem,\s*AssessmentKey,' -and $byName['d5']['query'] -cmatch '\bAlertId=tostring\(id\)' -and $byName['apid']['query'] -cmatch '\bAttackPathId=tostring\(id\)') "$language detail grids project native evidence keys"
   $queryPanels = @($items | Where-Object { $_['type'] -eq 3 -and $_['content']['queryType'] -in @(0, 1) })
+  $extended = @($queryPanels | Where-Object { $_['content']['query'] -cmatch '\bproperties\.extended\b' })
+  Assert-True ($extended.Count -gt 0 -and @($extended | Where-Object {
+    $_['content']['title'] -cnotmatch 'Preview \((?:checked on|verificado em) \d{4}-\d{2}-\d{2}\)'
+  }).Count -eq 0) "$language Resource Graph extended-property panels label their preview dependency"
   $withoutOpen = @($queryPanels | Where-Object { $_['content']['showAnalytics'] -ne $true } | ForEach-Object { $_['name'] })
   Assert-True ($queryPanels.Count -gt 0 -and $withoutOpen.Count -eq 0) "$language all Logs/ARG panels enable the native query action" ($withoutOpen -join ', ')
   # mv-apply is valid KQL for Log Analytics/Sentinel/ADX but is NOT in Azure Resource Graph's
@@ -215,7 +229,7 @@ foreach ($language in $guides.Keys) {
   $flag = if ($language -ceq 'en-us') { 'Yes' } else { 'Sim' }
   Assert-True ($missingTeams.Count -eq 0 -and $byName['kvap']['query'] -cmatch "'$flag',''" -and $prompt -cmatch '\bYes\b' -and $prompt -cmatch '\bSim\b') "$language prompt routes all configuration teams to step 6 and handles the localized Key Vault flags" ($missingTeams -join ', ')
 
-  $sha = Get-Sha256Hex ([Text.Encoding]::UTF8.GetBytes($wbText))
+  $sha = Get-Sha256Hex $wbBytes
   Assert-True ($allowlist.ContainsKey($wbName) -and $allowlist[$wbName] -ccontains $sha) "$language compact workbook SHA-256 is in the exporter allowlist" $sha
 
   $head = (Get-Content -LiteralPath $guidePath -Encoding utf8 -TotalCount 12) -join "`n"

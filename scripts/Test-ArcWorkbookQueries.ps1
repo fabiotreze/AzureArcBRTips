@@ -153,8 +153,9 @@ function Get-ArgOperatorLimitError {
     param($match)
     if ($match.Value.StartsWith('//')) { ' ' } else { '""' }
   })
+  if ($bare -match '\|\s*mv-apply\b') { return 'ARG does not support mv-apply; use mv-expand and re-aggregate.' }
   $joinsAndUnions = [regex]::Matches($bare, '(?i)(?:^|[|(;=])\s*(?:join|union)\b').Count
-  $expands = [regex]::Matches($bare, '(?i)\|\s*mv-expand\b').Count
+  $expands = [regex]::Matches($bare, '(?i)\|\s*(?:mv-expand|mvexpand)\b').Count
   if ($joinsAndUnions -gt 3 -or $expands -gt 3) {
     "ARG operator limit exceeded: join/union=$joinsAndUnions, mv-expand=$expands (max 3 each)."
   }
@@ -243,18 +244,18 @@ function Format-ParamValue {
   $quote = if ($Param.quote) { [string]$Param.quote } else { '' }
   $delim = if ($Param.delimiter) { [string]$Param.delimiter } else { ',' }
   ($Values | ForEach-Object {
-    # Escape an embedded quote character by doubling it (KQL string-literal convention), e.g. O'Brien -> O''Brien,
-    # so the value cannot prematurely close the quoted literal it is being wrapped in.
-    $escaped = if ($quote) { $_ -replace [regex]::Escape($quote), ($quote + $quote) } else { $_ }
+    # Ordinary KQL literals use backslashes, not the doubled quotes used by verbatim literals.
+    $escaped = if ($quote -in "'", '"') {
+      $_.Replace('\', '\\').Replace($quote, '\' + $quote).Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
+    } else { $_ }
     "$quote$escaped$quote"
   }) -join $delim
 }
 
 function Get-ParamRowColumn {
-  # Azure Workbook grid parameters conventionally expose a "value" column (plus an optional "label" for display);
-  # prefer it over whichever column happens to be first in the query's projection order.
+  # Workbooks use the first projected field as the dropdown value, irrespective of its name.
   param($Row)
-  if ($Row.PSObject.Properties['value']) { 'value' } else { ($Row.PSObject.Properties | Select-Object -First 1).Name }
+  ($Row.PSObject.Properties | Select-Object -First 1).Name
 }
 
 function Get-QueryParameterValue {
@@ -534,6 +535,14 @@ foreach ($query in ($flat | Where-Object { $_.Item.type -eq 3 })) {
 }
 $tabs = @($flat | Where-Object { $_.Tab -ne 'Always' } | Select-Object -ExpandProperty Tab -Unique)
 if (-not $tabs) { $tabs = @('Always') }
+if ($DryRun) {
+  foreach ($block in ($flat | Where-Object { $_.Item.type -eq 9 })) {
+    foreach ($prm in ($block.Item.content.parameters | Where-Object { $_.query -and $_.queryType -eq 1 })) {
+      $issue = Get-ArgOperatorLimitError $prm.query
+      if ($issue) { Add-ParameterIssue $prm @{ Error = $issue } $block.Tab 'dry-parameters' }
+    }
+  }
+}
 $base = Resolve-Parameters -Override $SetParam -Subs $Subscriptions
 Write-Host "Workbook: $WorkbookPath | tabs: $($tabs -join ', ') | language: $($base.P['Language']) | subscriptions: $($Subscriptions.Count)"
 
@@ -552,12 +561,15 @@ if ($FilterCombos -ne 'None') {
     # Recompute 'Always'-tab query-backed parameters that read one of the filters just overridden (e.g.
     # LatestSummary reads {OsFilter}/{StatusFilter}/...), so dependents do not keep the base ("All") result.
     if (-not $DryRun) {
-      foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and $_.Tab -eq 'Always' })) {
+      $changed = @{}; foreach ($k in $Combo.Keys) { $changed[$k] = $true }
+      foreach ($pi in ($flat | Where-Object { $_.Item.type -eq 9 -and $_.Tab -eq 'Always' -and (Test-Visible $_.Item $P) })) {
         foreach ($prm in $pi.Item.content.parameters) {
-          if (-not $prm.query -or -not @($Combo.Keys | Where-Object { $prm.query -like "*{$_}*" }).Count) { continue }
+          if (-not $prm.query -or $SetParam.ContainsKey($prm.name) -or $Combo.ContainsKey($prm.name) -or
+              -not @($changed.Keys | Where-Object { $prm.query -like "*{$_}*" }).Count) { continue }
           $res = Invoke-ParameterQuery -Param $prm -P $P -Subs $Subscriptions -AllowSelectionSkip
           if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue $prm @($res.Value) }
           else { $P.Remove($prm.name); Add-ParameterIssue -Param $prm -Result $res -Tab 'Always' -Scenario "combo:$label" }
+          $changed[$prm.name] = $true
         }
       }
     }
@@ -612,6 +624,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
     foreach ($r in $rows) {
       $P = $base.P.Clone(); $P['SelectedTab'] = 'Extensions'
       $P['ExtPublisher'] = [string]$r.Publisher; $P['ExtType'] = [string]$r.ExtensionType; $P['ExtLocation'] = [string]$r.Location; $P['ExtTargetVersion'] = 'latest'
+      $P['ExtSubscription'] = [string]$r.CatalogSubscription
       foreach ($n in 'ExtAvailable','ExtAvailableJson') {
         if ($SetParam.ContainsKey($n)) { continue }
         $pdef = ($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } | Where-Object name -eq $n | Select-Object -First 1)
@@ -623,7 +636,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       foreach ($q in ($flat | Where-Object { $_.Tab -eq 'Extensions' -and $_.Item.type -eq 3 -and (Test-Visible $_.Item $P) })) {
         $selectionResult = Invoke-OneItem -Tab 'Extensions' -Item $q.Item -P $P -Subs $Subscriptions -Scenario "drill:$($P['ExtLocation']):$($P['ExtType'])"
         if ($AllExtensionTargets -and $q.Item.name -eq 'ext-available' -and $selectionResult.Ok) {
-          $targets = @($selectionResult.Value.Rows | ForEach-Object Version | Where-Object { $_ } | Select-Object -Unique)
+          $targets = @($selectionResult.Value.Rows | ForEach-Object Version | Where-Object { $_ -match '^\d+(?:\.\d+)*$' } | Select-Object -Unique)
         }
       }
       foreach ($target in $targets) {

@@ -58,7 +58,7 @@ resources
   Machines = @"
 resources
 | where type =~ 'microsoft.hybridcompute/machines'
-| project id, HostId=tolower(id), MachineName=name, SubscriptionId=subscriptionId, ResourceGroup=resourceGroup, ArcStatus=tostring(properties.status), OsType=tostring(properties.osType), SqlDiscovered=tostring(properties.detectedProperties.mssqldiscovered), LogicalCores=toint(properties.detectedProperties.logicalCoreCount), PhysicalCores=toint(properties.detectedProperties.coreCount), Manufacturer=tostring(properties.detectedProperties.manufacturer), Model=tostring(properties.detectedProperties.model)
+| project id, HostId=tolower(id), MachineName=name, SubscriptionId=subscriptionId, TenantId=tenantId, ResourceGroup=resourceGroup, ArcStatus=tostring(properties.status), OsType=tostring(properties.osType), SqlDiscovered=tostring(properties.detectedProperties.mssqldiscovered), LogicalCores=toint(properties.detectedProperties.logicalCoreCount), PhysicalCores=toint(properties.detectedProperties.coreCount), Manufacturer=tostring(properties.detectedProperties.manufacturer), Model=tostring(properties.detectedProperties.model)
 | order by id asc
 "@
   Extensions = @"
@@ -72,7 +72,7 @@ resources
   Licenses = @"
 resources
 | where type =~ 'microsoft.azurearcdata/sqlserverlicenses'
-| project id, LicenseSubscriptionId=subscriptionId, BillingPlan=tostring(properties.billingPlan), ActivationState=tostring(properties.activationState), ScopeType=tostring(properties.scopeType), LicenseCores=toint(properties.physicalCores)
+| project id, LicenseSubscriptionId=subscriptionId, LicenseTenantId=tenantId, LicenseResourceGroup=resourceGroup, BillingPlan=tostring(properties.billingPlan), ActivationState=tostring(properties.activationState), ScopeType=tostring(properties.scopeType), LicenseCores=toint(properties.physicalCores)
 | order by id asc
 "@
 }
@@ -93,8 +93,11 @@ function ConvertTo-VersionMajor {
 
 function Get-EditionRank {
   param([string]$Edition)
+  if ($Edition -match 'Evaluation') { return 1 }
+  if ($Edition -match 'Developer') { return 2 }
+  if ($Edition -match 'Express') { return 3 }
   if ($Edition -match 'Enterprise') { 6 } elseif ($Edition -match 'Standard') { 5 } elseif ($Edition -match 'Web') { 4 }
-  elseif ($Edition -match 'Express') { 3 } elseif ($Edition -match 'Developer') { 2 } elseif ($Edition -match 'Evaluation') { 1 } else { 0 }
+  else { 0 }
 }
 
 function New-HostRecords {
@@ -109,12 +112,17 @@ function New-HostRecords {
     $m = $machineBy[$hostId]; $x = $extBy[$hostId]
     $editions = @($g.Group | ForEach-Object { [string]$_.Edition } | Sort-Object -Unique)
     $versions = @($g.Group | ForEach-Object { ConvertTo-VersionMajor ([string]$_.Version) } | Sort-Object -Unique)
-    $topRank = ($g.Group | ForEach-Object { Get-EditionRank ([string]$_.Edition) } | Measure-Object -Maximum).Maximum
+    $activeRows = @($g.Group | Where-Object InstanceLicenseType -ne 'HADR')
+    $rankRows = if ($activeRows.Count) { $activeRows } else { $g.Group }
+    $topRank = ($rankRows | ForEach-Object { Get-EditionRank ([string]$_.Edition) } | Measure-Object -Maximum).Maximum
     $topEdition = switch ($topRank) { 6 { 'Enterprise' } 5 { 'Standard' } 4 { 'Web' } 3 { 'Express' } 2 { 'Developer' } 1 { 'Evaluation' } default { 'Not identified' } }
-    $hadr = @($g.Group | Where-Object { ([string]$_.InstanceLicenseType) -eq 'HADR' }).Count
-    $active = $g.Count - $hadr
+    $active = $activeRows.Count
     $freeOnly = @($g.Group | Where-Object { ([string]$_.Edition) -notmatch 'Developer|Evaluation|Express' }).Count -eq 0
-    $esuVersion = @($versions | Where-Object { $_ -in 'SQL Server 2014', 'SQL Server 2016' }).Count -gt 0
+    $esuVersion = @($g.Group | Where-Object {
+      (ConvertTo-VersionMajor ([string]$_.Version)) -in 'SQL Server 2014', 'SQL Server 2016' -and
+      ([string]$_.Edition) -notmatch '\b(?:Developer|Evaluation|Express|Web)\b'
+    }).Count -gt 0
+    $serverCal = @($g.Group | Where-Object InstanceLicenseType -eq 'ServerCAL').Count -gt 0
     $lastInv = ($g.Group | ForEach-Object { [string]$_.LastInstanceInventory } | Where-Object { $_ } | Sort-Object -Descending | Select-Object -First 1)
 
     $arcStatus = if ($m) { [string]$m.ArcStatus } else { '' }
@@ -122,10 +130,13 @@ function New-HostRecords {
     $pcore = [bool]($x -and ([string]$x.UsePcore) -eq 'true')
     $extState = if ($x) { [string]$x.ExtensionState } else { '' }
     $hostSub = if ($m) { [string]$m.SubscriptionId } else { ($hostId -split '/')[2] }
+    $hostRg = if ($m) { [string]$m.ResourceGroup } else { ($hostId -split '/')[4] }
+    $hostTenant = if ($m) { [string]$m.TenantId } else { '' }
 
     # Core estimate: same rules as the workbook (not billing).
-    $hw = ("$($m.Model) $($m.Manufacturer)").ToLowerInvariant()
-    $isVm = $hw -match 'virtual|vmware|kvm|hvm|standard pc|google|nutanix|openstack|amazon|bhyve|xen|qemu|innotek|red hat'
+    $isVm = $m.Manufacturer -cmatch 'VMware|QEMU|Amazon EC2|OpenStack|Hetzner|Mission Critical Cloud|DigitalOcean|UpCloud|oVirt|Alibaba|KubeVirt|Parallels|Bochs|XEN|Xen' -or
+      $m.Model -cmatch 'OpenStack|Droplet|oVirt|Hypervisor|Virtual|BHYVE|KVM|Google Compute Engine' -or
+      ($m.Manufacturer -clike '*Nutanix*' -and $m.Model -clike '*AHV*')
     $physicalForm = (-not $isVm) -and $m -and [string]$m.Model -and [string]$m.Manufacturer
     $logical = if ($m -and $null -ne $m.LogicalCores) { [int]$m.LogicalCores } else { $null }
     $physical = if ($m -and $null -ne $m.PhysicalCores) { [int]$m.PhysicalCores } else { $null }
@@ -133,16 +144,25 @@ function New-HostRecords {
     $hostIsLinux = $m -and ([string]$m.OsType) -eq 'linux'
     $cores = $null
     if ($topEdition -in 'Express', 'Developer', 'Evaluation' -or ($active -eq 0 -and -not $hostIsLinux)) { $cores = 0 }
-    elseif ($topEdition -eq 'Not identified' -or $null -eq $raw -or $raw -le 0) { $cores = $null }
-    elseif ($topEdition -eq 'Standard' -and -not $physicalForm) {
-      $standard2025 = $g.Group | Where-Object { $_.Edition -match 'Standard' -and (ConvertTo-VersionMajor $_.Version) -eq 'SQL Server 2025' } | Select-Object -First 1
+    elseif ($serverCal -or $extState -ne 'Succeeded' -or $pcore -or $topEdition -eq 'Not identified' -or $null -eq $raw -or $raw -le 0) { $cores = $null }
+    elseif ($topEdition -eq 'Standard') {
+      $standard2025 = $rankRows | Where-Object { (Get-EditionRank $_.Edition) -eq 5 -and (ConvertTo-VersionMajor $_.Version) -eq 'SQL Server 2025' } | Select-Object -First 1
       $stdLimit = if ($standard2025) { 32 } else { 24 }
       $cores = [math]::Max(4, [math]::Min($raw, $stdLimit))
     }
     else { $cores = [math]::Max(4, $raw) }
 
-    # Physical core license candidates: same subscription, or tenant scope.
-    $cand = @($Licenses | Where-Object { ([string]$_.ActivationState) -eq 'Activated' -and (([string]$_.LicenseSubscriptionId) -eq $hostSub -or ([string]$_.ScopeType) -eq 'Tenant') })
+    # Scope + plan are candidate evidence only. An unknown tenant never matches another unknown tenant.
+    $cand = @(foreach ($lic in $Licenses) {
+      if ($lic.ActivationState -ne 'Activated') { continue }
+      switch ($lic.ScopeType) {
+        'Tenant' { if ($hostTenant -and $lic.LicenseTenantId -eq $hostTenant) { $lic } }
+        'Subscription' { if ($hostSub -and $lic.LicenseSubscriptionId -eq $hostSub) { $lic } }
+        'ResourceGroup' {
+          if ($hostSub -and $hostRg -and $lic.LicenseSubscriptionId -eq $hostSub -and $lic.LicenseResourceGroup -eq $hostRg) { $lic }
+        }
+      }
+    })
     $plans = @($cand | ForEach-Object { [string]$_.BillingPlan } | Sort-Object -Unique)
 
     $scenario = if (-not $m -or -not $x) { 'Unknown' }
@@ -172,7 +192,7 @@ function New-HostRecords {
       HostId               = $hostId
       MachineName          = if ($m) { [string]$m.MachineName } else { '' }
       SubscriptionId       = $hostSub
-      ResourceGroup        = if ($m) { [string]$m.ResourceGroup } else { ($hostId -split '/')[4] }
+      ResourceGroup        = $hostRg
       Scenario             = $scenario
       Check                = if ($attention.Count -gt 0) { 'ATTENTION' } else { 'OK' }
       Findings             = (@($attention) + @($info)) -join ';'
