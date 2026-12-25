@@ -1,5 +1,12 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.7 — 2026-12-25
+
+- **Usability (Extensions tab):** *Extension versions published by Azure* now includes a "Total" row with the exact distinct-machine count across every version of the selected extension (same dedupe-by-machineId-then-count method as 5.4.6), so selecting one version's row shows how many machines that is out of; *Per server vs. target* prefixes the *Target* value with "→" so it's visually distinct from *InstalledVersion* at a glance (both previously rendered as plain, identically styled version strings).
+- Queries verified live against an Azure subscription with Arc machines: 18/18 OK in both editions, including a live check of the 5.4.6 fixes (first live validation of that release; its own PR had offline-only coverage).
+- **Português:** **Usabilidade (aba Extensões):** *Versões de extensão publicadas pelo Azure* ganha uma linha "Total" com a contagem exata de máquinas distintas em todas as versões da extensão selecionada (mesmo método de deduplicar por machineId e depois contar, da 5.4.6), para que marcar uma versão mostre de quantas no total ela representa; *Por servidor vs. alvo* passa a prefixar o valor de *Target* com "→" para diferenciá-lo visualmente de *InstalledVersion* (antes os dois apareciam como texto simples e idêntico em estilo).
+- Consultas verificadas ao vivo em uma assinatura Azure com máquinas Arc: 18/18 OK nas duas edições, incluindo uma checagem ao vivo das correções da 5.4.6 (primeira validação ao vivo dessa versão; o PR dela teve cobertura só offline).
+
 ## 5.4.6 — 2026-12-25
 
 - Fixed six bugs found by a full-repo audit: SecurityFloorVersion default raised 1.61 -> 1.65 (agents below are affected by CVE-2026-47632 CVSS 8.8, below 1.63 also CVE-2026-40381); Advisor panels (Advanced summary, cross-check, detail, inventory) now exclude Completed/Postponed/Dismissed recommendations instead of counting them as active; machine counts that used dcount(machineId) (an estimate) now deduplicate by machineId first for an exact count; added the missing Azure Linux (CBL-Mariner) 4.0 row to the supported-OS table; SQL Server extension health text/CHANGELOG no longer claims to follow the complete Microsoft health definition (connectivity and provisioning state are not evaluated); a Canceled extension operation no longer reads as "In progress".
