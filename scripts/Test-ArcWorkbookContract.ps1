@@ -119,7 +119,11 @@ function Get-HttpText {
   if ($env:GITHUB_TOKEN -and ([uri]$Url).Authority -eq 'api.github.com') { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
   $text = (Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing).Content
   if ($text -is [byte[]]) { $text = [Text.Encoding]::UTF8.GetString($text) }
-  [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+  # Write to a unique temp file and rename into place: a concurrent run (or -Live alongside a cache refresh)
+  # must never observe a partially written cache entry at the final $file path.
+  $tempFile = Join-Path $CacheDir "$sha.$([guid]::NewGuid().ToString('N')).tmp"
+  [IO.File]::WriteAllText($tempFile, $text, [Text.UTF8Encoding]::new($false))
+  Move-Item -LiteralPath $tempFile -Destination $file -Force
   $text
 }
 
@@ -150,6 +154,7 @@ function Get-SpecSet {
 function Resolve-SpecRef {
   param([string]$Ref, [string]$File, $Spec)
   $filePart, $pointer = $Ref -split '#', 2
+  if ($null -eq $pointer) { $pointer = '' } # no '#' at all: a bare file reference means the whole document is the schema.
   $target = $File
   if ($filePart) {
     $leaf = ($filePart -split '[\\/]')[-1]
@@ -214,6 +219,9 @@ function Find-SchemaPath {
     }
     $cur = Expand-Schema -Schema $next.Schema -File $next.File -Spec $Spec
   }
+  # The last segment's own name was found, but its schema may still be an unresolved $ref (Expand-Schema already
+  # tried to follow it); without this, that silently reported as "Found" instead of "we can't verify this".
+  if ($status -eq 'Found' -and $cur.Unknown) { $status = 'Unknown' }
   [pscustomobject]@{ Status = $status; Leaf = $cur }
 }
 
@@ -235,7 +243,7 @@ function Find-Definition {
 # ---------- workbook parsing ----------
 function Get-WorkbookQueries {
   param([string]$Path)
-  $wb = Get-Content -Raw -Encoding utf8 $Path | ConvertFrom-Json -AsHashtable -Depth 100
+  $wb = Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable -Depth 100
   $queries = [Collections.Generic.List[object]]::new()
   $params = [Collections.Generic.List[object]]::new()
   $walk = $null
@@ -266,13 +274,37 @@ function Expand-QueryPropertyAliases {
   $Query
 }
 
+function Get-QueryNonCodeSpans {
+  # Start/end character spans of KQL string literals and line comments. A match that STARTS inside one of
+  # these spans is text, e.g. the literal 'properties.inexistente' - not a code reference - while a bracket
+  # accessor like properties['agentVersion'] stays code, because "properties" itself is not inside any span.
+  param([string]$Query)
+  $nonCode = @'
+(?x) ```[\s\S]*?``` | ~~~[\s\S]*?~~~ | @'(?:''|[^'])*' | @"(?:""|[^"])*"
+    | '(?:\\[\s\S]|[^'\\])*' | "(?:\\[\s\S]|[^"\\])*" | //[^\r\n]*
+'@
+  @([regex]::Matches($Query, $nonCode) | ForEach-Object { [pscustomobject]@{ Start = $_.Index; End = $_.Index + $_.Length } })
+}
+
+function Test-InNonCodeSpan {
+  param([int]$Index, $Spans)
+  foreach ($s in $Spans) { if ($Index -ge $s.Start -and $Index -lt $s.End) { return $true } }
+  $false
+}
+
 function Get-QueryPropertyPaths {
   param([string]$Query)
   $Query = Expand-QueryPropertyAliases $Query
+  $spans = Get-QueryNonCodeSpans $Query
   $paths = [Collections.Generic.List[object]]::new()
   foreach ($m in [regex]::Matches($Query, "(?<![\w])properties((?:\.[A-Za-z_]\w*|\['[^']+'\])+)")) {
     $segs = @('properties') + @([regex]::Matches($m.Groups[1].Value, "\.([A-Za-z_]\w*)|\['([^']+)'\]") | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
-    $paths.Add([pscustomobject]@{ Text = ($segs -join '.'); Segments = $segs })
+    # A trailing unquoted bracket (e.g. the numeric/variable index in properties.lista[0].inexistente) is not a
+    # segment form we parse; flag it rather than silently truncating the path to what matched so far.
+    $end = $m.Index + $m.Length
+    $unparsed = $end -lt $Query.Length -and $Query[$end] -eq '['
+    $inLiteral = Test-InNonCodeSpan -Index $m.Index -Spans $spans
+    $paths.Add([pscustomobject]@{ Text = ($segs -join '.'); Segments = $segs; Unparsed = $unparsed; InLiteral = $inLiteral })
   }
   $paths
 }
@@ -305,10 +337,12 @@ function Get-QueryEnumChecks {
     if (-not $keys.ContainsKey($m.Groups[1].Value)) { $keys[$m.Groups[1].Value] = $m.Groups[2].Value }
   }
   foreach ($k in $keys.Keys) {
-    $pat = "(?<![\w\.])(?:tostring\(|tolower\()?$([regex]::Escape($k))\)?\s*(?:==|=~|!=|!~|in~|in)\s*(\([^)]*\)|'[^']*')"
+    $pat = "(?<![\w\.])(?<fn>tostring\(|tolower\(|toupper\()?$([regex]::Escape($k))\)?\s*(?<op>==|=~|!=|!~|in~|in)\s*(?<lits>\([^)]*\)|'[^']*')"
     foreach ($m in [regex]::Matches($Query, $pat)) {
-      foreach ($lit in [regex]::Matches($m.Groups[1].Value, "'([^']*)'")) {
-        $checks.Add([pscustomobject]@{ Path = $keys[$k]; Literal = $lit.Groups[1].Value })
+      # KQL == / != / bare "in" are case-sensitive; =~ / !~ / "in~" and any tolower()/toupper() wrapper are not.
+      $caseSensitive = $m.Groups['op'].Value -notmatch '~' -and $m.Groups['fn'].Value -notmatch 'tolower|toupper'
+      foreach ($lit in [regex]::Matches($m.Groups['lits'].Value, "'([^']*)'")) {
+        $checks.Add([pscustomobject]@{ Path = $keys[$k]; Literal = $lit.Groups[1].Value; CaseSensitive = $caseSensitive })
       }
     }
   }
@@ -325,10 +359,16 @@ function Get-ArgTableMap {
   $tables
 }
 
+function Get-QueryFirstLine {
+  # First non-blank, non-comment line of a query; shared so callers reason about the same "first code line" Get-QueryTable uses.
+  param([string]$Query)
+  @($Query -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('//') })[0]
+}
+
 function Get-QueryTable {
   param([string]$Query)
-  $lines = @($Query -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('//') })
-  if ($lines -and $lines[0] -match '^([A-Za-z]+)\b') { return $Matches[1].ToLowerInvariant() }
+  $first = Get-QueryFirstLine $Query
+  if ($first -match '^([A-Za-z]+)\b') { return $Matches[1].ToLowerInvariant() }
   $null
 }
 
@@ -390,8 +430,11 @@ function Invoke-ContractCheck {
       $text = $q.Query.Trim()
       if ($text.StartsWith('{')) {
         # Layer 3: ARM call
-        try { $arm = $text | ConvertFrom-Json -AsHashtable -Depth 20 } catch { continue }
-        if (-not $arm.Contains('path')) { continue }
+        try { $arm = $text | ConvertFrom-Json -AsHashtable -Depth 20 }
+        catch { & $add 'ARM' $wbName $q.Name 'FAIL' "invalid ARM query JSON: $($_.Exception.Message)"; continue }
+        if (-not $arm.Contains('path')) { & $add 'ARM' $wbName $q.Name 'FAIL' 'ARM query JSON has no path'; continue }
+        $method = if ($arm.Contains('method')) { [string]$arm['method'] } else { '' }
+        if ($method -notin 'GET', 'GETARRAY') { & $add 'ARM' $wbName $q.Name 'FAIL' "unsupported or non-read-only ARM method '$method' (only GET/GETARRAY are validated)"; continue }
         $path = [string]$arm['path']
         $verParam = @($arm['urlParams'] | Where-Object { $_.key -eq 'api-version' })[0]
         $ver = if ($verParam) { [string]$verParam.value } else { '' }
@@ -400,7 +443,7 @@ function Invoke-ContractCheck {
         $spec = Get-SpecSet -Service hybridcompute -Version $ver
         if (-not $spec) { & $add 'ARM' $wbName $q.Name 'FAIL' "api-version '$ver' not found in azure-rest-api-specs ($path)"; continue }
         $hit = Test-ArmPathInSpec -ArmPath $path -Spec $spec
-        if ($hit) { & $add 'ARM' $wbName $q.Name 'OK' "GET $hit @ $ver ($($spec.Track))" }
+        if ($hit) { & $add 'ARM' $wbName $q.Name 'OK' "$method $hit @ $ver ($($spec.Track))" }
         else { & $add 'ARM' $wbName $q.Name 'FAIL' "GET $path not in spec $ver" }
         continue
       }
@@ -408,7 +451,7 @@ function Invoke-ContractCheck {
       # ARG query
       $table = Get-QueryTable $text
       if (-not $table -or -not $argTables.ContainsKey($table)) {
-        if ($table -and $text -match '^\s*[A-Za-z]+\s*(\||$)') { & $add 'ARG-table' $wbName $q.Name 'FAIL' "table '$table' is not in the Learn supported-tables list" }
+        if ($table -and (Get-QueryFirstLine $text) -match '^[A-Za-z]+\s*(\||$)') { & $add 'ARG-table' $wbName $q.Name 'FAIL' "table '$table' is not in the Learn supported-tables list" }
         continue
       }
       $types = Get-QueryTypes $text
@@ -420,7 +463,7 @@ function Invoke-ContractCheck {
           else { & $add 'ARG-type' $wbName "$($q.Name): $t" 'FAIL' 'target type is not listed under any Learn table' }
         }
         $changeKeys = @(Get-ChangeMapKeyLiterals $text)
-        foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique)) {
+        foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique -CaseSensitive)) {
           $src = Get-SourceNote -PathText $pth.Text -Types @('resourcechanges')
           if (-not $src -and $pth.Text -in $changeKeys) {
             $settingSource = Get-SourceNote -PathText $pth.Text -Types $types
@@ -441,8 +484,14 @@ function Invoke-ContractCheck {
       $covered = @($types | Where-Object { $script:TypeMap.ContainsKey($_) })
       $uncovered = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -match 'microsoft\.(advisor|policyinsights|authorization|resources)/' })
       $other = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -notin $uncovered })
-      foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique)) {
-        $foundIn = [Collections.Generic.List[string]]::new(); $best = $null; $tracks = @()
+      $statusRank = @{ Found = 3; CaseOnly = 2; Freeform = 1 }
+      foreach ($pth in (Get-QueryPropertyPaths $text | Sort-Object Text -Unique -CaseSensitive)) {
+        if ($pth.InLiteral) { continue } # text inside a string literal (e.g. 'properties.inexistente'), not a code reference.
+        if ($pth.Unparsed) {
+          & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' 'syntax not analyzed beyond this point (e.g. a numeric/variable array index)'
+          continue
+        }
+        $foundIn = [Collections.Generic.List[string]]::new(); $best = $null; $tracks = @(); $anyUnknown = $false
         foreach ($t in $covered) {
           $svc, $defName = $script:TypeMap[$t]
           foreach ($spec in $specs[$svc]) {
@@ -451,29 +500,38 @@ function Invoke-ContractCheck {
             $r = Find-SchemaPath -Root $def.Schema -File $def.File -Spec $spec -Segments $pth.Segments
             if ($r.Status -in 'Found', 'CaseOnly', 'Freeform') {
               $foundIn.Add("$t@$($spec.Version)"); $tracks += $spec.Track
-              if (-not $best -or $r.Status -eq 'Found') { $best = $r }
-            }
+              if (-not $best -or $statusRank[$r.Status] -gt $statusRank[$best.Status]) { $best = $r }
+            } elseif ($r.Status -eq 'Unknown') { $anyUnknown = $true }
           }
         }
         $src = Get-SourceNote -PathText $pth.Text -Types $types
         if ($foundIn.Count) {
           $st = switch ($best.Status) { 'Found' { 'OK' } 'CaseOnly' { 'WARN' } 'Freeform' { if ($src) { 'DOCUMENTED' } else { 'FREEFORM' } } }
           $note = if ($best.Status -eq 'CaseOnly') { 'case differs from spec; ' } else { '' }
-          $onlyPreview = ($tracks | Select-Object -Unique) -eq 'preview'
-          if ($onlyPreview) { $note += 'only in preview spec; ' }
+          $uniqueTracks = @($tracks | Select-Object -Unique)
+          if ($uniqueTracks -notcontains 'stable') { $note += 'only in preview spec; ' }
           if ($st -eq 'DOCUMENTED') { $note += "$src; " }
-          & $add 'Property' $wbName "$($q.Name): $($pth.Text)" $st ($note + (($foundIn | Select-Object -Unique) -join ', '))
+          $matchedTypes = @($foundIn | ForEach-Object { ($_ -split '@')[0] } | Select-Object -Unique)
+          if ($covered.Count -gt 1 -and $matchedTypes.Count -lt $covered.Count -and $st -in 'OK', 'WARN') {
+            # The query mixes multiple covered resource types (e.g. a join); this property only resolves against
+            # some of them, so we cannot statically confirm which table/alias it actually came from.
+            & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' ("query covers multiple types ($($covered -join ', ')); only $($matchedTypes -join ', ') declare this property and its source cannot be confirmed statically; " + $note + (($foundIn | Select-Object -Unique) -join ', '))
+          } else {
+            & $add 'Property' $wbName "$($q.Name): $($pth.Text)" $st ($note + (($foundIn | Select-Object -Unique) -join ', '))
+          }
         } elseif ($uncovered -or $other -or -not $covered) {
           if ($src) { & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'DOCUMENTED' $src }
           else {
             & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' "type(s) not covered by the specs: $((@($uncovered) + @($other)) -join ', ')"
           }
+        } elseif ($anyUnknown) {
+          & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' "a schema `$ref could not be resolved for $($covered -join ', '); existence cannot be confirmed"
         } else {
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'FAIL' "not found in spec for $($covered -join ', ')"
         }
       }
 
-      foreach ($chk in (Get-QueryEnumChecks $text | Sort-Object Path, Literal -Unique)) {
+      foreach ($chk in (Get-QueryEnumChecks $text | Sort-Object Path, Literal, CaseSensitive -Unique -CaseSensitive)) {
         $segs = $chk.Path -split '\.'
         $enum = @()
         $enumTypes = @()
@@ -490,7 +548,10 @@ function Invoke-ContractCheck {
           }
         }
         $enum = @($enum | Select-Object -Unique)
-        if ($enum.Count -and $chk.Literal -notin $enum) {
+        # A case-sensitive KQL comparison (==, !=, bare "in") must match the enum's exact case; a case-insensitive
+        # one (=~, !~, in~, or tolower()/toupper() on the key) does not, so use case-sensitive membership only then.
+        $literalMissing = if ($chk.CaseSensitive) { $chk.Literal -cnotin $enum } else { $chk.Literal -notin $enum }
+        if ($enum.Count -and $literalMissing) {
           # Missing-value sentinels are not official enum members.
           if ("$($chk.Path)=$($chk.Literal)" -in $script:DefensiveLiterals) {
             & $add 'Value' $wbName "$($q.Name): $($chk.Path) = '$($chk.Literal)'" 'DEFENSIVE' "missing-value sentinel, not in spec enum: $($enum -join ', ')"
@@ -505,6 +566,20 @@ function Invoke-ContractCheck {
     }
   }
   ,$findings
+}
+
+function Get-PropertyAccessExpression {
+  # Rebuilds a KQL property access from its segments, e.g. for properties['foo.bar'] the segment 'foo.bar' is a
+  # single bracket-quoted key and must stay bracketed; re-joining segments with '.' would reconstruct the wrong
+  # (nested) path. Only segments that are themselves valid bare identifiers use dot notation.
+  param([string[]]$Segments)
+  $expr = $Segments[0]
+  for ($i = 1; $i -lt $Segments.Count; $i++) {
+    $seg = $Segments[$i]
+    if ($seg -match '^[A-Za-z_]\w*$') { $expr += ".$seg" }
+    else { $expr += "['$($seg -replace "'", "''")']" }
+  }
+  $expr
 }
 
 function Invoke-LiveCheck {
@@ -528,7 +603,7 @@ function Invoke-LiveCheck {
   foreach ($t in $byType.Keys) {
     $segList = @($byType[$t].Keys | Sort-Object)
     if (-not $segList) { continue }
-    $cols = for ($i = 0; $i -lt $segList.Count; $i++) { "c$i=countif(isnotnull($($segList[$i])))" }
+    $cols = for ($i = 0; $i -lt $segList.Count; $i++) { "c$i=countif(isnotnull($(Get-PropertyAccessExpression $byType[$t][$segList[$i]])))" }
     $query = "resources | where type =~ '$t' | summarize total=count(), $($cols -join ', ')"
     $result = Invoke-ArcGraphQuery -Query $query -Subs $Subs -RowLimit 1
     if ($result.Truncated -or $result.Rows.Count -ne 1 -or $null -eq $result.Rows[0].total) {
@@ -547,7 +622,15 @@ function Invoke-LiveCheck {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-  if (-not $WorkbookPath) { $WorkbookPath = @(Get-ChildItem (Join-Path $PSScriptRoot '..\workbooks') -Filter '*-workbook.json' | ForEach-Object FullName) }
+  if (-not $WorkbookPath) {
+    # Default scope: the Arc workbooks, English and Portuguese editions. azure-security-posture-and-exposure
+    # uses a different naming scheme and its own validation pipeline (Test-PosturePackage.Tests.ps1,
+    # Export-AzureWorkbookData self-test) - its ARM/ARG surface is not modeled by $script:TypeMap, so it is
+    # intentionally out of scope here.
+    $workbooksDir = Join-Path $PSScriptRoot '..\workbooks'
+    $WorkbookPath = @(Get-ChildItem $workbooksDir -Filter '*-workbook.json' | ForEach-Object FullName) +
+                    @(Get-ChildItem $workbooksDir -Filter '*-workbook-pt-br.json' | ForEach-Object FullName)
+  }
   $findings = Invoke-ContractCheck -Workbooks $WorkbookPath
   $summary = $findings | Group-Object Layer, Status | Sort-Object Name | ForEach-Object { [pscustomobject]@{ Layer_Status = $_.Name; Count = $_.Count } }
   $summary | Format-Table -AutoSize | Out-String | Write-Host

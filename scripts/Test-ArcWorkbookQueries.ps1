@@ -18,7 +18,7 @@
                    (OsFilter, StatusFilter, SupportFilter, AutoUpgradeFilter) to test parameter combinations.
                    Subsets includes every non-empty subset and the explicit All selection.
     -UseAzCli      Authenticates with the signed-in Azure CLI session (az login) instead of Az PowerShell.
-    -CacheQueries Reuses identical expanded queries within this run and records CacheHit in the CSV.
+    -CacheQueries Reuses identical expanded queries within this run and records CacheHit in the CSV. Not combinable with -Burst (its parallel runspaces cannot see this cache).
     -ExtensionDrill N  Agent workbook only: simulates clicking the first N rows of the Extensions table.
     -AllExtensionTargets  With -ExtensionDrill, tests every version offered by each regional comparison table.
 
@@ -73,7 +73,17 @@ $ErrorActionPreference = 'Stop'
 $querySupportPath = Join-Path $PSScriptRoot 'ArcQuerySupport.ps1'
 . $querySupportPath
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$wb = Get-Content -Raw -Path $WorkbookPath -Encoding utf8 | ConvertFrom-Json -Depth 100
+if ($Burst -and $CacheQueries) {
+  # -Burst runs each tab's queries in separate ForEach-Object -Parallel runspaces; $queryCache is a plain
+  # (non-thread-safe) hashtable local to the main runspace, so burst iterations can neither read nor populate it.
+  # Silently reporting CacheHit=false there is misleading, so reject the combination instead.
+  throw '-Burst and -CacheQueries cannot be combined: burst runspaces cannot see the query cache. Run them separately.'
+}
+# Normalize casing so KQL's case-sensitive '{Language}' == 'PT'/'EN' comparisons pick the right branch
+# regardless of how -Language or -SetParam.Language was cased on the command line.
+$Language = $Language.ToUpperInvariant()
+if ($SetParam.ContainsKey('Language')) { $SetParam['Language'] = ([string]$SetParam['Language']).ToUpperInvariant() }
+$wb = Get-Content -LiteralPath $WorkbookPath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
 $fixedEdition = @($wb.items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters } |
   Where-Object { $_.name -ceq 'Language' -and $_.type -eq 1 -and $_.isHiddenWhenLocked -and $_.value -cin 'EN','PT' })
 if ($fixedEdition.Count -eq 1) {
@@ -109,14 +119,16 @@ function Get-Flat {
 }
 
 function Test-Visible {
-  param($Item, [hashtable]$P)
+  param($Item, [hashtable]$P, [string[]]$IgnoreParameterNames = @())
   $cv = $Item.conditionalVisibilities; if (-not $cv) { $cv = $Item.conditionalVisibility }
   if (-not $cv) { return $true }
   foreach ($v in @($cv)) {
+    if ($v.parameterName -in $IgnoreParameterNames) { continue } # e.g. SelectedTab before Invoke-Tab has set it.
     $cur = [string]$P[$v.parameterName]; $val = [string]$v.value
     switch ($v.comparison) {
-      'isEqualTo'    { if ($cur -ne $val) { return $false } }
+      { $_ -in $null, 'isEqualTo' } { if ($cur -ne $val) { return $false } } # comparison defaults to isEqualTo when omitted, per the workbook schema.
       'isNotEqualTo' { if ($cur -eq $val) { return $false } }
+      default { throw "Unsupported conditionalVisibility comparison: $($v.comparison)" }
     }
   }
   return $true
@@ -141,7 +153,7 @@ function Get-ArgOperatorLimitError {
     param($match)
     if ($match.Value.StartsWith('//')) { ' ' } else { '""' }
   })
-  $joinsAndUnions = [regex]::Matches($bare, '(?i)(?:^|[|(;])\s*(?:join|union)\b').Count
+  $joinsAndUnions = [regex]::Matches($bare, '(?i)(?:^|[|(;=])\s*(?:join|union)\b').Count
   $expands = [regex]::Matches($bare, '(?i)\|\s*mv-expand\b').Count
   if ($joinsAndUnions -gt 3 -or $expands -gt 3) {
     "ARG operator limit exceeded: join/union=$joinsAndUnions, mv-expand=$expands (max 3 each)."
@@ -149,16 +161,16 @@ function Get-ArgOperatorLimitError {
 }
 
 function Invoke-ArmQuery {
-  param([string]$Json, [int]$MaxRetries, [ref]$Throttles)
+  param([string]$Json, [int]$MaxRetries, [ref]$Throttles, [ref]$OtherRetries)
   $q = $Json | ConvertFrom-Json -Depth 50
   if ($q.method -notin @('GET', 'GETARRAY')) { throw "Unsupported read-only ARM method: $($q.method)" }
-  $qs = ($q.urlParams | ForEach-Object { "$($_.key)=$($_.value)" }) -join '&'
+  $qs = ($q.urlParams | ForEach-Object { "$([uri]::EscapeDataString([string]$_.key))=$([uri]::EscapeDataString([string]$_.value))" }) -join '&'
   $path = $q.path + '?' + $qs
   $pages = @(); $seen = @{}
   do {
     if ($seen.ContainsKey($path)) { throw 'ARM returned a repeated continuation link.' }
     $seen[$path] = $true
-    $resp = Invoke-ArcReadRequest -Method GET -Path $path -MaxRetries $MaxRetries -Throttles $Throttles
+    $resp = Invoke-ArcReadRequest -Method GET -Path $path -MaxRetries $MaxRetries -Throttles $Throttles -OtherRetries $OtherRetries
     $body = $resp.Content | ConvertFrom-Json -Depth 100
     $pages += $body
     $next = if ($body.nextLink) { [string]$body.nextLink } else { [string]$body.'@odata.nextLink' }
@@ -172,7 +184,7 @@ function Invoke-ArmQuery {
   } while ($next)
   if ($q.method -eq 'GETARRAY') {
     foreach ($page in $pages) {
-      if (-not $page.PSObject.Properties['value']) { throw 'ARM GETARRAY requires a value array on every page.' }
+      if (-not $page.PSObject.Properties['value'] -or $page.value -isnot [array]) { throw 'ARM GETARRAY requires a value array on every page.' }
     }
     $body = @($pages | ForEach-Object { $_.value })
   }
@@ -180,10 +192,16 @@ function Invoke-ArmQuery {
   $tp = $tr.settings.tablePath
   $rows = @()
   if ($q.method -eq 'GETARRAY' -and $tp -eq '$.value') { throw 'GETARRAY returns a root array; use $[*], not $.value.' }
-  if ($tp -eq '$.value') { $rows = @($body.value) }
+  if ($tp -eq '$.value') {
+    if (-not $body.PSObject.Properties['value'] -or $body.value -isnot [array]) { throw 'ARM GET response is missing a value array.' }
+    $rows = @($body.value)
+  }
   elseif ($tp -eq '$[*]') { $rows = @($body) }
   elseif ($tp -match '^\$\.value\[\?\(@\.agentVersion >= ''(.*)''\)\]$') {
-    $min = $Matches[1]; $rows = @($body.value | Where-Object { $_.agentVersion -ge $min })
+    # Judgment call: compare as semantic (major.minor[.build]) versions, not text - PowerShell's default string
+    # '-ge' would put '1.10' below '1.9', contradicting how every other agent-version rank in this repo is
+    # computed (see Test-ArcAgentSemantics.ps1's toint(major)*1000+toint(minor)). See PR description for details.
+    $min = [version]$Matches[1]; $rows = @($body.value | Where-Object { [version]$_.agentVersion -ge $min })
   } elseif ($tp -eq '$') { $rows = @(,$body) }
   else { throw "Unsupported ARM table JSONPath: $tp" }
   $out = foreach ($r in $rows) {
@@ -191,7 +209,15 @@ function Invoke-ArmQuery {
     foreach ($c in $tr.settings.columns) {
       $path = $c.path -replace '^\$\.', ''
       if ($c.path -eq '$[*].properties.version') { $o[$c.columnid] = @($body | ForEach-Object { $_.properties.version }) -join ','; continue }
-      if ($path -like 'value[[]*].*') { $o[$c.columnid] = @($body.value | ForEach-Object { ($_ | Select-Object -ExpandProperty properties).version }) -join ','; continue }
+      if ($path -match '^value\[[^\]]*\]\.(.+)$') {
+        # e.g. $.value[*].properties.publisher: walk the requested sub-path per array element instead of hardcoding one field.
+        $subPath = $Matches[1]
+        $o[$c.columnid] = @($body.value | ForEach-Object {
+          $cur = $_; foreach ($seg in $subPath.Split('.')) { if ($null -ne $cur) { $cur = $cur.$seg } }
+          $cur
+        }) -join ','
+        continue
+      }
       $cur = $r; foreach ($seg in $path.Split('.')) { if ($null -ne $cur) { $cur = $cur.$seg } }
       $o[$c.columnid] = $cur
     }
@@ -202,13 +228,13 @@ function Invoke-ArmQuery {
 
 function Invoke-WorkbookQuery {
   param([string]$Text, [bool]$IsArm, [string[]]$Subs, [int]$MaxRetries)
-  $n429 = 0
+  $n429 = 0; $nOther = 0
   try {
-    $value = if ($IsArm) { Invoke-ArmQuery -Json $Text -MaxRetries $MaxRetries -Throttles ([ref]$n429) }
-    else { Invoke-ArcGraphQuery -Query $Text -Subs $Subs -RowLimit 10000 -MaxRetries $MaxRetries -Throttles ([ref]$n429) }
-    [pscustomobject]@{ Ok = $true; Value = $value; N429 = $n429; Error = $null }
+    $value = if ($IsArm) { Invoke-ArmQuery -Json $Text -MaxRetries $MaxRetries -Throttles ([ref]$n429) -OtherRetries ([ref]$nOther) }
+    else { Invoke-ArcGraphQuery -Query $Text -Subs $Subs -RowLimit 10000 -MaxRetries $MaxRetries -Throttles ([ref]$n429) -OtherRetries ([ref]$nOther) }
+    [pscustomobject]@{ Ok = $true; Value = $value; N429 = $n429; Retries = $nOther; Error = $null }
   } catch {
-    [pscustomobject]@{ Ok = $false; Value = $null; N429 = $n429; Error = $_.Exception.Message }
+    [pscustomobject]@{ Ok = $false; Value = $null; N429 = $n429; Retries = $nOther; Error = $_.Exception.Message }
   }
 }
 
@@ -216,24 +242,43 @@ function Format-ParamValue {
   param($Param, [string[]]$Values)
   $quote = if ($Param.quote) { [string]$Param.quote } else { '' }
   $delim = if ($Param.delimiter) { [string]$Param.delimiter } else { ',' }
-  ($Values | ForEach-Object { "$quote$_$quote" }) -join $delim
+  ($Values | ForEach-Object {
+    # Escape an embedded quote character by doubling it (KQL string-literal convention), e.g. O'Brien -> O''Brien,
+    # so the value cannot prematurely close the quoted literal it is being wrapped in.
+    $escaped = if ($quote) { $_ -replace [regex]::Escape($quote), ($quote + $quote) } else { $_ }
+    "$quote$escaped$quote"
+  }) -join $delim
+}
+
+function Get-ParamRowColumn {
+  # Azure Workbook grid parameters conventionally expose a "value" column (plus an optional "label" for display);
+  # prefer it over whichever column happens to be first in the query's projection order.
+  param($Row)
+  if ($Row.PSObject.Properties['value']) { 'value' } else { ($Row.PSObject.Properties | Select-Object -First 1).Name }
 }
 
 function Get-QueryParameterValue {
   param($Param, [object[]]$Rows)
-  if (-not $Rows.Count) { return '' }
-  $first = ($Rows[0].PSObject.Properties | Select-Object -First 1).Name
   if ($Param.type -eq 2) {
-    $values = @($Rows | ForEach-Object { [string]$_.$first })
+    $selected = @($Rows | Where-Object { $_.selected -eq $true })
+    if ($selected.Count) {
+      $col = Get-ParamRowColumn $selected[0]
+      $selectedValues = @($selected | ForEach-Object { [string]$_.$col })
+      if ($Param.multiSelect) { return Format-ParamValue $Param $selectedValues }
+      return Format-ParamValue $Param @($selectedValues[0])
+    }
     if ($Param.multiSelect -and $Param.typeSettings.selectAllValue) {
       return Format-ParamValue $Param @([string]$Param.typeSettings.selectAllValue)
     }
+    if (-not $Rows.Count) { return '' }
+    $col = Get-ParamRowColumn $Rows[0]
+    $values = @($Rows | ForEach-Object { [string]$_.$col })
     if ($Param.multiSelect) { return Format-ParamValue $Param $values }
-    $selected = @($Rows | Where-Object { $_.selected -eq $true } | Select-Object -First 1)
-    if ($selected.Count) { return Format-ParamValue $Param @([string]$selected[0].$first) }
     return Format-ParamValue $Param @($values[0])
   }
-  [string]$Rows[0].$first
+  if (-not $Rows.Count) { return '' }
+  $col = Get-ParamRowColumn $Rows[0]
+  [string]$Rows[0].$col
 }
 
 function Invoke-ParameterQuery {
@@ -244,14 +289,14 @@ function Invoke-ParameterQuery {
     $unknown = @($unresolved | Where-Object { -not $selectionParameters.ContainsKey($_.Substring(1, $_.Length - 2)) })
     $skipped = $AllowSelectionSkip -and -not $unknown.Count
     return [pscustomobject]@{
-      Ok = $false; Value = $null; N429 = 0; Skipped = $skipped; Unresolved = ($unresolved -join ' ')
+      Ok = $false; Value = $null; N429 = 0; Retries = 0; Skipped = $skipped; Unresolved = ($unresolved -join ' ')
       Error = $(if ($skipped) { '' } else { "Unresolved parameter tokens: $($unresolved -join ' ')" })
     }
   }
   $isArm = $Param.queryType -eq 12
   if (-not $isArm) {
     $limitError = Get-ArgOperatorLimitError $query
-    if ($limitError) { return [pscustomobject]@{ Ok = $false; Value = $null; N429 = 0; Error = $limitError } }
+    if ($limitError) { return [pscustomobject]@{ Ok = $false; Value = $null; N429 = 0; Retries = 0; Error = $limitError } }
   }
   $key = "parameter|$($Param.queryType)|$($Subs -join ',')|$query"
   if ($CacheQueries -and $queryCache.ContainsKey($key)) { return $queryCache[$key] }
@@ -277,7 +322,7 @@ function Add-ParameterIssue {
   $results.Add([pscustomobject]@{
     Scenario = $Scenario; Tab = $Tab; Item = $Param.name; Kind = 'Parameter'
     QueryChars = $Param.query.Length; Status = $status; Rows = $null; Truncated = $false
-    DurationMs = 0; N429 = $Result.N429; Unresolved = [string]$Result.Unresolved; Error = $Result.Error
+    DurationMs = 0; N429 = $Result.N429; Retries = $Result.Retries; Unresolved = [string]$Result.Unresolved; Error = $Result.Error
   })
 }
 
@@ -287,7 +332,7 @@ function Resolve-Parameters {
   $P['Language'] = $Language
   foreach ($k in $Override.Keys) { $P[$k] = [string]$Override[$k] }
   $options = @{}     # param name -> all option values (for filter combos)
-  foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and ($_.Tab -ne 'Always' -or (Test-Visible $_.Item $P)) })) {
+  foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and (Test-Visible $_.Item $P -IgnoreParameterNames 'SelectedTab') })) {
     foreach ($prm in $pi.Item.content.parameters) {
       $name = $prm.name
       if ($Override.ContainsKey($name)) { continue }
@@ -304,7 +349,7 @@ function Resolve-Parameters {
         if ($prm.type -eq 2) { $options[$name] = $vals }
         $P[$name] = Get-QueryParameterValue $prm $rows
       } elseif ($prm.type -eq 2 -and $prm.jsonData) {
-        $opts = @($prm.jsonData | ConvertFrom-Json) | ForEach-Object { if ($_.value) { [string]$_.value } else { [string]$_ } }
+        $opts = @($prm.jsonData | ConvertFrom-Json) | ForEach-Object { if ($_.PSObject.Properties['value']) { [string]$_.value } else { [string]$_ } }
         $options[$name] = $opts
         $cur = @($prm.value)
         if ($cur -contains 'value::all') {
@@ -312,7 +357,13 @@ function Resolve-Parameters {
         } else { $P[$name] = Format-ParamValue $prm ($cur | ForEach-Object { [string]$_ }) }
       } else {
         $v = if ($null -ne $prm.value) { @($prm.value) } else { @() }
-        $P[$name] = ($v | ForEach-Object { [string]$_ }) -join ','
+        if ($v -contains 'value::all' -and $prm.typeSettings.selectAllValue) {
+          # Query-backed params fall here during -DryRun (their query is never run offline); resolve the same
+          # "select all" marker the live path would, instead of leaking the literal 'value::all' into the query.
+          $P[$name] = Format-ParamValue $prm @([string]$prm.typeSettings.selectAllValue)
+        } else {
+          $P[$name] = ($v | ForEach-Object { [string]$_ }) -join ','
+        }
       }
     }
   }
@@ -327,7 +378,7 @@ function Invoke-OneItem {
   $q = Expand-Tokens $c.query $P
   $unresolved = [regex]::Matches($q, '\{([A-Za-z][A-Za-z0-9_]*)\}') | ForEach-Object { $_.Value } | Select-Object -Unique
   $rec = [ordered]@{ Scenario = $Scenario; Tab = $Tab; Item = $name; Kind = $(if ($isArm) { 'ARM' } else { 'ARG' }); QueryChars = $q.Length
-                     Status = 'Skipped'; Rows = $null; Truncated = $false; DurationMs = 0; N429 = 0; CacheHit = $false; Unresolved = ($unresolved -join ' '); Error = '' }
+                     Status = 'Skipped'; Rows = $null; Truncated = $false; DurationMs = 0; N429 = 0; Retries = 0; CacheHit = $false; Unresolved = ($unresolved -join ' '); Error = '' }
   if (-not $isArm) {
     $limitError = Get-ArgOperatorLimitError $q
     if ($limitError) {
@@ -335,14 +386,23 @@ function Invoke-OneItem {
       $results.Add([pscustomobject]$rec); return
     }
   }
-  if ($DryRun -or $unresolved) { $rec.Status = $(if ($unresolved) { 'UnresolvedTokens' } else { 'DryRunOK' }); $results.Add([pscustomobject]$rec); return }
+  if ($unresolved) { $rec.Status = 'UnresolvedTokens'; $results.Add([pscustomobject]$rec); return }
+  if ($DryRun) {
+    if ($isArm) {
+      # DryRun never calls Azure, but an ARM query is still just JSON text after token expansion; a malformed
+      # definition (or a substitution that broke the JSON) must not be reported as DryRunOK.
+      try { $null = $q | ConvertFrom-Json -Depth 50 -ErrorAction Stop }
+      catch { $rec.Status = 'FAILED'; $rec.Error = "invalid ARM query JSON: $($_.Exception.Message)"; $results.Add([pscustomobject]$rec); return }
+    }
+    $rec.Status = 'DryRunOK'; $results.Add([pscustomobject]$rec); return
+  }
   $key = "$isArm|$($Subs -join ',')|$q"
   if ($CacheQueries -and $queryCache.ContainsKey($key)) { $res = $queryCache[$key]; $rec.CacheHit = $true }
   else {
     $res = Invoke-WorkbookQuery -Text $q -IsArm $isArm -Subs $Subs -MaxRetries $MaxRetries
     if ($CacheQueries -and $res.Ok) { $queryCache[$key] = $res }
   }
-  $sw.Stop(); $rec.DurationMs = [int]$sw.ElapsedMilliseconds; $rec.N429 = $res.N429
+  $sw.Stop(); $rec.DurationMs = [int]$sw.ElapsedMilliseconds; $rec.N429 = $res.N429; $rec.Retries = $res.Retries
   if ($res.Ok) {
     if ($isArm) { $rec.Rows = @($res.Value).Count } else { $rec.Rows = @($res.Value.Rows).Count; $rec.Truncated = $res.Value.Truncated }
     $rec.Status = 'OK'
@@ -354,7 +414,7 @@ function Invoke-OneItem {
     $rec.Error = $errorText.Substring(0, [math]::Min(400, $errorText.Length))
   }
   $results.Add([pscustomobject]$rec)
-  Write-Host ('  [{0}] {1,-28} {2,-12} rows={3,-6} {4,6} ms  429={5}' -f $Tab, $name, $rec.Status, $rec.Rows, $rec.DurationMs, $rec.N429)
+  Write-Host ('  [{0}] {1,-28} {2,-12} rows={3,-6} {4,6} ms  429={5} retries={6}' -f $Tab, $name, $rec.Status, $rec.Rows, $rec.DurationMs, $rec.N429, $rec.Retries)
   return $res
 }
 
@@ -415,11 +475,11 @@ function Invoke-Tab {
         $status = if ($truncated) { 'INCOMPLETE' } elseif ($res.N429) { 'OK_AFTER_429' } else { 'OK' }
         if ($truncated) { $err = 'ARG returned a partial result; completeness is not verified.' }
       }
-      [pscustomobject]@{ Item = $it.Name; Kind = $(if ($it.IsArm) { 'ARM' } else { 'ARG' }); Chars = $it.Text.Length; Status = $status; Rows = $rows; Truncated = $truncated; Ms = [int]$sw.ElapsedMilliseconds; N429 = $res.N429; Error = $err }
+      [pscustomobject]@{ Item = $it.Name; Kind = $(if ($it.IsArm) { 'ARM' } else { 'ARG' }); Chars = $it.Text.Length; Status = $status; Rows = $rows; Truncated = $truncated; Ms = [int]$sw.ElapsedMilliseconds; N429 = $res.N429; Retries = $res.Retries; Error = $err }
     }
     foreach ($o in @($out)) {
-      $results.Add([pscustomobject]@{ Scenario = ($Scenario + '|burst'); Tab = $Tab; Item = $o.Item; Kind = $o.Kind; QueryChars = $o.Chars; Status = $o.Status; Rows = $o.Rows; Truncated = $o.Truncated; DurationMs = $o.Ms; N429 = $o.N429; CacheHit = $false; Unresolved = ''; Error = $o.Error })
-      Write-Host ('  [{0}] {1,-28} {2,-12} rows={3,-6} {4,6} ms  429={5}' -f $Tab, $o.Item, $o.Status, $o.Rows, $o.Ms, $o.N429)
+      $results.Add([pscustomobject]@{ Scenario = ($Scenario + '|burst'); Tab = $Tab; Item = $o.Item; Kind = $o.Kind; QueryChars = $o.Chars; Status = $o.Status; Rows = $o.Rows; Truncated = $o.Truncated; DurationMs = $o.Ms; N429 = $o.N429; Retries = $o.Retries; CacheHit = $false; Unresolved = ''; Error = $o.Error })
+      Write-Host ('  [{0}] {1,-28} {2,-12} rows={3,-6} {4,6} ms  429={5} retries={6}' -f $Tab, $o.Item, $o.Status, $o.Rows, $o.Ms, $o.N429, $o.Retries)
     }
   } else {
     foreach ($q in $queue) { [void](Invoke-OneItem -Tab $Tab -Item $q.Item -P $P -Subs $Subs -Scenario $Scenario) }
@@ -458,7 +518,7 @@ if ($DryRun) {
       if (-not $prm.query -or $prm.queryType -eq 12 -or $SetParam.ContainsKey($prm.name)) { continue }
       $limitError = Get-ArgOperatorLimitError $prm.query
       if ($limitError) {
-        $failure = [pscustomobject]@{ N429 = 0; Error = $limitError }
+        $failure = [pscustomobject]@{ N429 = 0; Retries = 0; Error = $limitError }
         Add-ParameterIssue -Param $prm -Result $failure -Tab $parameterItem.Tab -Scenario 'parameters'
       }
     }
@@ -482,12 +542,31 @@ foreach ($t in $tabs) { Invoke-Tab -Tab $t -Flat $flat -P ($base.P.Clone()) -Sub
 # parameter combinations (multi-select filters)
 if ($FilterCombos -ne 'None') {
   $filters = @('OsFilter','StatusFilter','SupportFilter','AutoUpgradeFilter') | Where-Object { $base.Options.ContainsKey($_) }
-  $combos = @()
+  function Invoke-FilterCombo {
+    param([hashtable]$Combo)
+    $P = $base.P.Clone(); $label = ($Combo.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';'
+    foreach ($k in $Combo.Keys) {
+      $definition = $flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } | Where-Object name -eq $k | Select-Object -First 1
+      $P[$k] = Format-ParamValue $definition @($Combo[$k])
+    }
+    # Recompute 'Always'-tab query-backed parameters that read one of the filters just overridden (e.g.
+    # LatestSummary reads {OsFilter}/{StatusFilter}/...), so dependents do not keep the base ("All") result.
+    if (-not $DryRun) {
+      foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and $_.Tab -eq 'Always' })) {
+        foreach ($prm in $pi.Item.content.parameters) {
+          if (-not $prm.query -or -not @($Combo.Keys | Where-Object { $prm.query -like "*{$_}*" }).Count) { continue }
+          $res = Invoke-ParameterQuery -Param $prm -P $P -Subs $Subscriptions -AllowSelectionSkip
+          if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue $prm @($res.Value) }
+          else { $P.Remove($prm.name); Add-ParameterIssue -Param $prm -Result $res -Tab 'Always' -Scenario "combo:$label" }
+        }
+      }
+    }
+    foreach ($t in $tabs) { Invoke-Tab -Tab $t -Flat $flat -P $P.Clone() -Subs $Subscriptions -Scenario "combo:$label" }
+  }
   if ($FilterCombos -eq 'OneFactor') {
-    foreach ($f in $filters) { foreach ($v in $base.Options[$f]) { $combos += ,@{ $f = $v } } }
+    foreach ($f in $filters) { foreach ($v in $base.Options[$f]) { Invoke-FilterCombo -Combo @{ $f = $v } } }
   } else {
-    $combos = @(@{})
-    foreach ($f in $filters) {
+    $selectionsByFilter = @(foreach ($f in $filters) {
       $values = @($base.Options[$f] | Select-Object -Unique)
       $selections = @(@('All'))
       if ($FilterCombos -eq 'Subsets') {
@@ -497,18 +576,26 @@ if ($FilterCombos -ne 'None') {
           $selections += ,$subset
         }
       } else { foreach ($v in $values) { $selections += ,@($v) } }
-      $new = @()
-      foreach ($c in $combos) { foreach ($selection in $selections) { $h = $c.Clone(); $h[$f] = $selection; $new += ,$h } }
-      $combos = $new
+      [pscustomobject]@{ Filter = $f; Selections = $selections }
+    })
+    $total = 1
+    foreach ($s in $selectionsByFilter) { $total *= $s.Selections.Count }
+    $comboCap = 2000
+    if ($total -gt $comboCap) {
+      throw "Filter combination product is $total scenarios across $($filters.Count) filter(s) (limit $comboCap); narrow -FilterCombos scope or test fewer filters together."
     }
-  }
-  foreach ($c in $combos) {
-    $P = $base.P.Clone(); $label = ($c.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';'
-    foreach ($k in $c.Keys) {
-      $definition = $flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } | Where-Object name -eq $k | Select-Object -First 1
-      $P[$k] = Format-ParamValue $definition @($c[$k])
+    # Generate each combination on demand from a mixed-radix index instead of materializing the full cartesian
+    # product up front - four filters with 16 options each would otherwise build ~2^64 hashtables in memory.
+    for ($idx = 0; $idx -lt $total; $idx++) {
+      $combo = @{}
+      $rem = $idx
+      foreach ($s in $selectionsByFilter) {
+        $count = $s.Selections.Count
+        $combo[$s.Filter] = $s.Selections[$rem % $count]
+        $rem = [math]::Floor($rem / $count)
+      }
+      Invoke-FilterCombo -Combo $combo
     }
-    foreach ($t in $tabs) { Invoke-Tab -Tab $t -Flat $flat -P $P.Clone() -Subs $Subscriptions -Scenario "combo:$label" }
   }
 }
 
@@ -551,7 +638,9 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
 
 # ---------- report ----------
 $all = @($results.ToArray())
-$csv = Join-Path $OutDir "results_$stamp.csv"
+# Include the process ID so two concurrent runs (e.g. different tabs/products tested in parallel) that happen to
+# start in the same millisecond never race to write the same results file.
+$csv = Join-Path $OutDir "results_${stamp}_$PID.csv"
 $all | Export-Csv -NoTypeInformation -Path $csv -Encoding utf8
 Write-Host "`nResults: $csv"
 $all | Group-Object Status | Select-Object Name, Count | Format-Table -AutoSize
@@ -572,6 +661,8 @@ if ($bad.Count) {
   Write-Host ($bad | Select-Object Scenario, Tab, Kind, Item, Status, Unresolved, Error | Format-List | Out-String) -ForegroundColor Red
 } else { Write-Host 'No failed queries or parameter failures.' -ForegroundColor Green }
 $t429 = ($all | Measure-Object N429 -Sum).Sum
+$tRetries = ($all | Measure-Object Retries -Sum).Sum
 Write-Host "Total 429 responses in report rows: $t429  (includes any cache hits; reduce concurrency if throttled)"
+Write-Host "Total other transient retries (408/500/502/503/504) in report rows: $tRetries"
 if ($bad.Count) { exit 1 }
 exit 0

@@ -9,7 +9,7 @@
   pair (one JSON and one template per language):
   - no own priority scale (red/orange/green circle emoji, PriorityNum);
   - icon rules use official icon names only (no numeric 1-4 icons, no Sev* on our own labels);
-  - red, orange and yellow palettes only where scripts/WorkbookStandard.Allowlist.json lists them;
+  - non-blue palettes only where scripts/WorkbookStandard.Allowlist.json lists them;
   - the selection marker column on every grid that exports a parameter;
   - no "EN / PT" titles, tab labels, parameter labels or no-data messages;
   - always-visible header with the single name and footer with the independence sentence and the AI notice;
@@ -59,6 +59,12 @@ $retiredNames = @('Arc Agent Support Workbook', 'Agent Version Compliance', 'PAY
 $allow = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WorkbookStandard.Allowlist.json') -Raw -Encoding utf8 | ConvertFrom-Json
 $allowedPalettes = @{}
 foreach ($entry in $allow.palettes) { $allowedPalettes["$($entry.project)|$($entry.item)|$($entry.column)|$($entry.palette)"] = $true }
+function Test-PaletteFlagged([string]$Palette, [string]$Key) {
+  $Palette -and $Palette -ne 'blue' -and -not $allowedPalettes.ContainsKey($Key)
+}
+Assert-True (Test-PaletteFlagged 'green' 'synthetic-project|synthetic-item|synthetic-column|green') 'a non-blue, non-allowlisted palette (e.g. green) is flagged even though its name has no red/orange/yellow substring'
+Assert-True (-not (Test-PaletteFlagged 'blue' 'synthetic-project|synthetic-item|synthetic-column|blue')) 'blue is never flagged'
+Assert-True (-not (Test-PaletteFlagged '' 'synthetic-project|synthetic-item|synthetic-column|')) 'a formatter with no palette set is not flagged'
 $bilingualAllowed = @($allow.bilingualLabels)
 $changelogExceptions = @($allow.changelogBilingualExceptions)
 
@@ -150,7 +156,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
         }
       }
       $palette = [string]$options.palette
-      if ($palette -match 'red|orange|yellow' -and -not $allowedPalettes.ContainsKey("$Project|$($item.name)|$($f.Column)|$palette")) {
+      if (Test-PaletteFlagged $palette "$Project|$($item.name)|$($f.Column)|$palette") {
         $badPalettes += "$($item.name)/$($f.Column)=$palette"
       }
     }
@@ -182,7 +188,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
     }
   }
   Assert-True ($badIcons.Count -eq 0) "${label}: icon rules use official icon names only" (($badIcons | Select-Object -First 10) -join '; ')
-  Assert-True ($badPalettes.Count -eq 0) "${label}: red/orange/yellow palettes only where the allowlist lists them" (($badPalettes | Select-Object -First 10) -join '; ')
+  Assert-True ($badPalettes.Count -eq 0) "${label}: non-blue palettes only where the allowlist lists them" (($badPalettes | Select-Object -First 10) -join '; ')
   Assert-True ($noMarker.Count -eq 0) "${label}: every grid that exports a parameter has the selection marker column" ($noMarker -join ', ')
   Assert-True ($bilingual.Count -eq 0) "${label}: no 'EN / PT' titles, tab labels, parameter labels or no-data messages" (($bilingual | Select-Object -First 5) -join ' | ')
   Assert-True ($unbound.Count -eq 0) "${label}: formatters bind to columns the query emits (best effort)" (($unbound | Select-Object -First 10) -join ', ')

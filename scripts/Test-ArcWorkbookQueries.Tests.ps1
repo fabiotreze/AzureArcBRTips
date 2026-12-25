@@ -34,6 +34,7 @@ if ($Worker) {
     [Console]::WriteLine("WAIT_SECONDS=$Seconds")
   }
   $script:retriedPage = $false
+  $script:retried500 = $false
   function Search-AzGraph {
     param($Query, $First, $Subscription, $SkipToken, $ErrorAction)
     if ($Query -eq 'fail-whitespace') { throw ('Mock error:' + (' ' * 500) + 'details') }
@@ -49,6 +50,11 @@ if ($Worker) {
     } elseif ($Query -eq 'choices') {
       [pscustomobject]@{ value = 'first'; selected = $false }
       [pscustomobject]@{ value = 'chosen'; selected = $true }
+    } elseif ($Query -eq 'apostrophe') {
+      [pscustomobject]@{ value = "O'Brien" }
+    } elseif ($Query -eq 'multi-selected') {
+      [pscustomobject]@{ value = 'linux'; selected = $true }
+      [pscustomobject]@{ value = 'windows'; selected = $false }
     } elseif ($Case -like 'workbook-*') {
       [pscustomobject]@{ value = '1.69' }
     } elseif ($Query -ne 'empty') {
@@ -70,6 +76,14 @@ if ($Worker) {
           if (-not $request.options.'$skipToken') { $skip = 'page2'; $truncated = $true }
         }
         'incomplete' { $total = 1001; $truncated = $true }
+        'retry-500' {
+          # A transient 500 followed by a 200 must count as a Retry, not a 429 - OK_AFTER_429 would be misleading.
+          if (-not $script:retried500) {
+            $script:retried500 = $true
+            return [pscustomobject]@{ StatusCode = 500; Content = '{"error":{"code":"InternalServerError"}}'; Headers = @{} }
+          }
+          $data = @(@{ value = 'ok' }); $total = 1
+        }
         'retry-page' {
           if ($request.options.'$skipToken') {
             [Console]::WriteLine('ARG_PAGE=second')
@@ -99,6 +113,18 @@ if ($Worker) {
     [Console]::WriteLine("ARM_PATH=$Path")
     if ($Case -eq 'selection-drill-failure' -and $Path -like '/selected/*') { throw 'Mock selected extension failure' }
     if ($Path -like '/fail-*') { throw "Mock error: $Path" }
+    if ($Case -eq 'arm-nested-column') {
+      return [pscustomobject]@{ StatusCode = 200; Content = '{"value":[{"properties":{"publisher":"contoso","version":"9.9"}}]}' }
+    }
+    if ($Case -eq 'arm-nonarray-value') {
+      return [pscustomobject]@{ StatusCode = 200; Content = '{"value":{"x":1}}' }
+    }
+    if ($Case -eq 'arm-missing-value') {
+      return [pscustomobject]@{ StatusCode = 200; Content = '{"osType":"windows"}' }
+    }
+    if ($Case -eq 'version-filter-semantic') {
+      return [pscustomobject]@{ StatusCode = 200; Content = '{"value":[{"agentVersion":"1.10"},{"agentVersion":"1.5"}]}' }
+    }
     if ($Case -eq 'arm-array-paged-aggregate') {
       $body = @{ value = @(@{ properties = @{ version = $(if ($Path -like '/catalog*') { '1.68' } else { '1.69' }) } }) }
       if ($Path -like '/catalog*') { $body.nextLink = 'https://management.azure.com/next' }
@@ -137,6 +163,7 @@ if ($Worker) {
     'empty-success' { $items = @(New-Query 'empty') }
     'arg-paged' { $items = @(New-Query 'paged') }
     'arg-retry-page' { $items = @(New-Query 'retry-page'); $arguments.MaxRetries = 1 }
+    'arg-retry-500' { $items = @(New-Query 'retry-500'); $arguments.MaxRetries = 1 }
     'arg-incomplete' { $items = @(New-Query 'incomplete') }
     'arg-missing-count' { $items = @(New-Query 'missing-count') }
     'arg-exact-cap' { $items = @(New-Query 'exact-cap') }
@@ -144,6 +171,12 @@ if ($Worker) {
     'arg-parameter-incomplete' { $parameters = @(New-Parameter 'Incomplete' 'incomplete') }
     'cached-query' {
       $items = @((New-Query 'ok' 'first'), (New-Query 'ok' 'second'))
+      $arguments.CacheQueries = $true
+    }
+    'burst-cache-rejected' {
+      # -Burst runspaces cannot see $queryCache; the combination must fail loudly, not silently report CacheHit=false.
+      $items = @(New-Query 'ok')
+      $arguments.Burst = $true
       $arguments.CacheQueries = $true
     }
     'subset-combinations' {
@@ -154,12 +187,54 @@ if ($Worker) {
       $items = @(New-Query 'observe:{OsFilter}')
       $arguments.FilterCombos = 'Subsets'
     }
+    'combo-dependent-recompute' {
+      # A query-backed 'Always' parameter that reads {OsFilter} (like LatestSummary in the real workbook) must be
+      # recomputed per filter combo, not stuck at the base ("All") value.
+      $parameters = @(
+        [pscustomobject]@{ name = 'OsFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = '["windows","linux"]'; typeSettings = @{ selectAllValue = 'All' } },
+        (New-Parameter 'DerivedSummary' 'derive:{OsFilter}')
+      )
+      $items = @(New-Query 'observe:{DerivedSummary}')
+      $arguments.FilterCombos = 'OneFactor'
+    }
+    'combo-explosion-capped' {
+      # Two filters x 51 selections (50 values + "All") = 2601 scenarios, over the overall cap, even though
+      # neither filter alone exceeds any per-filter limit (that only applies to -FilterCombos Subsets).
+      $optionsJson = (1..50 | ForEach-Object { "v$_" }) | ConvertTo-Json -Compress
+      $parameters = @(
+        [pscustomobject]@{ name = 'OsFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = $optionsJson; typeSettings = @{ selectAllValue = 'All' } },
+        [pscustomobject]@{ name = 'StatusFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = $optionsJson; typeSettings = @{ selectAllValue = 'All' } }
+      )
+      $items = @(New-Query 'observe:ok')
+      $arguments.FilterCombos = 'Full'
+    }
     'nested-language' {
       $items = @([pscustomobject]@{
         type = 12; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'EN' }
         content = @{ items = @(New-Query 'fail-hidden') }
       })
       $arguments.Language = 'PT'
+    }
+    'hidden-language-parameter-no-overwrite' {
+      # A static parameter group hidden by Language must not leak its value even though it sits in a non-Always
+      # tab (whose own tab-gating condition is legitimately not resolved yet at this stage).
+      $items = @([pscustomobject]@{
+        type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'MockTab' }
+        content = @{ items = @(
+          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'PT' }; content = @{ parameters = @(New-Parameter 'Greeting' $null 'Oi') } },
+          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'EN' }; content = @{ parameters = @(New-Parameter 'Greeting' $null 'Hello') } },
+          (New-Query 'observe:{Greeting}')
+        ) }
+      })
+      $arguments.Language = 'PT'
+    }
+    'unsupported-comparison' {
+      $items = @([pscustomobject]@{
+        type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'MockTab' }
+        content = @{ items = @(
+          [pscustomobject]@{ type = 3; name = 'query'; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isGreaterThan'; value = 'A' }; content = @{ query = 'ok'; queryType = 1 } }
+        ) }
+      })
     }
     { $_ -like 'arm-paging-*' } {
       $query = New-ArmQuery '/catalog'
@@ -182,11 +257,65 @@ if ($Worker) {
       $parameters = @(New-Parameter 'Catalog' ($query | ConvertTo-Json -Depth 20 -Compress) '' 12)
       $items = @(New-Query 'observe:{Catalog}')
     }
+    'arm-nested-column' {
+      # $.value[*].properties.publisher must read "publisher", not hardcode "version" like a sibling column path.
+      $query = @{
+        method = 'GET'; path = '/nested'; urlParams = @()
+        transformers = @(@{ settings = @{ tablePath = '$'; columns = @(@{ path = '$.value[*].properties.publisher'; columnid = 'value' }) } })
+      } | ConvertTo-Json -Depth 10 -Compress
+      $parameters = @(New-Parameter 'Catalog' $query '' 12)
+      $items = @(New-Query 'observe:{Catalog}')
+    }
+    'arm-nonarray-value' {
+      $query = (New-ArmQuery '/notarray').Replace('"GET"', '"GETARRAY"')
+      $parameters = @(New-Parameter 'BadArray' $query $null 12)
+      $items = @(New-Query 'observe:{BadArray}')
+    }
+    'arm-missing-value' {
+      $query = New-ArmQuery '/missingvalue'
+      $parameters = @(New-Parameter 'MissingValue' $query $null 12)
+      $items = @(New-Query 'observe:{MissingValue}')
+    }
+    'version-filter-semantic' {
+      # Judgment call: the agentVersion >= filter must compare semantically (1.10 >= 1.9), not as text.
+      $query = @{
+        method = 'GET'; path = '/versionfilter'; urlParams = @()
+        transformers = @(@{ settings = @{ tablePath = "`$.value[?(@.agentVersion >= '1.9')]"; columns = @(@{ path = '$.agentVersion'; columnid = 'value' }) } })
+      } | ConvertTo-Json -Depth 10 -Compress
+      $parameters = @(New-Parameter 'Filtered' $query '' 12)
+      $items = @(New-Query 'observe:{Filtered}')
+    }
+    'arm-urlencode' {
+      $query = @{
+        method = 'GET'; path = '/encode'
+        urlParams = @(@{ key = 'api-version'; value = '2026-09-01' }, @{ key = 'filter'; value = 'a&b' })
+        transformers = @(@{ settings = @{ tablePath = '$.value'; columns = @(@{ path = '$.value'; columnid = 'value' }) } })
+      } | ConvertTo-Json -Depth 10 -Compress
+      $parameters = @(New-Parameter 'Encoded' $query '' 12)
+      $items = @(New-Query 'observe:{Encoded}')
+    }
+    'quote-escaping' {
+      $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'apostrophe'; queryType = 1; quote = "'" })
+      $items = @(New-Query 'observe:{Choice}')
+    }
+    'multiselect-selected-rows' {
+      $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; query = 'multi-selected'; queryType = 1; typeSettings = @{ selectAllValue = 'All' } })
+      $items = @(New-Query 'observe:{Choice}')
+    }
+    'empty-rows-select-all' {
+      $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; query = 'empty'; queryType = 1; typeSettings = @{ selectAllValue = 'All' } })
+      $items = @(New-Query 'observe:{Choice}')
+    }
     'failed-query' { $items = @(New-Query 'fail-query') }
     'failed-query-whitespace' { $items = @(New-Query 'fail-whitespace') }
     'unresolved-dry' { $items = @(New-Query '{Missing}'); $arguments.DryRun = $true }
     'unresolved-live' { $items = @(New-Query '{Missing}') }
     'operator-limit-dry' { $items = @(New-Query ('T | join (A) on k | join (B) on k | join (C) on k | join (D) on k')); $arguments.DryRun = $true }
+    'operator-limit-let-union' {
+      # A union right after "let x =" must still count toward the join/union limit.
+      $items = @(New-Query 'let x = union A, B; x | join (C) on k | join (D) on k | join (E) on k')
+      $arguments.DryRun = $true
+    }
     { $_ -in 'combined-limit-dry', 'combined-limit-burst', 'combined-limit-parameter' } {
       $text = 'union A, B | join (C) on k | union (D) | join (E) on k'
       if ($Case -eq 'combined-limit-parameter') { $parameters = @(New-Parameter 'OverLimit' $text) }
@@ -211,6 +340,11 @@ if ($Worker) {
     'scalar-arg' {
       $parameters = @(New-Parameter 'Derived' 'derive:1.69')
       $items = @(New-Query 'observe:{Derived}')
+    }
+    'language-casing-normalized' {
+      # -SetParam @{Language='pt'} must not leak lowercase into {Language}; KQL's == is case-sensitive.
+      $items = @(New-Query 'observe:{Language}')
+      $arguments.SetParam = @{ Language = 'pt' }
     }
     'scalar-arm' {
       $parameters = @(New-Parameter 'Derived' (New-ArmQuery '/ok') $null 12)
@@ -335,14 +469,20 @@ $cases = @(
   @{ Name = 'empty-success'; Exit = 0 },
   @{ Name = 'arg-paged'; Exit = 0; Rows = 3 },
   @{ Name = 'arg-retry-page'; Exit = 0; Status = 'OK_AFTER_429'; Rows = 2; N429 = 1; Required = 'ARG_PAGE=first'; RequiredCount = 1; RequiredWait = 'WAIT_SECONDS=7' },
+  @{ Name = 'arg-retry-500'; Exit = 0; Status = 'OK'; Rows = 1; Retries = 1 },
   @{ Name = 'arg-incomplete'; Exit = 1; Status = 'INCOMPLETE' },
   @{ Name = 'arg-missing-count'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arg-exact-cap'; Exit = 0; Rows = 10000 },
   @{ Name = 'arg-repeated-token'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arg-parameter-incomplete'; Exit = 1; Parameter = 'Incomplete' },
   @{ Name = 'cached-query'; Exit = 0; Required = 'ARG_CALL=ok'; RequiredCount = 1; CacheHits = 1 },
+  @{ Name = 'burst-cache-rejected'; Exit = 1 },
   @{ Name = 'subset-combinations'; Exit = 0; Required = "OBSERVED='windows','linux'"; QueryCount = 5 },
+  @{ Name = 'combo-dependent-recompute'; Exit = 0; Required = "OBSERVED='windows'" },
+  @{ Name = 'combo-explosion-capped'; Exit = 1 },
   @{ Name = 'nested-language'; Exit = 0; Forbidden = 'ARG_CALL=fail-hidden' },
+  @{ Name = 'hidden-language-parameter-no-overwrite'; Exit = 0; Observed = 'Oi' },
+  @{ Name = 'unsupported-comparison'; Exit = 1 },
   @{ Name = 'arm-paging-get'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arm-paging-array'; Exit = 0; Rows = 2 },
   @{ Name = 'arm-paging-envelope'; Exit = 1; Status = 'FAILED' },
@@ -350,11 +490,20 @@ $cases = @(
   @{ Name = 'arm-array-single-page'; Exit = 0; Observed = '1.69' },
   @{ Name = 'arm-array-aggregate'; Exit = 0; Observed = '1.69' },
   @{ Name = 'arm-array-paged-aggregate'; Exit = 0; Observed = '1.68,1.69' },
+  @{ Name = 'arm-nested-column'; Exit = 0; Observed = 'contoso' },
+  @{ Name = 'arm-nonarray-value'; Exit = 1; Parameter = 'BadArray' },
+  @{ Name = 'arm-missing-value'; Exit = 1; Parameter = 'MissingValue' },
+  @{ Name = 'version-filter-semantic'; Exit = 0; Observed = '1.10' },
+  @{ Name = 'arm-urlencode'; Exit = 0; Required = 'ARM_PATH=/encode?api-version=2026-09-01&filter=a%26b' },
+  @{ Name = 'quote-escaping'; Exit = 0; Observed = "'O''Brien'" },
+  @{ Name = 'multiselect-selected-rows'; Exit = 0; Observed = "'linux'" },
+  @{ Name = 'empty-rows-select-all'; Exit = 0; Observed = "'All'" },
   @{ Name = 'failed-query'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'failed-query-whitespace'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'unresolved-dry'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'unresolved-live'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'operator-limit-dry'; Exit = 1; Status = 'FAILED' },
+  @{ Name = 'operator-limit-let-union'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'combined-limit-dry'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'combined-limit-burst'; Exit = 1; Status = 'FAILED'; Forbidden = 'token requests are disabled' },
   @{ Name = 'combined-limit-parameter'; Exit = 1; Parameter = 'OverLimit'; Forbidden = 'ARG_CALL=' },
@@ -362,6 +511,7 @@ $cases = @(
   @{ Name = 'unresolved-burst'; Exit = 1; Status = 'UnresolvedTokens' },
   @{ Name = 'override-dependent'; Exit = 0; Observed = '1.70' },
   @{ Name = 'scalar-arg'; Exit = 0; Observed = '1.69' },
+  @{ Name = 'language-casing-normalized'; Exit = 0; Observed = 'PT' },
   @{ Name = 'scalar-arm'; Exit = 0; Observed = '1.69' },
   @{ Name = 'selected-dropdown'; Exit = 0; Observed = 'chosen' },
   @{ Name = 'lazy-selected-dropdown'; Exit = 0; Observed = 'chosen' },
@@ -419,6 +569,7 @@ try {
       if ($test.Status -and -not @($rows | Where-Object Status -eq $test.Status).Count) { $problems += "missing $($test.Status) record" }
       if ($test.Rows -and -not @($rows | Where-Object { [int]$_.Rows -eq $test.Rows }).Count) { $problems += "missing row count $($test.Rows)" }
       if ($test.N429 -and [int]$rows[0].N429 -ne $test.N429) { $problems += "expected $($test.N429) HTTP 429 responses" }
+      if ($null -ne $test.Retries -and [int]$rows[0].Retries -ne $test.Retries) { $problems += "expected $($test.Retries) other transient retries" }
       if ($test.QueryCount -and $rows.Count -ne $test.QueryCount) { $problems += "queries=$($rows.Count), expected=$($test.QueryCount)" }
       if ($test.CacheHits -and @($rows | Where-Object CacheHit -eq 'True').Count -ne $test.CacheHits) { $problems += 'incorrect cache hit count' }
       if ($test.Observed -and $output -notmatch "(?m)^OBSERVED=$([regex]::Escape($test.Observed))\r?$") {
