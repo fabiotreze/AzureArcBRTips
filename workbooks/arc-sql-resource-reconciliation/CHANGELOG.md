@@ -1,6 +1,6 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
-## 1.3.6 — 2026-12-24
+## 1.3.6 — 2026-12-25
 
 - **Fixes (calculation logic, full-repo audit):**
   1. *FCI host not matched*: the join key is now built from the short host name (`split(hostName,'.')[0]`) before comparing, matching the normalization already used correctly in the Node and Consolidated items; previously an FQDN-vs-short-name mismatch could make a healthy, correctly connected node show up as "not matched."
@@ -8,12 +8,14 @@
   3. *License exceptions*: now distinguishes "ESU activation state not reported" (empty) from "ESU license confirmed not active," instead of treating both cases the same way.
 - **References:** new row for the `alwaysOnRole` enumeration.
 - Queries verified live against an Azure subscription with Arc SQL hosts: 15/15 OK in both editions.
+- **Bug fix (same-day follow-up):** the always-visible in-workbook header still read "v1.3.4" after this same release bumped to 1.3.6 — a regression of the same kind already fixed once before (see 1.2.5 below). Now shows "v1.3.6" in both editions; found by an independent root-docs audit comparing the header against the in-workbook "Version history" table and this CHANGELOG.
 - **Português:** **Correções (lógica de cálculo, auditoria completa do repositório):**
   1. *FCI host not matched*: a chave de junção agora usa o nome curto do host (`split(hostName,'.')[0]`) antes de comparar, igual à normalização já usada corretamente nos itens de Node e Consolidated; antes, uma diferença entre FQDN e nome curto podia fazer um node saudável e corretamente conectado aparecer como "não encontrado".
   2. *FCI summary*, *FCI host, no node* e *FCI node not declared*: a classificação Consolidated/Node agora prioriza a propriedade documentada `alwaysOnRole` (`FailoverClusterInstance`/`FailoverClusterNode`, [Learn](https://learn.microsoft.com/rest/api/arcdata/sql-server-instances/get): "alwaysOnRole — The role of the SQL Server, based on availability" com os valores `None`, `FailoverClusterInstance`, `FailoverClusterNode`, `AvailabilityGroupReplica`) quando ela resolve o papel, caindo na heurística anterior de presença no array só quando `alwaysOnRole` está vazio ou `None`.
   3. *License exceptions*: agora diferencia "estado de ativação do ESU não informado" (vazio) de "licença de ESU confirmada como inativa", em vez de tratar os dois casos da mesma forma.
 - **Referências:** nova linha para a enumeração `alwaysOnRole`.
 - Consultas verificadas ao vivo em uma assinatura Azure com hosts SQL Arc: 15/15 OK nas duas edições.
+- **Correção de bug (continuação no mesmo dia):** o cabeçalho sempre visível do workbook ainda mostrava "v1.3.4" depois que este mesmo lançamento avançou para 1.3.6 — uma regressão do mesmo tipo já corrigida antes (ver 1.2.5 abaixo). Agora mostra "v1.3.6" nas duas edições; achado por uma auditoria independente de documentação raiz que comparou o cabeçalho com a tabela "Histórico de versões" do próprio workbook e este CHANGELOG.
 
 ## 1.3.5 — 2026-12-24
 
