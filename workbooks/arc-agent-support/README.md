@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 5.4.5** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
+**Current version: 5.4.6** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
@@ -74,7 +74,7 @@ Template parameters: `workbookDisplayName` (default *Azure Arc Connected Machine
 | `SupportWindow` | 12 | Minor-version distance, **not months or support** |
 | `AutoUpgradeTolerance` | 1 | Heuristic for *On track*; also requires connection and no failed last attempt |
 | `MinAutoUpgradeVersion` | 1.67 | Minimum version only; other [requirements](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) are not validated |
-| `SecurityFloorVersion` | 1.61 | Configured threshold, not a vulnerability detector; the cited CVEs describe Windows |
+| `SecurityFloorVersion` | 1.65 | Configured threshold, not a vulnerability detector; agents below 1.65 are affected by CVE-2026-47632 (below 1.63 also CVE-2026-40381) |
 | `LatestOverride` | empty | Manual reference; when filled it **takes priority over every other source**. Update or clear it after each release |
 
 **Configuration Manager.** A [linked device](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview#view-machine-inventory) without `agentVersion` and with a blank or `AwaitingConnection` status is *Inventory only*: listed, but excluded from agent, disconnection and upgrade metrics.
