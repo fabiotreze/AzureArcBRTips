@@ -1,17 +1,18 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.16
+    Template-driven, read-only exporter for the "Azure Security Posture and Exposure" workbook v1.0.17
     (compact EN-US and PT-BR templates; the earlier published templates listed below remain accepted), plus an offline step that
     prepares a text-only Excel workbook from a finalized export ZIP (-PrepareExcel).
 
 .DESCRIPTION
-    Reads a reviewed compact workbook template (v1.0.16, or the earlier v1.0.15 through v1.0.5, EN-US or PT-BR) and builds an
+    Reads a reviewed compact workbook template (v1.0.17, or the earlier v1.0.16 through v1.0.5, EN-US or PT-BR) and builds an
     inventory of every data unit: Resource Graph (ARG) grids, Log Analytics (Logs) grids, Azure Resource
     Manager (ARM) REST grids, Azure Monitor metrics items and the parameter queries. No query text is copied
     into this script: everything is taken from the template, whose SHA-256 must match the reviewed allowlist.
-    The v1.0.16 inventory has 407 query definitions (382 panel = 288 ARG + 58 Logs + 31 ARM + 2 Merge + 3 metrics
-    items counted apart, and 25 parameter) in both languages. v1.0.15 and v1.0.14 had 394 (369 + 25); v1.0.10 had 380 (357 + 23);
+    The v1.0.17 inventory has the same 407 query definitions as v1.0.16 (382 panel = 288 ARG + 58 Logs + 31 ARM + 2 Merge + 3 metrics
+    items counted apart, and 25 parameter) in both languages -- only tile formatOptions and 9 titles changed, no query added or removed.
+    v1.0.15 and v1.0.14 had 394 (369 + 25); v1.0.10 had 380 (357 + 23);
     v1.0.9 378 (357 + 21); v1.0.8, v1.0.7, v1.0.6 and v1.0.5 376 (355 + 21).
 
     Identity (v1.0.11): PIM eligible and active grids (Role Eligibility/Assignment Schedule Instances with
@@ -212,13 +213,13 @@
 .PARAMETER SelfTest
     Offline tests with a mock transport (no Azure, no module needed). Exit code 1 on failure.
 .PARAMETER Release
-    Selects an installed template for -Language: first in the script's own folder, then in the sibling workbooks/ folder when the script is in scripts/. The main branch ships only 1.0.16 (default). For an earlier reviewed release (1.0.15 through 1.0.5), recover the original JSON from Git history and pass it with -TemplatePath.
+    Selects an installed template for -Language: first in the script's own folder, then in the sibling workbooks/ folder when the script is in scripts/. The main branch ships only 1.0.17 (default). For an earlier reviewed release (1.0.16 through 1.0.5), recover the original JSON from Git history and pass it with -TemplatePath.
 .PARAMETER Language
     en-us or pt-br. Behavior and scope match; use the corresponding template for portal comparison.
 .PARAMETER TemplatePath
     Explicit template path. Its SHA-256 must still be in the reviewed allowlist for -Execute.
-    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.16-compact-en-us.json
-    and azure-security-posture-and-exposure-workbook-v1.0.16-compact-pt-br.json. Original reviewed copies from v1.0.15 through v1.0.5 are accepted by SHA-256, even if renamed; they are not shipped on main.
+    The reviewed files are azure-security-posture-and-exposure-workbook-v1.0.17-compact-en-us.json
+    and azure-security-posture-and-exposure-workbook-v1.0.17-compact-pt-br.json. Original reviewed copies from v1.0.16 through v1.0.5 are accepted by SHA-256, even if renamed; they are not shipped on main.
     Without -TemplatePath the template is looked up in the script's folder, then in ../workbooks/ (script in scripts/).
 .PARAMETER TenantId
     Tenant GUID. Must equal the current Az context tenant.
@@ -260,29 +261,29 @@
     Required to execute inside Azure Cloud Shell, whose $HOME persists in an Azure file share.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -SelfTest -Language en-us
-    Offline self-test (mock transport) against the v1.0.16 EN-US template; use -Language pt-br for PT-BR.
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -SelfTest -Language en-us
+    Offline self-test (mock transport) against the v1.0.17 EN-US template; use -Language pt-br for PT-BR.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
-    Offline plan of the v1.0.16 PT-BR template: inventory and predicted states, no Azure calls.
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -Language pt-br -SubscriptionId 00000000-0000-0000-0000-000000000001 -WorkspaceResourceId '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/ws'
+    Offline plan of the v1.0.17 PT-BR template: inventory and predicted states, no Azure calls.
 
 .EXAMPLE
     # In an already authenticated local PowerShell session with Az.Accounts:
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br -TenantId '<tenant-guid>' -ManagementGroupId '<mg-id>' -SubscriptionId '<approved-sub-guid>' -WorkspaceResourceId '<approved-full-workspace-resource-id>' -Period 7d -OutputDirectory './wbexport-run1'
     One private ZIP; no group-wide cost query. Inspect status and manifest for coverage.
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -PrepareExcel -ValidateOnly -ZipPath './wbexport-run1/workbook-export.zip'
     Offline check of the finalized ZIP on any OS (no Excel, no Azure, no file written).
 
 .EXAMPLE
     # Windows with desktop Excel; no Azure sign-in needed:
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -PrepareExcel -ZipPath './wbexport-run1/workbook-export.zip'
     Writes ./wbexport-run1/workbook-export-origens.xlsx next to the ZIP (fails if it already exists).
 
 .EXAMPLE
-    ./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
+    ./scripts/Export-AzureWorkbookData-v1.0.17.ps1 -PrepareExcel -ZipPath "$env:TEMP\wbexport-run1\workbook-export.zip" -ExcelPath "$env:TEMP\wbexport-run1\origens-run1.xlsx"
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
@@ -292,7 +293,7 @@ param(
     [switch]$SelfTest,
     [switch]$Full,
     [switch]$Zip,
-    [ValidateSet('1.0.16', '1.0.15', '1.0.14', '1.0.13', '1.0.12', '1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.16',
+    [ValidateSet('1.0.17', '1.0.16', '1.0.15', '1.0.14', '1.0.13', '1.0.12', '1.0.11', '1.0.10', '1.0.9', '1.0.8', '1.0.7', '1.0.6', '1.0.5')][string]$Release = '1.0.17',
     [ValidateSet('en-us', 'pt-br')][string]$Language = 'en-us',
     [string]$TemplatePath,
     [string]$TenantId,
@@ -319,11 +320,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:ExporterVersion = '1.0.16'
+$script:ExporterVersion = '1.0.17'
 $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> approved SHA-256), including prior releases for ZIP compatibility.
 $script:ReviewedTemplates = @{
+    'azure-security-posture-and-exposure-workbook-v1.0.17-compact-en-us.json' = @('09043dfebeed0127760feccb2574e745998d8ef40d542e687387553eaac75e3b')
+    'azure-security-posture-and-exposure-workbook-v1.0.17-compact-pt-br.json' = @('bcb7ec39bbec443f2de11ab9bd8534e163adbc23dd105a9e609af7cbb9e814a6')
     'azure-security-posture-and-exposure-workbook-v1.0.16-compact-en-us.json' = @('679e70afa3789b1d167ade0d935b4053d7acfdcc84abc6c804ff343cb4a40509')
     'azure-security-posture-and-exposure-workbook-v1.0.16-compact-pt-br.json' = @('04b9c119f93d2d9ee81f28c91babf4765b2c629162ed20ebb2c9f71a1194fdfb')
     'azure-security-posture-and-exposure-workbook-v1.0.15-compact-en-us.json' = @('66740afe2712b359af1e54a92dde3d73191fd6c452bebed0cfd0c32e97c7164d', 'a1e9f94ca3b5f08e4ce620797856d872e51a42703dc187c311eb453697bcf604', '6a1b5a07e5e55b31de87fc8536e3676adbfd9a0fca9eb28a40dd4ef6c6eebba5', '99b5e424e9864bd5ab44c5b706009c6e83f1966f472dab0718a8aad81e86146a', 'd4f51bbbd02d50faaefa2d21f13fed1e88c0541232fed799144d53a62e7a2016', '1ff32cdbc7a89dc68534f42a8c389050e9cd58fbf7345169753c64c27db4f51c', '0d04f5de9fbc9e34fca482a78e77d52f81389ac11cf3bc085ba07d0d81c359d6', '6543c859fc3cbcd0c0b572bfae2452550f2a247bef436cb98c108c05b505de26', 'b588cc8958bdb7cda8a1d51f097bc6133ee74c913f670d55f6f68de76a3979f7', '1b0e4478fe3792bae64f775873e117cc7c8c081d0e674b22d143f9aad565cdf0', 'e5b64a4bb934fcf9fbf05b3b14b4c6dee12c201fbf8367a4f7dd307026ab6cb5', '57587620766b90542403d8456bd7c171a49b9b62e7dac05006037f643ec99753', '1a85e769ca2cc4d0f0e315fe11c2a989fc750912a89511c5d9c19506408186c4', 'bfb1a5f84a0c735d379b9a8ca2c9ca5ceaab5d7bc30e765984134c9aebb72bee')
@@ -363,13 +366,14 @@ $script:ExpectedInventoryByRelease = @{
     '1.0.14' = [ordered]@{ ARG = 276; Logs = 58; ARM = 30; Metrics = 3; ParamQuery = 25; Merge = 2 }
     '1.0.15' = [ordered]@{ ARG = 276; Logs = 58; ARM = 30; Metrics = 3; ParamQuery = 25; Merge = 2 }
     '1.0.16' = [ordered]@{ ARG = 288; Logs = 58; ARM = 31; Metrics = 3; ParamQuery = 25; Merge = 2 }
+    '1.0.17' = [ordered]@{ ARG = 288; Logs = 58; ARM = 31; Metrics = 3; ParamQuery = 25; Merge = 2 }
 }
-$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.16']
+$script:ExpectedInventory = $script:ExpectedInventoryByRelease['1.0.17']
 # Per-SHA inventory overrides for reviewed templates whose inventory differs from their release (none in this release).
 $script:ExpectedInventoryBySha = @{}
 # Informational only (written to manifest.json as exporterRevision; nothing reads it back): the released build of
 # this exporter version. Candidate builds carried r-labels.
-$script:ExporterRevision = '1.0.16-evidence-r1'
+$script:ExporterRevision = '1.0.17-evidence-r1'
 # Retry and pacing policy. Microsoft documents Query API throttling by QPU quotas per tenant and the
 # x-ms-ratelimit-microsoft.costmanagement-qpu-* headers (cost-management-billing/costs/manage-automation), but no
 # per-call spacing: CostScopeSpacingSeconds (used when no remaining-quota header is returned), CostAnySpacingSeconds
@@ -3319,9 +3323,9 @@ $script:PxSourceColumn = 'ArquivoOrigem'
 # The nine evidence-source (Plano) data units of the reviewed templates, in workbook order.
 $script:PxPlanUnits = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
 # Exporter versions whose finalized ZIP layout (status.json, manifest.json, summary.csv, data/*) is accepted.
-$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13', '1.0.14', '1.0.15', '1.0.16')
+$script:PxAcceptedExporters = @('1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13', '1.0.14', '1.0.15', '1.0.16', '1.0.17')
 # Exporter versions whose CSV values carry the reversible formula-neutralization prefix.
-$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13', '1.0.14', '1.0.15', '1.0.16')
+$script:PxNeutralizedExporters = @('1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.8', '1.0.9', '1.0.10', '1.0.11', '1.0.12', '1.0.13', '1.0.14', '1.0.15', '1.0.16', '1.0.17')
 # Earlier exporter versions: ZIPs are accepted with the reviewed templates of their own release.
 # 1.0.0 kept the 1,000-row grid cap in the Plano sources. 1.0.1 lists the published templates and the
 # pre-release build used during validation (same queries except the Configuration order).

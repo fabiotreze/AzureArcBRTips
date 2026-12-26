@@ -105,6 +105,12 @@
     },
     {
       "project": "azure-security-posture-and-exposure",
+      "item": "cobertura",
+      "column": "Fontes",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
       "item": "ctk",
       "column": "^Resultado$",
       "palette": "orange"
@@ -417,6 +423,12 @@
     },
     {
       "project": "azure-security-posture-and-exposure",
+      "item": "resumo",
+      "column": "Linhas",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
       "item": "sig1",
       "column": "^Eventos$",
       "palette": "orange"
@@ -438,6 +450,72 @@
       "item": "std",
       "column": "^ControlesReprovados$",
       "palette": "red"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "visao_kpi_configuracao",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "visao_kpi_trafego",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se01_policy_noncompliant",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se03_data_classification",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se04_subnet_nsg_gap",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se05_standing_privileged",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se06_nsg_internet",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se07_encryption_at_host_gap",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se08_defender_gap",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se09_keyvault_expiring",
+      "column": "Contagem",
+      "palette": "greenRed"
+    },
+    {
+      "project": "azure-security-posture-and-exposure",
+      "item": "waf_se10_active_alerts",
+      "column": "Contagem",
+      "palette": "greenRed"
     },
     {
       "project": "azure-security-posture-and-exposure",
