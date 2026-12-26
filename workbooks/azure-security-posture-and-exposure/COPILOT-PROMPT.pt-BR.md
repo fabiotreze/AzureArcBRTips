@@ -75,7 +75,7 @@ D. Lacunas: entradas com denied, tabela ausente, partial, error-*, não coletado
 E. Questoes: perguntas para os responsáveis por Frente, sem prazo e sem prioridade, cada uma com a contagem de apoio em fórmula e a referência.
 
 ANTES DE RESPONDER, CONFIRA
-- As seis planilhas existem; Plano_Verificacao tem os dois blocos, nenhuma linha com Frente ou Etapa em branco e nenhuma coluna de nota de risco; Resumo_Coleta tem as 10 etapas.
+- As seis planilhas existem e têm o conteúdo esperado, não só o nome da aba: Plano_Verificacao tem os dois blocos, nenhuma linha com Frente ou Etapa em branco e nenhuma coluna de nota de risco; Resumo_Coleta tem as 10 etapas; Lacunas lista todos os registros de Origem_Execucao fora de ok/empty (nome, state, motivo) mais os empty à parte, com totais batendo com a própria contagem da etapa 10 do Resumo_Coleta; Questoes tem ao menos uma linha por Frente com item bloqueado, ambíguo ou não resolvido, ou declara explicitamente que não há nenhum. Uma planilha deixada em branco ou só parcialmente preenchida não é uma entrega concluída.
 - Conte separadamente Observado, Conferir e Ver Defender. Itens do bloco 1 somados = linhas Observado + Conferir de Origem_Evidencias; mantenha Ver Defender em Evidencias_Fonte, sem somá-lo à Fonte Defender ou ao bloco 1. Conte fontes complementares separadamente, sem somar novamente evidências de outras visões.
 - A soma de Itens de Plano_Defender_Detalhe corresponde às evidências Defender elegíveis do bloco 1, não à quantidade de grupos.
 - Diferença Origem_Resumo − Origem_Evidencias calculada somente para fontes com correspondência comprovada, conforme ONDE ESTÃO OS DADOS.
