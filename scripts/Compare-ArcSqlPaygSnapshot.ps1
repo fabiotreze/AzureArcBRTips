@@ -35,6 +35,8 @@
   ./Compare-ArcSqlPaygSnapshot.ps1 -Before b.csv -After a.csv -PlannedHostsCsv planned.csv -OutDir .\out
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Used inside Invoke-CompareMain via implicit script scope, not passed as a formal parameter -- a known PSScriptAnalyzer false positive for this pattern.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for status/progress output to the operator, never for a function''s return value.')]
 param(
   [string]$Before,
   [string]$After,
@@ -47,7 +49,7 @@ $ErrorActionPreference = 'Stop'
 $script:CompareFields = 'MachineName', 'Scenario', 'Check', 'Findings', 'LicenseType', 'UsePhysicalCoreLicense', 'PhysicalCoreLicensePlans', 'EnableESU', 'ArcStatus', 'ExtensionState', 'ExtensionVersion', 'Instances', 'TopEdition', 'Versions', 'CoreEstimateNotBilling'
 $script:PaygScenarios = 'DirectPAYG', 'PhysicalCoreLicense'
 
-function Compare-Snapshots {
+function Compare-Snapshot {
   param($BeforeRows, $AfterRows)
   $b = @{}; foreach ($r in $BeforeRows) { $b[[string]$r.HostId] = $r }
   $a = @{}; foreach ($r in $AfterRows) { $a[[string]$r.HostId] = $r }
@@ -67,7 +69,7 @@ function Compare-Snapshots {
   }
 }
 
-function Get-PlannedVerdicts {
+function Get-PlannedVerdict {
   param($Planned, $AfterRows)
   $byId = @{}; $byName = @{}
   foreach ($r in $AfterRows) {
@@ -105,7 +107,7 @@ function Invoke-CompareMain {
     if ($set[1].Count -eq 0 -or -not $set[1][0].PSObject.Properties['HostId'] -or -not $set[1][0].PSObject.Properties['Scenario']) { throw "$($set[0]) file is empty or is not a snapshot (needs HostId and Scenario)." }
   }
 
-  $changes = @(Compare-Snapshots -BeforeRows $beforeRows -AfterRows $afterRows)
+  $changes = @(Compare-Snapshot -BeforeRows $beforeRows -AfterRows $afterRows)
   Write-Host "Before: $bf  ($($beforeRows.Count) hosts, $(($beforeRows[0]).CapturedAtUtc) UTC)"
   Write-Host "After:  $af  ($($afterRows.Count) hosts, $(($afterRows[0]).CapturedAtUtc) UTC)"
 
@@ -133,7 +135,7 @@ function Invoke-CompareMain {
 
   if ($PlannedHostsCsv) {
     $planned = @(Import-Csv -Path $PlannedHostsCsv -Encoding utf8)
-    $verdicts = @(Get-PlannedVerdicts -Planned $planned -AfterRows $afterRows)
+    $verdicts = @(Get-PlannedVerdict -Planned $planned -AfterRows $afterRows)
     $vout = Join-Path $OutDir "planned_$stamp.csv"
     $verdicts | Export-Csv -Path $vout -Encoding utf8NoBOM
     Write-Host "`nPlanned hosts ($($verdicts.Count)):"
