@@ -75,7 +75,7 @@ D. Lacunas: entries with denied, table not present, partial, error-*, not collec
 E. Questoes: questions for the owners by Team, without deadline or priority, each with its supporting count as a formula and the reference.
 
 BEFORE ANSWERING, CHECK
-- All six worksheets exist; Plano_Verificacao has both blocks, no row with a blank Team or Step and no risk-score column; Resumo_Coleta has the 10 steps.
+- All six worksheets exist and hold the expected content, not just a sheet name: Plano_Verificacao has both blocks, no row with a blank Team or Step and no risk-score column; Resumo_Coleta has the 10 steps; Lacunas lists every Origem_Execucao record outside ok/empty (name, state, reason) plus the empty ones separately, with totals matching Resumo_Coleta's own step 10 count; Questoes has at least one row per Team with blocked, ambiguous or unresolved items, or explicitly states none apply. A worksheet left blank or only partially populated is not a completed deliverable.
 - Count Observado, Conferir and Ver Defender separately. Items of block 1 add up to the Observado + Conferir rows of Origem_Evidencias; keep Ver Defender in Evidencias_Fonte without adding it to the Defender source or block 1. Count supplementary sources separately, without adding evidence again from other views.
 - The sum of Items in Plano_Defender_Detalhe matches the eligible Defender evidence rows in block 1, not the number of groups.
 - Difference Origem_Resumo − Origem_Evidencias is computed only for sources with established correspondence, as described in WHERE THE DATA IS.
