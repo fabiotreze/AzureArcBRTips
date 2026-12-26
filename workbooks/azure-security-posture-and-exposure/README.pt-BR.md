@@ -4,13 +4,13 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 1.0.15** · **PT-BR** · consultas somente leitura
+**Versão atual: 1.0.16** · **PT-BR** · consultas somente leitura
 
-[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
+[Changelog](CHANGELOG.md) · [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.16-compact-pt-br.json) · [Prompt do Copilot](COPILOT-PROMPT.pt-BR.md)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.15-pt-br-azuredeploy.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffabiotreze%2FAzureArcBRTips%2Fmain%2Ftemplates%2Fazure-security-posture-and-exposure-v1.0.16-pt-br-azuredeploy.json)
 
-[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.15-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
+[Template ARM (PT-BR)](../../templates/azure-security-posture-and-exposure-v1.0.16-pt-br-azuredeploy.json) · [Anexo (sem mudanças desde a 1.0.8)](REFERENCIAS-v1.0.8.pt-BR.md)
 
 Workbook do Azure Monitor para revisar postura e exposição. Não atribui risco ou prioridade nem certifica conformidade.
 
@@ -54,7 +54,7 @@ As consultas compartilham cotas com o portal. [Pode haver cobrança](https://lea
 ## Implantação e importação
 
 - **Deploy to Azure** salva apenas a edição PT-BR.
-- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.15-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
+- **Importar sem salvar:** **Monitor** → **Workbooks** → **Novo** → **Editor Avançado** (`</>`), mantenha **Gallery Template**, cole o [JSON do workbook](../azure-security-posture-and-exposure-workbook-v1.0.16-compact-pt-br.json) → **Aplicar**. Fechar sem salvar mantém o uso somente leitura.
 
 <a name="como-interpretar-os-resultados"></a>
 
@@ -81,14 +81,14 @@ As consultas compartilham cotas com o portal. [Pode haver cobrança](https://lea
 
 ```powershell
 Connect-AzAccount -Tenant '<id-do-locatario>'
-./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -SelfTest -Language pt-br
-./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
+./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -SelfTest -Language pt-br
+./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -Execute -Full -Zip -IncludeOnDemand -Language pt-br `
   -TenantId '<id-do-locatario>' -ManagementGroupId '<id-do-grupo-de-gerenciamento>' `
   -SubscriptionId '<id-da-assinatura-1>','<id-da-assinatura-2>' `
   -WorkspaceResourceId '<id-do-recurso-do-workspace>' -Period 7d `
   -OutputDirectory '<pasta-nova-privada>'
-./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
-./scripts/Export-AzureWorkbookData-v1.0.15.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -PrepareExcel -ValidateOnly -ZipPath '<pasta-nova-privada>/workbook-export.zip'
+./scripts/Export-AzureWorkbookData-v1.0.16.ps1 -PrepareExcel -ZipPath '<pasta-nova-privada>/workbook-export.zip'
 ```
 
 - **Esperado:** `SelfTest: 183 passed, 0 failed.` Confira `Origem_Execucao` e `Origem_Escopo`. `-Override` seleciona valores; `-SelectionVariants` faz amostragem. `-TemplatePath` aceita JSON histórico revisado. Consulte `Get-Help`.
