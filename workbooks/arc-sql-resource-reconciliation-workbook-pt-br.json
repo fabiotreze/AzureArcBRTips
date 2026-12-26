@@ -469,7 +469,7 @@
     {
       "type": 1,
       "content": {
-        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.6 · consultas somente leitura · escopo: {Subscription:label} · permissões: Leitor"
+        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.7 · consultas somente leitura · escopo: {Subscription:label} · permissões: Leitor"
       },
       "name": "header-PT",
       "conditionalVisibility": {
@@ -2224,7 +2224,7 @@
     {
       "type": 1,
       "content": {
-        "json": "### Histórico de versões (5 últimas)\n\n| Versão | Data | Alteração |\n| --- | --- | --- |\n| 1.3.6 | 2026-12-25 | Correções: FCI host-not-matched agora normaliza o nome do host antes de comparar (FQDN x nome curto); FCI summary/host-no-node/node-not-declared priorizam a propriedade documentada alwaysOnRole sobre a heurística de presença no array; exceções de licença agora diferenciam \"ativação do ESU não informada\" de \"ESU confirmado inativo\". Junções FCI agora usam o escopo do recurso SQL e a mesma precedência de função; estados finais do ESU não são exceções. Falha explícita de provisionamento continua sendo falha sem mensagem de status. |\n| 1.3.5 | 2026-12-24 | Novo anexo de Referências (uma regra por fonte Learn, com trecho literal); sem mudança de consulta. |\n| 1.3.4 | 2026-12-23 | Conectividade: instâncias em máquina Arc fora de Connected passam a ser listadas (a query de saúde da extensão no Learn verifica o status da máquina). |\n| 1.3.3 | 2026-12-21 | Candidato local: histórico de versões exibido com Orientações On (chave Histórico removida); texto oculto da outra edição removido. |\n| 1.3.2 | 2026-12-20 | Candidato local: as abas atualizam a seção diretamente; reteste no portal pendente. |\n\nHistórico completo: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
+        "json": "### Histórico de versões (5 últimas)\n\n| Versão | Data | Alteração |\n| --- | --- | --- |\n| 1.3.7 | 2026-12-26 | Docs: nova nota de limites conhecidos e linha de Referências — a junção de host/nó do FCI compara com o nome do recurso do Azure da máquina Arc, que é independente do hostname do SO e não se atualiza sozinho após onboarding com `--resource-name` personalizado ou renomeação do SO. Sem mudança de consulta. |\n| 1.3.6 | 2026-12-25 | Correções: FCI host-not-matched agora normaliza o nome do host antes de comparar (FQDN x nome curto); FCI summary/host-no-node/node-not-declared priorizam a propriedade documentada alwaysOnRole sobre a heurística de presença no array; exceções de licença agora diferenciam \"ativação do ESU não informada\" de \"ESU confirmado inativo\". Junções FCI agora usam o escopo do recurso SQL e a mesma precedência de função; estados finais do ESU não são exceções. Falha explícita de provisionamento continua sendo falha sem mensagem de status. |\n| 1.3.5 | 2026-12-24 | Novo anexo de Referências (uma regra por fonte Learn, com trecho literal); sem mudança de consulta. |\n| 1.3.4 | 2026-12-23 | Conectividade: instâncias em máquina Arc fora de Connected passam a ser listadas (a query de saúde da extensão no Learn verifica o status da máquina). |\n| 1.3.3 | 2026-12-21 | Candidato local: histórico de versões exibido com Orientações On (chave Histórico removida); texto oculto da outra edição removido. |\n\nHistórico completo: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
       },
       "name": "changelog-PT",
       "conditionalVisibilities": [
