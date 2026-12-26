@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md)
 
-**Current version: 2.11.1** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
+**Current version: 2.11.2** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -15,7 +15,7 @@
 How ready **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go (PAYG)**:
 
 - License types in use (LicenseOnly, Paid, PAYG) and hosts without an Arc machine, Arc connection or SQL extension.
-- Which hosts the pinned Microsoft `manage-payg-transition.ps1` sample might select, and what would change for them.
+- Which hosts the pinned Microsoft `manage-payg-transition.ps1` sample might select, and what would change for them — this workbook does not execute, call, or depend on that script; see Limits.
 - Prerequisites: SQL extension, ESU (SQL Server 2014/2016), **CSP consent for recurring PAYG billing**, connectivity, pCore plan, auto-deploy tags.
 - A per-host core estimate (not a licensing requirement or billing meter).
 
@@ -122,7 +122,7 @@ Check: "No failed queries or parameter failures." and exit code `0`. Results go 
 
 ## Limits
 
-- *Script would select (ARG)* approximates the sample pinned at commit `e1163bf`; it neither runs it nor predicts the result. Review the separate [recurring billing consent workflow](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) and get approval before any change.
+- **This workbook does not execute, call, or depend on `manage-payg-transition.ps1`.** *Script would select (ARG)* is this workbook's own, independent, best-effort approximation of the sample pinned at commit `e1163bf`'s Arc-selection logic — it neither runs the script nor predicts its result, and it can diverge from it (the script joins by name; this workbook joins by resource ID). Always treat the script's own `-ReportOnly` CSV as authoritative before converting any host. Review the separate [recurring billing consent workflow](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) and get approval before any change.
 - Entitlement (Software Assurance), billing and CSP agreements are not visible.
 - ESU hints do not calculate eligibility dates. Extended support ended in July 2024 for [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) and July 2026 for [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) (checked on 2026-12-25). Check exact ESU billing dates separately.
 - `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` and `ConsentToRecurringPAYG.Consented` are free-form settings ([configuration](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)), not typed ARM properties; ARG may omit them.
