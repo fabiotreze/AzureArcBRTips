@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 
 <#
 .SYNOPSIS
@@ -23,6 +23,7 @@
   https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for status/progress output to the operator, never for a function''s return value.')]
 param(
   [string]$WorkbookPath = (Join-Path $PSScriptRoot '..\workbooks\arc-agent-support-workbook.json'),
   [string]$Subscription
@@ -33,13 +34,13 @@ Import-Module Az.Accounts -ErrorAction Stop
 if (-not $Subscription) { $Subscription = (Get-AzContext -ErrorAction Stop).Subscription.Id }
 if (-not $Subscription) { throw 'An existing Azure context or -Subscription is required; no login is attempted.' }
 $workbook = Get-Content -LiteralPath $WorkbookPath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
-function Get-Items($Items) {
+function Get-WorkbookItem($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item.type -eq 12) { Get-Items $item.content.items }
+    if ($item.type -eq 12) { Get-WorkbookItem -Items $item.content.items }
   }
 }
-$items = @(Get-Items $workbook.items)
+$items = @(Get-WorkbookItem -Items $workbook.items)
 $script:caseCount = 0
 function Get-Query([string]$Name) { ($items | Where-Object name -eq $Name).content.query }
 function Get-Line([string]$Query, [string]$Prefix) {
@@ -63,7 +64,7 @@ function Get-Source($Cases) {
   "resources | take 1 | project fixtures = dynamic($json) | mv-expand c = fixtures"
 }
 
-$base = Get-Query 'inventory'
+$base = Get-Query -Name 'inventory'
 $cases = @(
   @{ agent = 1069; reference = 1069; expected = 'At reference' },
   @{ agent = 1070; reference = 1069; expected = 'Ahead of reference' },
@@ -73,13 +74,13 @@ $cases = @(
   @{ agent = 1069; reference = $null; expected = 'Unknown' }
 )
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project agentRank = toint(c.agent), latestRank = toint(c.reference), Expected = tostring(c.expected)'
-  Get-Line $base '| extend versionsBehind ='
-  Get-Line $base '| extend versionComparison ='
+  Get-Line -Query $base -Prefix '| extend versionsBehind ='
+  Get-Line -Query $base -Prefix '| extend versionComparison ='
   '| project Expected, Actual = versionComparison, Passed = Expected == versionComparison'
 ) -join "`n"
-Invoke-Fixture 'version-comparison-boundaries' ($query.Replace('{SupportWindow}', '12')) $cases.Count
+Invoke-Fixture -Name 'version-comparison-boundaries' -Query ($query.Replace('{SupportWindow}', '12')) -ExpectedCount $cases.Count
 
 $cases = @(
   @{ agent = 1060; expected = 'Below security floor' },
@@ -88,13 +89,13 @@ $cases = @(
   @{ agent = $null; expected = 'Unknown' }
 )
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project agentRank = toint(c.agent), Expected = tostring(c.expected)'
-  Get-Line $base '| extend floorRank ='
-  Get-Line $base '| extend securityFloor ='
+  Get-Line -Query $base -Prefix '| extend floorRank ='
+  Get-Line -Query $base -Prefix '| extend securityFloor ='
   '| project Expected, Actual = securityFloor, Passed = Expected == securityFloor'
 ) -join "`n"
-Invoke-Fixture 'configured-floor-boundaries' ($query.Replace('{SecurityFloorVersion}', '1.61')) $cases.Count
+Invoke-Fixture -Name 'configured-floor-boundaries' -Query ($query.Replace('{SecurityFloorVersion}', '1.61')) -ExpectedCount $cases.Count
 
 $cases = @(
   @{ Override = 1066; Auto = 1070; Expected = 1066 },
@@ -103,12 +104,12 @@ $cases = @(
   @{ Override = $null; Auto = -1; Expected = $null }
 )
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project overrideRank = toint(c.Override), autoLatest = toint(c.Auto), Expected = toint(c.Expected)'
-  Get-Line $base '| extend latestRank ='
+  Get-Line -Query $base -Prefix '| extend latestRank ='
   '| project Expected, Actual = latestRank, Passed = (isnull(Expected) and isnull(latestRank)) or Expected == latestRank'
 ) -join "`n"
-Invoke-Fixture 'manual-reference-priority' $query $cases.Count
+Invoke-Fixture -Name 'manual-reference-priority' -Query $query -ExpectedCount $cases.Count
 
 $cases = @(
   @{ agent = 1066; reference = 1070; enabled = 'Enabled'; status = 'Connected'; attempt = ''; expected = 'Below minimum (manual upgrade)' },
@@ -122,14 +123,14 @@ $cases = @(
   @{ agent = $null; reference = 1070; enabled = 'Disabled'; status = 'Connected'; attempt = ''; expected = 'Unknown' }
 )
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project agentRank = toint(c.agent), latestRank = toint(c.reference), autoUpgradeLabel = tostring(c.enabled), status = tostring(c.status), lastAttemptStatus = tostring(c.attempt), Expected = tostring(c.expected)'
   '| extend minAutoRank = 1067'
-  Get-Line $base '| extend versionsBehind ='
-  Get-Line $base '| extend upgradeHealth ='
+  Get-Line -Query $base -Prefix '| extend versionsBehind ='
+  Get-Line -Query $base -Prefix '| extend upgradeHealth ='
   '| project Expected, Actual = upgradeHealth, Passed = Expected == upgradeHealth'
 ) -join "`n"
-Invoke-Fixture 'automatic-upgrade-evidence' ($query.Replace('{AutoUpgradeTolerance}', '1')) $cases.Count
+Invoke-Fixture -Name 'automatic-upgrade-evidence' -Query ($query.Replace('{AutoUpgradeTolerance}', '1')) -ExpectedCount $cases.Count
 
 $cases = @(
   @{ agent = 1069; reference = 1069; enabled = 'Enabled'; status = 'Connected'; attempt = '' },
@@ -137,21 +138,21 @@ $cases = @(
   @{ agent = 1057; reference = 1070; enabled = 'Enabled'; status = 'Expired'; attempt = 'Failed' }
 )
 foreach ($test in @(@{ Name = 'kpi-row0-tiles'; Count = 5 }, @{ Name = 'kpi-row1-tiles'; Count = 6 })) {
-  $kpi = Get-Query $test.Name
+  $kpi = Get-Query -Name $test.Name
   $query = @(
-    Get-Source $cases
+    Get-Source -Cases $cases
     '| project agentRank = toint(c.agent), latestRank = toint(c.reference), autoUpgradeLabel = tostring(c.enabled), status = tostring(c.status), lastAttemptStatus = tostring(c.attempt)'
     '| extend minAutoRank = 1067, floorRank = 1061'
-    Get-Line $kpi '| extend versionsBehind ='
-    Get-Line $kpi '| extend versionComparison ='
-    Get-Line $kpi '| extend upgradeHealth ='
-    Get-Line $kpi '| extend securityFloor ='
+    Get-Line -Query $kpi -Prefix '| extend versionsBehind ='
+    Get-Line -Query $kpi -Prefix '| extend versionComparison ='
+    Get-Line -Query $kpi -Prefix '| extend upgradeHealth ='
+    Get-Line -Query $kpi -Prefix '| extend securityFloor ='
     $kpi.Substring($kpi.IndexOf('| summarize Total ='))
     '| extend Expected = case(Order == 1, 3, Order in (2,6,7), 2, Order in (3,5,9), 0, 1)'
     '| project Order, Expected, Actual = Value, Passed = Expected == Value'
   ) -join "`n"
   $query = $query.Replace('{SupportWindow}', '12').Replace('{AutoUpgradeTolerance}', '1').Replace('{Language}', 'EN')
-  Invoke-Fixture "$($test.Name)-version-and-upgrade-counts" $query $test.Count
+  Invoke-Fixture -Name "$($test.Name)-version-and-upgrade-counts" -Query $query -ExpectedCount $test.Count
 }
 $utc = [DateTime]::UtcNow
 $today = $utc.ToString('yyyy/MM/dd', [Globalization.CultureInfo]::InvariantCulture)
@@ -176,17 +177,17 @@ $cases = @(
   @{ type = 'WindowsAgent.SqlServer'; state = 'Succeeded'; message = $sqlHealthy + ' PurviewPlugin: {"status":"Failed"}'; expected = 'Diagnostic review'; reason = 'plugin reported' }
 )
 foreach ($name in 'ext-detail','ext-issues') {
-  $extension = Get-Query $name
+  $extension = Get-Query -Name $name
   $start = $extension.IndexOf('| extend _jsonText =')
   $end = $extension.IndexOf('| extend Issue = replace_regex', $start)
   if ($start -lt 0 -or $end -lt 0) { throw "Diagnostic block not found: $name" }
   $query = @(
-    Get-Source $cases
+    Get-Source -Cases $cases
     '| project Extension = tostring(c.type), _state = tostring(c.state), _msg = tostring(c.message), Expected = tostring(c.expected), Reason = tostring(c.reason)'
     $extension.Substring($start, $end - $start)
     '| project Expected, Actual = IssueCategory, Passed = Expected == IssueCategory and (isempty(Reason) or Issue contains Reason)'
   ) -join "`n"
-  Invoke-Fixture "$name-functional-diagnostics" $query $cases.Count
+  Invoke-Fixture -Name "$name-functional-diagnostics" -Query $query -ExpectedCount $cases.Count
 }
 
 $cases = @(
@@ -196,29 +197,29 @@ $cases = @(
   @{ ver = '2.0'; expected = 'At regional catalog reference' },
   @{ ver = '3.0'; expected = 'Ahead of regional catalog' }
 )
-$detail = Get-Query 'ext-detail'
-$rank = (Get-Line $detail '| extend vr =').Split(', avail = ')[0]
+$detail = Get-Query -Name 'ext-detail'
+$rank = (Get-Line -Query $detail -Prefix '| extend vr =').Split(', avail = ')[0]
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project ver = tostring(c.ver), Expected = tostring(c.expected)'
   $rank
   '| extend availCount = 1, availMax = long(2000000000000000), tr = long(2000000000000000), listed = 0'
-  Get-Line $detail '| extend VersionStatus ='
+  Get-Line -Query $detail -Prefix '| extend VersionStatus ='
   '| project Expected, Actual = VersionStatus, Passed = Expected == VersionStatus'
 ) -join "`n"
-Invoke-Fixture 'extension-catalog-uncertainty' $query $cases.Count
+Invoke-Fixture -Name 'extension-catalog-uncertainty' -Query $query -ExpectedCount $cases.Count
 
 $cases = @(@{ ver = '4.11' }, @{ ver = '1.5.87' })
-$extension = Get-Query 'extensions'
+$extension = Get-Query -Name 'extensions'
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project machineId = tostring(c.ver), ver = tostring(c.ver), Publisher = "test", ExtensionType = "test", location = "test", State = "Succeeded", au = false'
   $extension.Substring($extension.IndexOf('| extend vr ='))
   "| project Passed = NewestInstalled == '4.11' and OldestInstalled == '1.5.87'"
 ) -join "`n"
-Invoke-Fixture 'reported-extension-version-format' $query 1
+Invoke-Fixture -Name 'reported-extension-version-format' -Query $query -ExpectedCount 1
 
-$paths = Get-Query 'upgrade-paths'
+$paths = Get-Query -Name 'upgrade-paths'
 $cases = @(
   @{ comparison = 'Ahead of reference'; below = 0; offline = 0; failed = 0; unknown = 0; expected = 'Ahead of reference; do not downgrade' },
   @{ comparison = 'Within configured window'; below = 1; offline = 0; failed = 0; unknown = 0; expected = 'Manual upgrade needed for minimum; verify OS-compatible version' },
@@ -228,14 +229,14 @@ $cases = @(
   @{ comparison = 'Within configured window'; below = 0; offline = 0; failed = 0; unknown = 0; expected = 'Auto-upgrade enabled; verify prerequisites and monitor rollout' }
 )
 $query = @(
-  Get-Source $cases
+  Get-Source -Cases $cases
   '| project VersionComparison = tostring(c.comparison), BelowMinimum = toint(c.below), Offline = toint(c.offline), FailedAttempts = toint(c.failed), UnknownEnablement = toint(c.unknown), Expected = tostring(c.expected), Machines = 1, AutoUpgradeOn = 1, bf = 0'
-  Get-Line $paths '| extend Action ='
+  Get-Line -Query $paths -Prefix '| extend Action ='
   '| project Expected, Actual = Action, Passed = Expected == Action'
 ) -join "`n"
-Invoke-Fixture 'upgrade-path-blockers' $query $cases.Count
+Invoke-Fixture -Name 'upgrade-path-blockers' -Query $query -ExpectedCount $cases.Count
 
-$available = Get-Query 'ext-available'
+$available = Get-Query -Name 'ext-available'
 $extensionsSourcePattern = "resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'"
 if (-not $available.Contains($extensionsSourcePattern)) { throw "Fixture substitution pattern not found in 'ext-available' (extensions source); update the pattern to match the current query text." }
 $available = $available.Replace($extensionsSourcePattern, @"
@@ -259,7 +260,7 @@ foreach ($test in @(
     Replace('{ExtAvailable}', '1.2.3').Replace('{ExtAvailableJson}', '1.2.3').
     Replace('{OsFilter}', "'$($test.OS)'").Replace('{StatusFilter}', "'$($test.State)'").Replace('{AutoUpgradeFilter}', "'$($test.Auto)'")
   $query += "`n| summarize Total = sumif(Machines, Version startswith 'TOTAL ('), VersionCount = sumif(Machines, not(Version startswith 'TOTAL (')) | project Passed = Total == $($test.Expected) and VersionCount == $($test.Expected)"
-  Invoke-Fixture "extension-count-$($test.Name)" $query 1
+  Invoke-Fixture -Name "extension-count-$($test.Name)" -Query $query -ExpectedCount 1
 }
 
 $linkedTags = @{ ConnectorType = 'ConfigurationManager'; OnPremisesConnectorResourceId = 'fixture/connector' }
@@ -270,7 +271,7 @@ $fixtures = @(
   @{ name = 'site-connector'; kind = 'ConfigManagerConnector'; tags = @{ ConnectorType = 'ConfigurationManager' }; p = @{ osType = 'windows'; status = 'Disconnected'; agentVersion = '1.71.0'; agentUpgrade = @{ enableAutomaticUpgrade = $true } } },
   @{ name = 'status-unreported'; p = @{ osType = 'windows'; agentVersion = '1.71.0'; agentUpgrade = @{ enableAutomaticUpgrade = $true } } }
 )
-$fixtureSource = (Get-Source $fixtures) + @'
+$fixtureSource = (Get-Source -Cases $fixtures) + @'
 
 | project id = strcat('fixture/', tostring(c.name)), name = tostring(c.name), properties = c.p, tags = c.tags, ['kind'] = tostring(c['kind']), subscriptionId = 'fixture', resourceGroup = 'fixture', location = 'fixture'
 '@
@@ -289,7 +290,7 @@ foreach ($test in @(
 | project Server, Passed = case(Server startswith 'inventory-', AutoUpgrade == 'N/A' and UpgradeHealth == 'Inventory only' and VersionSource == 'Not reported' and Latest == '-' and ConnectionStatus == iff(Server == 'inventory-awaiting', 'AwaitingConnection', 'Not reported'), Server == 'linked-with-agent', AutoUpgrade == 'Enabled' and ConnectionStatus == 'Connected' and VersionSource == 'Azure Resource Graph', Server == 'site-connector', ConnectionStatus == 'Disconnected' and VersionSource == 'Azure Resource Graph', Server == 'status-unreported', ConnectionStatus == 'Not reported' and VersionSource == 'Azure Resource Graph', false)
 '@ }
 )) {
-  $sourceQuery = Get-Query $test.Item
+  $sourceQuery = Get-Query -Name $test.Item
   if (-not $machineSource.IsMatch($sourceQuery)) { throw "Fixture substitution pattern not found in '$($test.Item)' query; update `$machineSource` to match the current workbook text." }
   $query = $machineSource.Replace($sourceQuery, $fixtureSource, 1)
   foreach ($parameter in $fixtureParameters.Keys) {
@@ -297,6 +298,6 @@ foreach ($test in @(
     $query = $query.Replace("{$parameter}", $value)
   }
   if ($query -match '\{[A-Za-z][A-Za-z0-9_]*\}') { throw "Unresolved parameter in $($test.Item) fixture: $($Matches[0])" }
-  Invoke-Fixture $test.Name ($query + "`n" + $test.Assertion) $test.Count
+  Invoke-Fixture -Name $test.Name -Query ($query + "`n" + $test.Assertion) -ExpectedCount $test.Count
 }
 Write-Host "All $script:caseCount anonymous semantic cases passed. This does not validate portal rendering or official support."
