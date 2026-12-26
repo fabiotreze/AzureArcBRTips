@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança). Os achados são candidatos a investigação: confirme os relacionamentos com leituras diretas nos provedores de recursos antes de concluir. Mantenha privados os dados, as exportações e os diagnósticos do ambiente.
 
-**Versão atual: 1.3.6** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; servidores SQL e licenças não são alterados.
+**Versão atual: 1.3.7** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; servidores SQL e licenças não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · [JSON do workbook](../arc-sql-resource-reconciliation-workbook-pt-br.json)
 
@@ -70,13 +70,13 @@ flowchart TD
 
 ## Requisitos e permissões
 
-- **Leitor** (Reader) nas assinaturas selecionadas, cobrindo os escopos do pai e do filho (falta de acesso parece recurso ausente).
+- **Leitor** (Reader) nas assinaturas selecionadas, nos escopos de pai e filho (falta de acesso parece recurso ausente).
 - Implantar ou salvar: permissão para criar o workbook no grupo de recursos de destino.
 - Verificações opcionais: PowerShell 7+; Az.Accounts para execuções reais.
 
 ## Implantação e importação
 
-- O botão **Deploy to Azure** acima usa o [template ARM em português](../../templates/arc-sql-resource-reconciliation-pt-br-azuredeploy.json). Esta edição funciona de forma independente; não requer outra implantação nem permite trocar de idioma.
+- O botão **Deploy to Azure** acima usa o [template ARM em português](../../templates/arc-sql-resource-reconciliation-pt-br-azuredeploy.json). Edição independente: sem outra implantação ou troca de idioma.
 - Portal: Azure Monitor → Workbooks → New → **Advanced Editor** → cole o [JSON do workbook](../arc-sql-resource-reconciliation-workbook-pt-br.json) → Apply; teste antes de salvar.
 
 **Atualizar:** informe o GUID existente desta edição em vez do padrão [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) (verificado em 2026-11-06); faça backup antes e fixe templates remotos em um commit revisado.
@@ -122,11 +122,9 @@ Confira o código `0` e "No failed queries or parameter failures."; mantenha o C
 
 ## Validação realizada
 
-Em 2026-11-06, as 15 consultas rodaram sem erro em PT e EN no laboratório (normal e burst). Só a aba Conectividade foi verificada no portal. A versão 1.3.0 passou nas verificações offline em 2026-12-20.
+Em 2026-11-06, as 15 consultas rodaram sem erro em PT e EN no laboratório (normal e burst); só Conectividade foi verificada no portal. A 1.3.0 passou nas verificações offline em 2026-12-20.
 
-Esta revisão foi verificada offline nos dois idiomas, sem verificar consultas ou renderização no Azure.
-
-Em 2026-12-21, o usuário implantou as duas edições (1.3.3). Em laboratório, foi verificada a navegação de Relacionamentos para Conectividade, com escopo All; não exaustiva.
+Em 2026-12-21, o usuário implantou as duas edições (1.3.3) e verificou em laboratório a navegação de Relacionamentos para Conectividade (escopo All, não exaustiva).
 
 - **Observado:** host desconectado ou expirado; host declarado de FCI sem projeção de nó; AG WSFC básico; instância cuja máquina Arc foi excluída.
 - **Executado, sem caso positivo:** extensão SQL para Linux; instância fora de Connected (exemplo documentado `Registered`); extensão removida com a instância remanescente.
@@ -148,7 +146,8 @@ Verificada em 2026-11-06 ou 2026-11-13, salvo indicação:
 ## Limites
 
 - **ARG com consistência eventual.** Um 404 é inconclusivo até conferir ID, versão da API, acesso e escopo; mudar de grupo de recursos ou assinatura parece ausência.
-- **FCI.** A comparação usa a mesma assinatura e grupo de recursos, sem sufixo de domínio. `alwaysOnRole` tem precedência. Arrays e diferenças no horário de coleta podem gerar divergência transitória.
+- **FCI.** A comparação usa a mesma assinatura e grupo de recursos, sem sufixo de domínio. `alwaysOnRole` tem precedência; arrays e horário de coleta podem gerar divergência transitória.
+- **Nome do host do FCI vs. nome do recurso Arc.** A junção usa o nome do *recurso* Arc, não o hostname do SO — [sem atualização automática](https://learn.microsoft.com/azure/azure-arc/servers/azcmagent-connect) após `--resource-name` personalizado.
 - **AGs.** `availabilityGroupId` é correlacionado dentro da assinatura, sem confirmar todas as réplicas.
 - **Licenças.** Metadados ausentes são sinal de revisão; o estado de provisionamento não é usado porque não consta nos specs da API de licenças (verificado em 2026-11-10). Direitos e cobrança não são inferidos: veja o [guia de prontidão PAYG](../arc-sql-payg-readiness/README.pt-BR.md).
 - **Linhas.** As grades solicitam até 10.000 linhas; o ARG retorna até [1.000 por requisição](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data). Paginação no portal não verificada. Vazio significa sem exceções visíveis, não ambiente saudável.

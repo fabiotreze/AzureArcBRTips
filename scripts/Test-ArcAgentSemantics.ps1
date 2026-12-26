@@ -213,7 +213,7 @@ $cases = @(@{ ver = '4.11' }, @{ ver = '1.5.87' })
 $extension = Get-Query -Name 'extensions'
 $query = @(
   Get-Source -Cases $cases
-  '| project machineId = tostring(c.ver), ver = tostring(c.ver), Publisher = "test", ExtensionType = "test", location = "test", State = "Succeeded", au = false'
+  '| project machineId = tostring(c.ver), ver = tostring(c.ver), Publisher = "test", ExtensionType = "test", location = "test", State = "Succeeded", au = false, subscriptionId = "00000000-0000-0000-0000-000000000000"'
   $extension.Substring($extension.IndexOf('| extend vr ='))
   "| project Passed = NewestInstalled == '4.11' and OldestInstalled == '1.5.87'"
 ) -join "`n"

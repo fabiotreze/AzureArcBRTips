@@ -25,7 +25,7 @@ Projects are listed by last revision, newest first. **Created** is the date of t
 |---|---|---|---|---|
 | 🔄 [Azure Arc Connected Machine Agent Versions](workbooks/arc-agent-support/README.md) | Agent versions, automatic upgrades, Azure Advisor, Azure Policy and extensions | Version comparisons do not determine support. Configuration Manager inventory is separate from agent telemetry. | 2026-02-27 | [2026-12-26](workbooks/arc-agent-support/CHANGELOG.md) |
 | 🛡️ [Azure Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.md) | Inventory, posture and exposure signals, and telemetry coverage | Optional PowerShell export and Copilot in Excel workflow to prepare a verification plan. | 2026-12-17 | [2026-12-26](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
-| 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. | 2026-11-07 | [2026-12-25](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
+| 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. | 2026-11-07 | [2026-12-26](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 | 💳 [Azure Arc SQL Server PAYG Readiness](workbooks/arc-sql-payg-readiness/README.md) | Licensing, ESU, CSP consent and connectivity | Does not determine license entitlement or billing. | 2026-11-02 | [2026-12-25](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
 
 ## Get started
