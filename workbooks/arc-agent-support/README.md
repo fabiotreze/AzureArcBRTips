@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 5.4.7** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
+**Current version: 5.4.8** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
