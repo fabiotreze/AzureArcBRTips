@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.11.1** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.11.2** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
@@ -15,7 +15,7 @@
 O quanto as **instâncias do SQL Server habilitadas pelo Azure Arc** estão prontas para o **pagamento conforme o uso (PAYG)**:
 
 - Tipos de licença em uso (LicenseOnly, Paid, PAYG) e hosts sem máquina Arc, sem conexão Arc ou sem extensão SQL.
-- Quais hosts o exemplo fixado `manage-payg-transition.ps1` da Microsoft poderia selecionar e o que mudaria neles.
+- Quais hosts o exemplo fixado `manage-payg-transition.ps1` da Microsoft poderia selecionar — aproximação própria, sem executar nem depender do script (veja Limites).
 - Pré-requisitos: extensão SQL, ESU (SQL Server 2014/2016), **consentimento CSP para cobrança PAYG recorrente**, conectividade, plano pCore, tags de implantação automática.
 - Uma estimativa de núcleos por host (não é requisito de licenciamento nem medidor de cobrança).
 
@@ -122,7 +122,7 @@ Confira: "No failed queries or parameter failures." e código de saída `0`. Os 
 
 ## Limites
 
-- *Script selecionaria (ARG)* aproxima o exemplo fixado no commit `e1163bf`; não o executa nem prevê o resultado. Revise o [fluxo separado de consentimento de cobrança recorrente](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) e obtenha aprovação antes de qualquer mudança.
+- **Este workbook não executa, não chama e não depende do `manage-payg-transition.ps1`.** *Script selecionaria (ARG)* aproxima a seleção Arc do exemplo fixado no commit `e1163bf` e pode divergir dele. O CSV do próprio script com `-ReportOnly` é a autoridade antes de converter um host. Revise o [fluxo de consentimento de cobrança recorrente](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-pay-as-you-go-transition#recurring-billing-consent) e aprove antes de mudar.
 - Direitos (Software Assurance), cobrança e contratos CSP não são visíveis.
 - Dicas de ESU não calculam elegibilidade. O suporte estendido terminou em julho de 2024 para [SQL Server 2014](https://learn.microsoft.com/lifecycle/products/sql-server-2014) e julho de 2026 para [SQL Server 2016](https://learn.microsoft.com/lifecycle/products/sql-server-2016) (verificado em 2026-12-25). Confira as datas de cobrança separadamente.
 - `LicenseType`, `UsePhysicalCoreLicense.IsApplied`, `enableExtendedSecurityUpdates` e `ConsentToRecurringPAYG.Consented` são configurações livres ([configuração](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration#query-the-sql-server-configuration)), não propriedades tipadas do ARM; o ARG pode omiti-las.
