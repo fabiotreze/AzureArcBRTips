@@ -37,6 +37,7 @@ if ($Worker) {
   $script:retriedPage = $false
   $script:retried500 = $false
   function Search-AzGraph {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mock must accept -First/-Subscription/-SkipToken/-ErrorAction to match real Search-AzGraph call sites, even though this mock body only needs -Query.')]
     param($Query, $First, $Subscription, $SkipToken, $ErrorAction)
     if ($Query -eq 'fail-whitespace') { throw ('Mock error:' + (' ' * 500) + 'details') }
     if ($Query -like 'fail-*') { [Console]::WriteLine("FAILED_PARAMETER_QUERY=$Query"); throw "Mock error: $Query" }
@@ -65,6 +66,7 @@ if ($Worker) {
     }
   }
   function Invoke-AzRestMethod {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mock must accept -Method/-ErrorAction to match real Invoke-AzRestMethod call sites, even though this mock body does not need their values.')]
     param($Method, $Path, $Payload, $ErrorAction)
     if ($Path -like '/providers/Microsoft.ResourceGraph/resources?*') {
       $request = $Payload | ConvertFrom-Json

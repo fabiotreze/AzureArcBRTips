@@ -45,6 +45,7 @@
   ./Test-ArcWorkbookContract.ps1 -WorkbookPath ./workbooks/arc-sql-payg-readiness-workbook.json -Live -ReportPath ./contract-report.md
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'CacheDir is used inside a separate function via implicit script scope, not passed as a formal parameter -- a known PSScriptAnalyzer false positive for this pattern.')]
 param(
   [string[]]$WorkbookPath,
   [string]$HybridComputeVersion = '2026-09-01',

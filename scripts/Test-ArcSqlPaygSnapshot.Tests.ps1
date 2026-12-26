@@ -130,6 +130,7 @@ try {
 
 function Get-AzContext { [pscustomobject]@{ Mock = $true } }
 function Invoke-AzRestMethod {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mock must accept -ErrorAction to match real Invoke-AzRestMethod call sites, even though this mock body does not need its value.')]
   param($Method, $Path, $Payload, $ErrorAction)
   $request = $Payload | ConvertFrom-Json
   if ($Method -ne 'POST' -or $Path -notlike '/providers/Microsoft.ResourceGraph/resources?*' -or

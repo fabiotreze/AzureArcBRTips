@@ -135,6 +135,7 @@ function Test-Visible {
 }
 
 function Expand-Tokens {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'P is used inside the nested MatchEvaluator scriptblock passed to [regex]::Replace, not detected by static analysis of the outer function body.')]
   param([string]$Text, [hashtable]$P)
   [regex]::Replace($Text, '\{([A-Za-z][A-Za-z0-9_]*)\}', { param($m)
     $n = $m.Groups[1].Value
@@ -457,6 +458,7 @@ function Invoke-Tab {
       . $using:querySupportPath
       . ([scriptblock]::Create($using:definitions))
       function Invoke-AzRestMethod {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mock must accept -ErrorAction to match real Invoke-AzRestMethod call sites, even though this mock body does not need its value.')]
         param($Method, $Path, $Payload, $ErrorAction)
         $arguments = @{
           Uri = 'https://management.azure.com' + $Path
@@ -496,6 +498,7 @@ if ($UseAzCli -and -not $DryRun) {
     $t
   }
   function Invoke-AzRestMethod {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Mock must accept -ErrorAction to match real Invoke-AzRestMethod call sites, even though this mock body does not need its value.')]
     param($Method, $Path, $Payload, $ErrorAction)
     $arguments = @{
       Uri = 'https://management.azure.com' + $Path

@@ -2641,7 +2641,9 @@ function Show-WbSummary($M) {
 #endregion
 
 #region ---------- self-test ----------
-function Invoke-WbSelfTest([string]$TplPath) {
+function Invoke-WbSelfTest {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Several mock transport scriptblocks in this function declare -Method/-Uri/-Body to match the real transport signature at the call site, even when a specific mock body only needs one or two of them.')]
+    param([string]$TplPath)
     $fails = New-WbList
     function Check([bool]$Cond, [string]$Name) { if ($Cond) { $script:stPass++ } else { $script:stFails.Add($Name); Write-Host "FAIL $Name" -ForegroundColor Red } }
     $script:stPass = 0; $script:stFails = $fails

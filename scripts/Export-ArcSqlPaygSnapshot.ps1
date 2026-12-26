@@ -39,6 +39,7 @@
   ./Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions <subscription-id>
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Used inside a separate function via implicit script scope, not passed as a formal parameter -- a known PSScriptAnalyzer false positive for this pattern.')]
 param(
   [string]$Label = 'snapshot',
   [string]$OutDir = (Join-Path (Get-Location) 'arc-payg-snapshots'),

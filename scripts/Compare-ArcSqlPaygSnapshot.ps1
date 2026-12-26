@@ -35,6 +35,7 @@
   ./Compare-ArcSqlPaygSnapshot.ps1 -Before b.csv -After a.csv -PlannedHostsCsv planned.csv -OutDir .\out
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Used inside Invoke-CompareMain via implicit script scope, not passed as a formal parameter -- a known PSScriptAnalyzer false positive for this pattern.')]
 param(
   [string]$Before,
   [string]$After,
