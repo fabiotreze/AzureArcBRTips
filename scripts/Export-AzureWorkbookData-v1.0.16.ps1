@@ -431,7 +431,11 @@ $script:ExpectedIdType = @{
 }
 
 #region ---------- generic helpers ----------
-function New-WbList { return , ([System.Collections.Generic.List[object]]::new()) }
+function New-WbList {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns a new in-memory List[object] only -- no external state is changed.')]
+    param()
+    return , ([System.Collections.Generic.List[object]]::new())
+}
 
 function Get-WbSha256Text([string]$Text) {
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
@@ -960,7 +964,9 @@ function Get-WbRetryAfter([string]$Source, $Headers) {
 
 function Get-WbCostScope([string]$Uri) { return (([uri]$Uri).AbsolutePath.ToLowerInvariant() -replace '/providers/microsoft\.costmanagement/query$', '') }
 
-function Update-WbQuota([string]$Source, [string]$Uri, $Headers) {
+function Update-WbQuota {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Updates in-process rate-limit bookkeeping ($script:ArgQuota / $script:CostQuota) only -- no external resource is changed.')]
+    param([string]$Source, [string]$Uri, $Headers)
     $now = Get-WbNow
     if ($Source -eq 'arg') {
         $n = 0
@@ -987,7 +993,10 @@ function Update-WbQuota([string]$Source, [string]$Uri, $Headers) {
     $script:CostQuota[(Get-WbCostScope -Uri $Uri)] = @{ Last = $now; Remaining = $min; ResetUtc = $now.AddSeconds($(if ($null -ne $ra) { $ra } else { $script:RetryPolicy.CostResetSeconds })) }
 }
 
-function Start-WbWait([double]$Seconds, [string]$Kind, [string]$Source) {
+function Start-WbWait {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Internal rate-limit pacing helper around Start-Sleep; not a public tool where skipping the wait under -WhatIf would be meaningful.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Source is consistently passed by all 4 call sites (arg/cost/retry context) but not yet read in the body -- kept on the signature for future diagnostics rather than dropped.')]
+    param([double]$Seconds, [string]$Kind, [string]$Source)
     # Kind 'retry' (after a throttling or transport response) or 'pace' (before a request). Returns the seconds waited.
     $s = [math]::Round([math]::Min([double]$script:RetryPolicy.MaxWaitSeconds, [math]::Max(0.0, $Seconds)), 3)
     if ($s -le 0) { return 0.0 }
@@ -1238,7 +1247,11 @@ function Get-WbCrossScopeHits($Json) {
 #endregion
 
 #region ---------- parameter state ----------
-function New-WbState { return @{ Values = @{}; Rows = @{}; RowsComplete = @{} } }
+function New-WbState {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns a new in-memory hashtable only -- no external state is changed.')]
+    param()
+    return @{ Values = @{}; Rows = @{}; RowsComplete = @{} }
+}
 
 function Copy-WbState($State) {
     $n = New-WbState
@@ -1247,7 +1260,9 @@ function Copy-WbState($State) {
     return $n
 }
 
-function Set-WbValue($State, [string]$Name, $Raw, [string]$Status, [string]$Source) {
+function Set-WbValue {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Writes to an in-memory state hashtable passed in by the caller -- no external resource is changed.')]
+    param($State, [string]$Name, $Raw, [string]$Status, [string]$Source)
     $State.Values[$Name] = @{ Raw = $Raw; Status = $Status; Source = $Source }
 }
 
@@ -1386,7 +1401,9 @@ function Get-WbScopeSubs($Ccr) {
 # The workbook grids end with "| take 1000" (portal display cap). Under -Full that final operator is the
 # only query change: it is dropped so the export is not capped. Any other row operator is kept.
 $script:TemplateRowCap = 1000
-function Remove-WbTemplateRowCap([string]$Query) {
+function Remove-WbTemplateRowCap {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Pure string transform on a query -- returns a new value, changes nothing external.')]
+    param([string]$Query)
     $m = [regex]::Match($Query, '(?s)^(.*\S)\s*\|\s*take\s+' + $script:TemplateRowCap + '\s*$')
     if ($m.Success) { return @{ Query = $m.Groups[1].Value; Removed = $true } }
     return @{ Query = $Query; Removed = $false }
@@ -1610,9 +1627,15 @@ function Invoke-WbRoleNames($Req) {
     return $res
 }
 
-function New-WbResult { return @{ Rows = (New-WbList); State = 'ok'; Reason = $null; Http = 200; Pages = 0; SourceTruncated = $false; Notes = (New-WbList) } }
+function New-WbResult {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns a new in-memory result hashtable only -- no external state is changed.')]
+    param()
+    return @{ Rows = (New-WbList); State = 'ok'; Reason = $null; Http = 200; Pages = 0; SourceTruncated = $false; Notes = (New-WbList) }
+}
 
-function Stop-WbPages($Result, [string]$Reason) {
+function Stop-WbPages {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only sets fields on an in-memory result hashtable passed in by the caller -- no external resource is changed.')]
+    param($Result, [string]$Reason)
     $Result.State = 'partial'; $Result.SourceTruncated = $true; $Result.Reason = $Reason
 }
 
@@ -2119,7 +2142,9 @@ function Write-WbOutput($Entry, $Rows) {
     $Entry.csvNeutralizedCells = $neutralized.n
 }
 
-function New-WbEntry($Unit, [string]$Variant, $Selection) {
+function New-WbEntry {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns a new in-memory ordered hashtable only -- no external state is changed.')]
+    param($Unit, [string]$Variant, $Selection)
     $title = if ($Unit.IsParam) { $Unit.Param.Label } else { $Unit.Node.Title }
     return [ordered]@{ id = $Unit.Id; name = $Unit.Name; kind = $Unit.Kind; title = $title; group = $Unit.Node.Path; variant = $Variant; selection = $Selection
         state = $null; reason = $null; parity = $(if ($Variant) { 'variant' } else { 'template-default' }); evidenceSource = $null; scope = $null; request = $null; requestHash = $null
@@ -2204,7 +2229,9 @@ function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
     finally { $entry.durationMs = [int]$sw.ElapsedMilliseconds; $script:ActiveUnit = $null }
 }
 
-function Set-WbParamFromResult($Model, $State, $Pd, $Out) {
+function Set-WbParamFromResult {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only sets fields on in-memory Model/State objects passed in by the caller -- no external resource is changed.')]
+    param($Model, $State, $Pd, $Out)
     $name = $Pd.Name
     if ($Pd.Class -eq 'scope') { return }
     $e = $Out.Entry
@@ -3581,7 +3608,9 @@ function Get-PxScopeValue($Dict, [string]$Key) {
     return (ConvertTo-WbScalarString -Value $v)
 }
 
-function New-PxScopeTable($Manifest, [string]$Exporter, [string]$Template) {
+function New-PxScopeTable {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds and returns an in-memory table only -- no external state is changed.')]
+    param($Manifest, [string]$Exporter, [string]$Template)
     $scope = $null; $opt = $null
     if (@($Manifest.Keys) -ccontains 'scope') { $scope = $Manifest['scope'] }
     if (@($Manifest.Keys) -ccontains 'options') { $opt = $Manifest['options'] }

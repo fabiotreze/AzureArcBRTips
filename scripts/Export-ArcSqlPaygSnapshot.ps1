@@ -102,6 +102,7 @@ function Get-EditionRank {
 }
 
 function New-HostRecords {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds and returns in-memory pscustomobject records only -- no file, registry, or external resource is changed.')]
   param($Instances, $Machines, $Extensions, $Licenses, [string]$SnapshotLabel, [string]$CapturedAt)
 
   $machineBy = @{}; foreach ($m in $Machines) { $machineBy[[string]$m.HostId] = $m }

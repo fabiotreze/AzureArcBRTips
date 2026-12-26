@@ -10,6 +10,7 @@
 #>
 [CmdletBinding()]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Intentional: -Worker mode replaces Write-Host, Invoke-WebRequest, Invoke-RestMethod, and Start-Sleep with offline mocks so the regression suite never touches the network, sleeps for real, or prints unstructured console output -- that substitution is the whole point of this harness.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The mocked Start-Sleep just logs a WAIT_SECONDS marker instead of sleeping for real; the New-Parameter/New-Query/New-ArmQuery test-fixture builders below return in-memory objects only.')]
 param(
   [switch]$Worker,
   [string]$Case,

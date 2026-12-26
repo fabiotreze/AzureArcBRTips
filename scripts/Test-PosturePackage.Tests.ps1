@@ -53,7 +53,9 @@ function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
     if ($item['type'] -eq 12) { Get-WorkbookQuerySignatures -Items $c['items'] -Parent $name }
   }
 }
-function New-WorkbookQuerySignature([string]$Name, $Content, $Item) {
+function New-WorkbookQuerySignature {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Pure text transform that returns a masked signature string -- changes nothing external.')]
+  param([string]$Name, $Content, $Item)
   # Mask localized quoted text and comments, but leave verbatim strings (e.g. regexes) intact.
   $quoted = @'
 @(?:'(?:''|[^'])*'|"(?:""|[^"])*")|'(?:''|\\.|[^'\\])*'|"(?:""|\\.|[^"\\])*"|//[^\r\n]*
