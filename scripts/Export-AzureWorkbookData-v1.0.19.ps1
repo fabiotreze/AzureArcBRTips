@@ -326,8 +326,8 @@ $script:MaxRequestsBound = $PSBoundParameters.ContainsKey('MaxRequests')
 
 # Reviewed compact templates (file name -> approved SHA-256), including prior releases for ZIP compatibility.
 $script:ReviewedTemplates = @{
-    'azure-security-posture-and-exposure-workbook-v1.0.19-compact-en-us.json' = @('7250b5ea2b440d90c7cd3cd443d37697ec297af9c11ee269537240b130189dce')
-    'azure-security-posture-and-exposure-workbook-v1.0.19-compact-pt-br.json' = @('3cb831d09fb8a9c8613d024a0aa29d64c291e08c20bcf435626464a7f7dcace7')
+    'azure-security-posture-and-exposure-workbook-v1.0.19-compact-en-us.json' = @('c165a026f82a8c30282bc171366de6e00c415a8416ebab435885c5b5c522acfb')
+    'azure-security-posture-and-exposure-workbook-v1.0.19-compact-pt-br.json' = @('1e0972b9bb86d01154a62dd9a860aad550ab1c70b09011683258487e22427027')
     'azure-security-posture-and-exposure-workbook-v1.0.18-compact-en-us.json' = @('022e3006f75f58feab400d2d46f76da209d9bd2202a9152495d17e03e5946a34')
     'azure-security-posture-and-exposure-workbook-v1.0.18-compact-pt-br.json' = @('77722b807dba82113a082a794f64cc52efb2751cc14afd8651e70f6012718fcb')
     'azure-security-posture-and-exposure-workbook-v1.0.17-compact-en-us.json' = @('09043dfebeed0127760feccb2574e745998d8ef40d542e687387553eaac75e3b')
