@@ -6,6 +6,8 @@
 .EXAMPLE
   pwsh -NoProfile -File .\scripts\Test-ArcSqlPaygSnapshot.Tests.ps1
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console test runner and mocked cmdlets: Write-Host is used deliberately for status output, never for a function''s return value.')]
+param()
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Export-ArcSqlPaygSnapshot.ps1')
 . (Join-Path $PSScriptRoot 'Compare-ArcSqlPaygSnapshot.ps1')

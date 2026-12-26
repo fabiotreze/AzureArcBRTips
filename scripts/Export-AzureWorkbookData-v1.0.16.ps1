@@ -286,6 +286,7 @@
     Same, with an explicit new output name in the private folder.
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for colored status/progress/pass-fail output to the operator running the export, never for a function''s return value.')]
 param(
     [switch]$Execute,
     [switch]$SelfTest,

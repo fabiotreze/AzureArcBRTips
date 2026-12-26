@@ -52,6 +52,7 @@
   ./Test-ArcWorkbookQueries.ps1 -WorkbookPath ./arc-sql-payg-readiness-workbook.json -Subscriptions <subscription-id> -UseAzCli
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for status/progress output to the operator, never for a function''s return value.')]
 param(
   [Parameter(Mandatory)][string]$WorkbookPath,
   [string[]]$Subscriptions,

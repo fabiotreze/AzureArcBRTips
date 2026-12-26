@@ -6,6 +6,8 @@
 .EXAMPLE
   pwsh -NoProfile -File .\scripts\Test-ArcWorkbookContract.Tests.ps1
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console test runner: Write-Host is used deliberately for [OK]/[FAIL] status lines, never for a function''s return value.')]
+param()
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Test-ArcWorkbookContract.ps1')
 

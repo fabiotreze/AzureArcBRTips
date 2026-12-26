@@ -23,6 +23,7 @@
   https://github.com/fabiotreze/AzureArcBRTips/blob/main/SECURITY.md
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for status/progress output to the operator, never for a function''s return value.')]
 param(
   [string]$WorkbookPath = (Join-Path $PSScriptRoot '..\workbooks\arc-agent-support-workbook.json'),
   [string]$Subscription

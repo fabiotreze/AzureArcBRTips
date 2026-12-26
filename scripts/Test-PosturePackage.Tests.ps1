@@ -13,6 +13,8 @@
 .EXAMPLE
   pwsh -NoProfile -File .\scripts\Test-PosturePackage.Tests.ps1
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Console test runner: Write-Host is used deliberately for PASS/FAIL status lines, never for a function''s return value.')]
+param()
 $ErrorActionPreference = 'Stop'
 
 $script:pass = 0; $script:fail = 0

@@ -46,6 +46,7 @@
 #>
 [CmdletBinding()]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'CacheDir is used inside a separate function via implicit script scope, not passed as a formal parameter -- a known PSScriptAnalyzer false positive for this pattern.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive CLI tool: Write-Host is used deliberately for status/progress output to the operator, never for a function''s return value.')]
 param(
   [string[]]$WorkbookPath,
   [string]$HybridComputeVersion = '2026-09-01',
