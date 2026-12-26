@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Query validation harness for Azure Workbooks (.workbook JSON) that use Azure Resource Graph (ARG) and ARM (queryType 12).
 

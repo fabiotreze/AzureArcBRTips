@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
   Offline regression tests with mocked Azure commands; no Azure connection or Pester required.
@@ -9,6 +9,7 @@
   pwsh -NoProfile -File .\scripts\Test-ArcWorkbookQueries.Tests.ps1
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Intentional: -Worker mode replaces Write-Host, Invoke-WebRequest, Invoke-RestMethod, and Start-Sleep with offline mocks so the regression suite never touches the network, sleeps for real, or prints unstructured console output -- that substitution is the whole point of this harness.')]
 param(
   [switch]$Worker,
   [string]$Case,
