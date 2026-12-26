@@ -1,5 +1,10 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
+## 1.3.7 — 2026-12-26
+
+- **Docs only, no query change.** New "Known limits" note and `REFERENCES.md` row: the FCI host/node join compares the cluster-reported host name against the Arc machine's Azure *resource* name, not its live OS hostname. [The two are independent and the resource name doesn't update automatically](https://learn.microsoft.com/azure/azure-arc/servers/azcmagent-connect) after onboarding with a custom `--resource-name` or after renaming the OS without reconnecting the agent — a healthy, connected node can still show as "not matched" solely because of this naming gap.
+- **Português:** **Somente documentação, sem mudança de consulta.** Nova nota de "Limites conhecidos" e linha em `REFERENCES.md`: a junção de host/nó do FCI compara o nome de host informado pelo cluster com o nome do *recurso* do Azure da máquina Arc, não com o hostname real do SO. [Os dois são independentes e o nome do recurso não se atualiza sozinho](https://learn.microsoft.com/azure/azure-arc/servers/azcmagent-connect) após onboarding com `--resource-name` personalizado ou após renomear o SO sem reconectar o agente — um nó saudável e conectado ainda pode aparecer como "sem correspondência" só por causa dessa diferença de nome.
+
 ## 1.3.6 — 2026-12-25
 
 - A reported SQL extension provisioning failure remains a source failure when the status message is absent.
