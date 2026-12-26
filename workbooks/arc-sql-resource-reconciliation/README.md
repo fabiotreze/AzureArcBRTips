@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md). Findings are candidates for investigation: confirm relationships with direct resource provider reads before concluding. Keep environment data, exports and diagnostics private.
 
-**Current version: 1.3.6** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
+**Current version: 1.3.7** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -149,6 +149,7 @@ Verified on 2026-11-06 or 2026-11-13 unless stated:
 
 - **ARG is eventually consistent.** A 404 is inconclusive until ID, API version, access and scope are checked; a move between resource groups or subscriptions looks like an absence.
 - **FCI.** Host/node comparisons use the same subscription and resource group; domain suffixes are ignored. `alwaysOnRole` takes precedence. Array-based fallback and collection timing can still cause transient gaps.
+- **FCI host name vs. Arc resource name.** The host/node join uses the Arc machine's Azure *resource* name, not its OS hostname — [independent and not auto-updated](https://learn.microsoft.com/azure/azure-arc/servers/azcmagent-connect) after a custom `--resource-name` or an OS rename. A healthy node can still show as "not matched".
 - **AGs.** `availabilityGroupId` is correlated within each subscription; this does not show that all replicas were found.
 - **Licenses.** Missing metadata is a review signal; provisioning state is not used because the license API specs lack it (verified 2026-11-10). Entitlement and billing are not inferred: see the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
 - **Rows.** Grids request up to 10,000 rows; ARG returns at most [1,000 per request](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data). Portal paging is not verified. Empty means no visible matching exceptions, not a healthy estate.
