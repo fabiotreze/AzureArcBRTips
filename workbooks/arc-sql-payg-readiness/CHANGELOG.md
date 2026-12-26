@@ -1,5 +1,10 @@
 # Changelog — Azure Arc SQL Server PAYG Readiness
 
+## 2.11.2 — 2026-12-26
+
+- Strengthened the "What it answers" and Limits independence wording for *Script would select (ARG)*: explicitly states this workbook does not execute, call, or depend on the official `manage-payg-transition.ps1` script, and that the panel is this workbook's own, independent, cross-reference-only approximation that can diverge from it. Text only; no query or column changed.
+- **Português:** reforçado o texto de independência em "O que ele responde" e em Limites para *Script selecionaria (ARG)*: declara explicitamente que este workbook não executa, não chama e não depende do script oficial `manage-payg-transition.ps1`, e que o painel é uma aproximação própria, independente e só para referência cruzada, que pode divergir dele. Somente texto; nenhuma consulta ou coluna mudou.
+
 ## 2.11.1 — 2026-12-25
 
 - Final offline review: charts count distinct hosts without estimates; ESU edition exclusions are consistent in sibling queries and snapshots. The Standard core estimate uses qualifying editions and active-instance versions, including in snapshots. pCore matches plan candidates at the actual tenant/subscription/resource-group scope. Planned-host comparison no longer marks Paid pCore as PAYG or silently chooses a duplicate name. Unmapped versions are not treated as within the support window; the guide and workbook identify Linux extension evidence as preview.
