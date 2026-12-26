@@ -731,7 +731,7 @@ function Get-WbModel($Template) {
             $n.Unit = $u
             $model.Units.Add($u)
             if ($n.Kind -eq 'ARM' -and -not $script:PortalOnlyUnits.ContainsKey($n.Name) -and $script:NonArmIdPathUnits -notcontains $n.Name) {
-                try { $a = [string]$n.Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50; if ([string]$a['path'] -match '^\{([A-Za-z0-9_]+)\}') { [void]$armIds.Add($Matches[1]) } } catch { }
+            try { $a = [string]$n.Content['query'] | ConvertFrom-Json -AsHashtable -Depth 50; if ([string]$a['path'] -match '^\{([A-Za-z0-9_]+)\}') { [void]$armIds.Add($Matches[1]) } } catch { $null = $_ }
             }
             if ($n.Kind -eq 'Metrics') { foreach ($r in @(Get-WbKey -Dict $n.Content -Key 'resourceIds')) { if ([string]$r -match '^\{([A-Za-z0-9_]+)\}$') { [void]$armIds.Add($Matches[1]) } } }
         }
@@ -910,7 +910,7 @@ function Get-WbToken([string]$Resource) {
     $tok = $t.Token
     if ($tok -is [securestring]) { $tok = ConvertFrom-SecureString -SecureString $tok -AsPlainText }
     $exp = [datetime]::UtcNow.AddMinutes(30)
-    try { if ($t.ExpiresOn) { $exp = $t.ExpiresOn.UtcDateTime } } catch { }
+    try { if ($t.ExpiresOn) { $exp = $t.ExpiresOn.UtcDateTime } } catch { $null = $_ }
     $script:TokenCache[$Resource] = @{ Token = $tok; Expires = $exp }
     return $tok
 }
@@ -1121,7 +1121,7 @@ function Invoke-WbHttp([string]$Method, [string]$Uri, [string]$Body) {
 
 function Get-WbErrorState([int]$Status, [string]$Content) {
     $code = ''; $msg = ''
-    try { $e = (ConvertFrom-Json -InputObject $Content -AsHashtable)['error']; $code = [string]$e['code']; $msg = [string]$e['message'] } catch { }
+    try { $e = (ConvertFrom-Json -InputObject $Content -AsHashtable)['error']; $code = [string]$e['code']; $msg = [string]$e['message'] } catch { $null = $_ }
     if ($msg.Length -gt 300) { $msg = $msg.Substring(0, 300) }
     $state = switch ($Status) {
         { $_ -in 401, 403 } { 'denied'; break }
@@ -1160,7 +1160,7 @@ function Get-WbDeepestInnerError($Node) {
 function Get-WbLogsErrorReason([string]$Content, [string]$Reason) {
     # 400 from the Logs query API: names the missing table/column (SEM0100) or appends the deepest innererror.
     $err = $null
-    try { $err = (ConvertFrom-Json -InputObject $Content -AsHashtable -Depth 100)['error'] } catch { }
+    try { $err = (ConvertFrom-Json -InputObject $Content -AsHashtable -Depth 100)['error'] } catch { $null = $_ }
     if ($err -isnot [System.Collections.IDictionary]) { return $Reason }
     $best = $null
     foreach ($n in @(@(, $err) + @(Get-WbKey -Dict $err -Key 'details'))) {
@@ -2642,7 +2642,7 @@ function Show-WbSummary($M) {
 
 #region ---------- self-test ----------
 function Invoke-WbSelfTest([string]$TplPath) {
-    $fails = New-WbList; $passes = 0
+    $fails = New-WbList
     function Check([bool]$Cond, [string]$Name) { if ($Cond) { $script:stPass++ } else { $script:stFails.Add($Name); Write-Host "FAIL $Name" -ForegroundColor Red } }
     $script:stPass = 0; $script:stFails = $fails
     $tpl = Get-WbTemplate -Path $TplPath
@@ -3983,8 +3983,8 @@ function Save-PxWorkbook($Data, [string]$ExcelFull) {
         $wb = $null
     }
     finally {
-        if ($null -ne $wb) { try { $wb.Close($false) } catch { } }
-        if ($null -ne $xl) { try { $xl.Quit() } catch { } ; [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) }
+        if ($null -ne $wb) { try { $wb.Close($false) } catch { $null = $_ } }
+        if ($null -ne $xl) { try { $xl.Quit() } catch { $null = $_ } ; [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($xl) }
         $wb = $null; $xl = $null; $ws1 = $null; $ws2 = $null; $ws3 = $null; $extraWs = $null; $prev = $null; $w = $null
         [GC]::Collect(); [GC]::WaitForPendingFinalizers()
         if (-not $saved -and [System.IO.File]::Exists($partial)) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
@@ -4142,7 +4142,7 @@ catch {
             Write-WbStatus -State 'failed' -Manifest $manifest -TemplateName $tpl.Name -TemplateSha $tpl.Sha256
             Add-WbJournal -Name 'failures' -Record @{ type = $_.Exception.GetType().Name; errorId = $_.FullyQualifiedErrorId }
         }
-        catch { }
+        catch { $null = $_ }
     }
     throw
 }

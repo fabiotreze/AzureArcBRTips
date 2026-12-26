@@ -140,7 +140,7 @@ function Get-SpecSet {
       if ([int]$_.Exception.Response.StatusCode -eq 404) { continue }
       throw
     }
-    $files = [Collections.Hashtable]::new()
+    $files = @{}
     foreach ($entry in @($listing | Where-Object { $_.type -eq 'file' -and $_.name -like '*.json' })) {
       $files[$entry.name] = Get-HttpText -Url $entry.download_url | ConvertFrom-Json -AsHashtable -Depth 100
     }
@@ -172,6 +172,7 @@ function Resolve-SpecRef {
 }
 
 function Expand-Schema {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '', Justification = 'Props must stay case-sensitive (not the @{} literal default) so a schema property like "status" and a query path like "Status" are distinct keys -- Find-SchemaPath relies on this to report CaseOnly instead of a false Found; verified by the case-mismatch regression tests in Test-ArcWorkbookContract.Tests.ps1.')]
   param($Schema, [string]$File, $Spec, [int]$Depth = 0)
   $out = [pscustomobject]@{ Props = [Collections.Hashtable]::new(); Free = $false; Unknown = $false; Schema = $Schema; File = $File }
   if ($Depth -gt 14 -or $null -eq $Schema) { $out.Unknown = $true; return $out }
@@ -332,6 +333,7 @@ function Get-ChangeMapKeyLiterals {
 }
 
 function Get-QueryEnumChecks {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '', Justification = 'Must stay case-sensitive (not the @{} literal default) so properties.Status and properties.status are tracked as distinct keys -- detecting that exact case mismatch is this function''s purpose; verified by the case-mismatch regression tests in Test-ArcWorkbookContract.Tests.ps1.')]
   # Heuristic: literals compared directly with a property (or with an alias assigned from it).
   param([string]$Query)
   $Query = Expand-QueryPropertyAliases -Query $Query
