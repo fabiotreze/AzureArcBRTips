@@ -524,17 +524,17 @@ function Split-WbJsonPath([string]$Path) {
     return , $steps
 }
 
-function Get-WbChildren($Node) {
+function Get-WbChild($Node) {
     $out = New-WbList
     if ($Node -is [System.Collections.IDictionary]) { foreach ($v in $Node.Values) { $out.Add($v) } }
     elseif ($Node -is [System.Collections.IList] -and $Node -isnot [string]) { foreach ($v in $Node) { $out.Add($v) } }
     return , $out
 }
 
-function Add-WbDescendants($Node, $Acc) {
+function Add-WbDescendant($Node, $Acc) {
     $Acc.Add($Node)
-    foreach ($c in (Get-WbChildren -Node $Node)) {
-        if ($c -is [System.Collections.IDictionary] -or ($c -is [System.Collections.IList] -and $c -isnot [string])) { Add-WbDescendants -Node $c -Acc $Acc }
+    foreach ($c in (Get-WbChild -Node $Node)) {
+        if ($c -is [System.Collections.IDictionary] -or ($c -is [System.Collections.IList] -and $c -isnot [string])) { Add-WbDescendant -Node $c -Acc $Acc }
     }
 }
 
@@ -547,11 +547,11 @@ function Invoke-WbJsonPath($Root, [string]$Path) {
         foreach ($n in $nodes) {
             switch ($s.T) {
                 'name' { if ($n -is [System.Collections.IDictionary] -and $n.Contains($s.V)) { $next.Add($n[$s.V]) } }
-                'wild' { foreach ($c in (Get-WbChildren -Node $n)) { $next.Add($c) } }
+                'wild' { foreach ($c in (Get-WbChild -Node $n)) { $next.Add($c) } }
                 'index' { if ($n -is [System.Collections.IList] -and $n -isnot [string] -and $s.V -lt $n.Count) { $next.Add($n[$s.V]) } }
-                'desc' { Add-WbDescendants -Node $n -Acc $next }
+                'desc' { Add-WbDescendant -Node $n -Acc $next }
                 'has' {
-                    foreach ($c in (Get-WbChildren -Node $n)) {
+                    foreach ($c in (Get-WbChild -Node $n)) {
                         if ($c -is [System.Collections.IDictionary] -and $c.Contains($s.V) -and $null -ne $c[$s.V]) { $next.Add($c) }
                     }
                 }
@@ -602,7 +602,7 @@ function Get-WbTemplate([string]$Path) {
     return @{ Path = $full; Name = $name; Sha256 = $sha; Reviewed = $anyReviewed; Json = $json; Identity = $identity }
 }
 
-function Get-WbTokenNames([string]$Text, $Known) {
+function Get-WbTokenName([string]$Text, $Known) {
     $found = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $formatted = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     if ([string]::IsNullOrEmpty($Text)) { return @{ Names = @(); Formatted = @() } }
@@ -627,7 +627,7 @@ function Add-WbExport($Model, [string]$Param, [string]$Source, [string]$Field, $
     $Model.Exports[$Param] = @{ Name = $Param; Source = $Source; Sources = $src; Conflicts = (New-WbList); Field = $Field; Default = $Default; Class = 'export' }
 }
 
-function Add-WbNodes {
+function Add-WbNode {
     param($Items, $Conds, [string[]]$Path, [bool]$Explicit, $Model)
     foreach ($it in $Items) {
         $Model.Seq++
@@ -682,7 +682,7 @@ function Add-WbNodes {
         $Model.Nodes.Add($node)
         if ($type -eq 12) {
             $isExplicit = $Explicit -or ([string](Get-WbKey -Dict $content -Key 'loadType') -eq 'explicit')
-            Add-WbNodes -Items @(Get-WbKey -Dict $content -Key 'items') -Conds $all -Path (@($Path) + $name) -Explicit $isExplicit -Model $Model
+            Add-WbNode -Items @(Get-WbKey -Dict $content -Key 'items') -Conds $all -Path (@($Path) + $name) -Explicit $isExplicit -Model $Model
         }
     }
 }
@@ -694,7 +694,7 @@ function Get-WbUnitText($Node) {
 
 function Get-WbModel($Template) {
     $model = @{ Seq = 0; Nodes = (New-WbList); Params = [ordered]@{}; Exports = [ordered]@{}; Units = (New-WbList); Known = $null; SelectionDriven = $null; ArmIdParams = $null; Counts = [ordered]@{} }
-    Add-WbNodes -Items @($Template.Json['items']) -Conds @() -Path @() -Explicit $false -Model $model
+    Add-WbNode -Items @($Template.Json['items']) -Conds @() -Path @() -Explicit $false -Model $model
     $known = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($k in $model.Params.Keys) { [void]$known.Add($k) }
     foreach ($k in $model.Exports.Keys) { [void]$known.Add($k) }
@@ -711,7 +711,7 @@ function Get-WbModel($Template) {
         elseif ($pd.Type -eq 4) { 'timerange' }
         elseif ($pd.Type -eq 2) { 'dropdown' }
         else { 'text' }
-        $pd.QueryTokens = if ($pd.HasQuery) { (Get-WbTokenNames -Text ([string]$def['query']) -Known $known).Names } else { @() }
+        $pd.QueryTokens = if ($pd.HasQuery) { (Get-WbTokenName -Text ([string]$def['query']) -Known $known).Names } else { @() }
     }
     # selection-driven closure (exports, selection params and derived params depending on them)
     $sel = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -731,7 +731,7 @@ function Get-WbModel($Template) {
     foreach ($n in $model.Nodes) {
         if ($n.Kind -in @('ARG', 'Logs', 'ARM', 'Metrics', 'Merge', 'Unsupported')) {
             $id++
-            $tok = Get-WbTokenNames -Text (Get-WbUnitText -Node $n) -Known $known
+            $tok = Get-WbTokenName -Text (Get-WbUnitText -Node $n) -Known $known
             $u = @{ Id = ('U{0:D3}' -f $id); Node = $n; Kind = $n.Kind; Name = $n.Name; Tokens = $tok.Names; Formatted = $tok.Formatted; IsParam = $false; Param = $null }
             $n.Unit = $u
             $model.Units.Add($u)
@@ -744,7 +744,7 @@ function Get-WbModel($Template) {
             foreach ($pd in $n.Params) {
                 if ($pd.HasQuery) {
                     $id++
-                    $tok = Get-WbTokenNames -Text ([string]$pd.Def['query']) -Known $known
+                    $tok = Get-WbTokenName -Text ([string]$pd.Def['query']) -Known $known
                     $u = @{ Id = ('U{0:D3}' -f $id); Node = $n; Kind = 'ParamQuery'; Name = $pd.Name; Tokens = $tok.Names; Formatted = $tok.Formatted; IsParam = $true; Param = $pd }
                     $pd.Unit = $u
                     $model.Units.Add($u)
@@ -823,7 +823,7 @@ function Test-WbSelectionValue($Model, [string]$Name, $Value) {
     return $null
 }
 
-function Get-WbJsonDataValues($Pd) {
+function Get-WbJsonDataValue($Pd) {
     $jd = Get-WbKey -Dict $Pd.Def -Key 'jsonData'
     if (-not $jd) { return @() }
     try { return @((ConvertFrom-Json -InputObject ([string]$jd) -AsHashtable) | ForEach-Object { [string]$_['value'] }) } catch { return @() }
@@ -839,10 +839,10 @@ function Test-WbOverride($Model, [string]$Name, $Value) {
         'derived' { return "'$Name' is computed by a template query and cannot be overridden" }
         'all' { return "'$Name' defaults to all values in scope and cannot be narrowed here" }
         'evidence-source' {
-            if ($Value -isnot [string] -or (Get-WbJsonDataValues -Pd $pd) -cnotcontains $Value) { return "$Name must be one of: $((Get-WbJsonDataValues -Pd $pd) -join ', ')" }
+            if ($Value -isnot [string] -or (Get-WbJsonDataValue -Pd $pd) -cnotcontains $Value) { return "$Name must be one of: $((Get-WbJsonDataValue -Pd $pd) -join ', ')" }
             return $null
         }
-        'dropdown' { $ok = Get-WbJsonDataValues -Pd $pd; if ($ok -notcontains [string]$Value) { return "'$Value' is not an allowed value for $Name ($($ok -join ', '))" }; return $null }
+        'dropdown' { $ok = Get-WbJsonDataValue -Pd $pd; if ($ok -notcontains [string]$Value) { return "'$Value' is not an allowed value for $Name ($($ok -join ', '))" }; return $null }
         'timerange' {
             $allowed = @(Get-WbKey -Dict (Get-WbKey -Dict $pd.Def -Key 'typeSettings') -Key 'selectableValues' | ForEach-Object { [long]$_['durationMs'] })
             if ($allowed -notcontains [long]$Value) { return "$Name must be one of (ms): $($allowed -join ', ')" }
@@ -932,7 +932,7 @@ function Get-WbHeader($Headers, [string]$Name) {
     return $null
 }
 
-function ConvertTo-WbSeconds([string]$Value) {
+function ConvertTo-WbSecond([string]$Value) {
     # Seconds (Retry-After, Cost Management *-retry-after) or hh:mm:ss (Resource Graph x-ms-user-quota-resets-after).
     if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
     $v = $Value.Trim(); $d = 0.0
@@ -951,12 +951,12 @@ function Get-WbThrottleSource([string]$Target) {
 function Get-WbRetryAfter([string]$Source, $Headers) {
     # Largest wait the service asked for (seconds), or $null when no applicable header is present.
     $vals = New-WbList
-    $ra = ConvertTo-WbSeconds -Value (Get-WbHeader -Headers $Headers -Name 'Retry-After'); if ($null -ne $ra) { $vals.Add($ra) }
+    $ra = ConvertTo-WbSecond -Value (Get-WbHeader -Headers $Headers -Name 'Retry-After'); if ($null -ne $ra) { $vals.Add($ra) }
     if ($null -ne $Headers) {
         foreach ($k in @($Headers.Keys)) {
             $name = ([string]$k).ToLowerInvariant()
             $hit = ($Source -eq 'cost' -and $name -match '^x-ms-ratelimit-microsoft\.(costmanagement|consumption)-(.+-)?retry-after$') -or ($Source -eq 'arg' -and $name -eq 'x-ms-user-quota-resets-after')
-            if ($hit) { $s = ConvertTo-WbSeconds -Value (Get-WbHeader -Headers $Headers -Name $name); if ($null -ne $s) { $vals.Add($s) } }
+            if ($hit) { $s = ConvertTo-WbSecond -Value (Get-WbHeader -Headers $Headers -Name $name); if ($null -ne $s) { $vals.Add($s) } }
         }
     }
     if ($vals.Count -eq 0) { return $null }
@@ -973,7 +973,7 @@ function Update-WbQuota {
         $n = 0
         $left = Get-WbHeader -Headers $Headers -Name 'x-ms-user-quota-remaining'
         if ($null -ne $left -and [int]::TryParse($left, [ref]$n)) {
-            $reset = ConvertTo-WbSeconds -Value (Get-WbHeader -Headers $Headers -Name 'x-ms-user-quota-resets-after')
+            $reset = ConvertTo-WbSecond -Value (Get-WbHeader -Headers $Headers -Name 'x-ms-user-quota-resets-after')
             $script:ArgQuota = @{ Remaining = $n; ResetUtc = $now.AddSeconds($(if ($null -ne $reset) { $reset } else { 5 })) }
         }
         return
@@ -1191,7 +1191,7 @@ function Get-WbLogsErrorReason([string]$Content, [string]$Reason) {
     return $Reason + ' | ' + (Protect-WbServiceText -Text ($best.Code + ' ' + $best.Message) -Max 300)
 }
 
-function Get-WbLogsMissingTables($Err) {
+function Get-WbLogMissingTable($Err) {
     # Table names when EVERY details[*] deepest innererror is a resolution warning for a table ('table expression' from
     # union isfuzzy, or 'table or column expression' from the operator that reads it); otherwise $null.
     $details = @(Get-WbKey -Dict $Err -Key 'details' | Where-Object { $null -ne $_ })
@@ -1226,7 +1226,7 @@ function Test-WbMissingTablesOnly($Entry) {
     return (@(@($Entry.notes) | Where-Object { [string]$_ -like 'incomplete query parameter*' }).Count -eq 0)
 }
 
-function Get-WbCrossScopeHits($Json) {
+function Get-WbCrossScopeHit($Json) {
     # Logs grid queries (type 3, queryType 0) of a template that match the cross-scope guard, as 'item: match'.
     $hits = New-WbList
     $stack = [System.Collections.Generic.Stack[object]]::new(); $stack.Push($Json)
@@ -1319,7 +1319,7 @@ function Resolve-WbUnit($Model, $State, $Unit) {
         if ($branches.Count -ne 1 -or $branches[0]['comparison'] -ne 'isEqualTo' -or
             $Unit.Kind -ne 'ARG' -or $scope.Count -ne 1 -or $scope[0] -ne '{Subscription}' -or
             $Unit.Tokens -contains $script:EvidenceParam -or $Unit.Formatted -contains $script:EvidenceParam -or
-            -not $pd -or (Get-WbJsonDataValues -Pd $pd) -cnotcontains $source) {
+            -not $pd -or (Get-WbJsonDataValue -Pd $pd) -cnotcontains $source) {
             $r.State = 'blocked-unsupported'; $r.Reason = 'unsupported evidence-source branch definition'; return $r
         }
         $r.EvidenceSource = $source
@@ -1392,7 +1392,7 @@ function Expand-WbText([string]$Text, $Values) {
 #endregion
 
 #region ---------- request builders and executors ----------
-function Get-WbScopeSubs($Ccr) {
+function Get-WbScopeSub($Ccr) {
     $c = @($Ccr | ForEach-Object { [string]$_ })
     if ($c -contains '{Subscription}') { return @{ Subs = $script:Cfg.SubList; Note = $null } }
     if ($c -contains 'value::all') { return @{ Subs = $script:Cfg.SubList; Note = 'template scope is all visible subscriptions; ran against the explicit allowlist only (scoped variant, not portal parity)' } }
@@ -1416,7 +1416,7 @@ function Build-WbRequest($Model, $Unit, $Resolved) {
         { $_ -in 'ARG', 'ParamQuery' } {
             if ($Unit.Kind -eq 'ParamQuery' -and $script:RoleDefUnits.ContainsKey($Unit.Name) -and [int](Get-WbKey -Dict $content -Key 'queryType') -eq 12) { return (Build-WbRoleNameRequest -Content $content -Resolved $Resolved -Mode $script:RoleDefUnits[$Unit.Name] -PrefixParam ([string]$script:RoleTablePrefix[$Unit.Name])) }
             if ($Unit.Kind -eq 'ParamQuery' -and [int](Get-WbKey -Dict $content -Key 'queryType') -ne 1) { return @{ Error = 'blocked-unsupported'; Reason = 'parameter query type not supported' } }
-            $sc = Get-WbScopeSubs -Ccr (Get-WbKey -Dict $content -Key 'crossComponentResources')
+            $sc = Get-WbScopeSub -Ccr (Get-WbKey -Dict $content -Key 'crossComponentResources')
             if (-not $sc) { return @{ Error = 'blocked-unsupported-scope'; Reason = 'crossComponentResources not {Subscription}/value::all' } }
             $q = Expand-WbText -Text ([string]$content['query']) -Values $Resolved.Values
             $capRemoved = $false
@@ -1544,7 +1544,7 @@ function Build-WbRoleNameRequest($Content, $Resolved, [string]$Mode = 'names', [
 }
 
 # Same rule as the template's PermDados query: [write/delete, other actions, read] over every DataActions block.
-function Get-WbDataActionCounts($Actions) {
+function Get-WbDataActionCount($Actions) {
     $w = 0; $a = 0; $r = 0
     foreach ($x in @($Actions)) {
         $d = ([string]$x).ToLowerInvariant(); if (-not $d) { continue }
@@ -1561,7 +1561,7 @@ function Invoke-WbMerge($Req) {
     $sides = @{}
     foreach ($k in 'Left', 'Right') {
         $q = $Req[$k].Req
-        $r = switch ($q.Type) { 'RoleNames' { Invoke-WbRoleNames -Req $q } 'ARG' { Invoke-WbArg -Req $q } 'ARM' { Invoke-WbArm -Req $q } default { $x = New-WbResult; $x.State = 'blocked-unsupported'; $x.Reason = "merge source type $($q.Type)"; $x } }
+        $r = switch ($q.Type) { 'RoleNames' { Invoke-WbRoleName -Req $q } 'ARG' { Invoke-WbArg -Req $q } 'ARM' { Invoke-WbArm -Req $q } default { $x = New-WbResult; $x.State = 'blocked-unsupported'; $x.Reason = "merge source type $($q.Type)"; $x } }
         $res.Pages += $r.Pages; foreach ($n in $r.Notes) { $res.Notes.Add("$($Req[$k].Unit.Name): $n") }
         if ($r.State -notin @('ok', 'partial', 'empty')) { $res.State = $r.State; $res.Reason = "merge source $($Req[$k].Unit.Name): $($r.Reason)"; $res.Http = $r.Http; return $res }
         if ($r.State -eq 'partial' -or $r.SourceTruncated) { $res.SourceTruncated = $true; $res.Notes.Add("merge source $($Req[$k].Unit.Name) incomplete") }
@@ -1590,7 +1590,7 @@ function ConvertTo-WbRoleNameText([string]$Name) {
     return ([regex]::Replace($Name, '[\x00-\x1f]', ' ')).Replace('\', '/').Replace("'", [string][char]0x2019).Replace('"', [string][char]0x201D)
 }
 
-function Invoke-WbRoleNames($Req) {
+function Invoke-WbRoleName($Req) {
     $res = New-WbResult
     $want = [System.Collections.Generic.HashSet[string]]::new([string[]]@($Req.Guids), [StringComparer]::OrdinalIgnoreCase)
     $names = @{}; $perm = @{}; $failed = New-WbList; $okSubs = 0; $firstFail = $null
@@ -1606,7 +1606,7 @@ function Invoke-WbRoleNames($Req) {
         foreach ($row in $r.Rows) {
             $g = ([string]$row['g']).ToLowerInvariant(); $n = ConvertTo-WbRoleNameText -Name ([string]$row['n'])
             if (-not $want.Contains($g) -or [string]::IsNullOrWhiteSpace($n)) { continue }
-            if (-not $perm.ContainsKey($g)) { $perm[$g] = Get-WbDataActionCounts -Actions @($row['d']) }
+            if (-not $perm.ContainsKey($g)) { $perm[$g] = Get-WbDataActionCount -Actions @($row['d']) }
             if (-not $names.ContainsKey($g)) { $names[$g] = [System.Collections.Generic.List[string]]::new() }
             if (-not $names[$g].Contains($n) -and $names[$g].Count -lt 3) { $names[$g].Add($n) }
         }
@@ -1634,7 +1634,7 @@ function New-WbResult {
     return @{ Rows = (New-WbList); State = 'ok'; Reason = $null; Http = 200; Pages = 0; SourceTruncated = $false; Notes = (New-WbList) }
 }
 
-function Stop-WbPages {
+function Stop-WbPage {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only sets fields on an in-memory result hashtable passed in by the caller -- no external resource is changed.')]
     param($Result, [string]$Reason)
     $Result.State = 'partial'; $Result.SourceTruncated = $true; $Result.Reason = $Reason
@@ -1664,7 +1664,7 @@ function Invoke-WbArg($Req) {
         catch [System.Management.Automation.PipelineStoppedException] { throw }
         catch {
             if (-not $script:Cfg.Full -or -not $res.Pages) { throw }
-            Stop-WbPages -Result $res -Reason 'later ARG page could not be requested (budget, policy, or client failure)'
+            Stop-WbPage -Result $res -Reason 'later ARG page could not be requested (budget, policy, or client failure)'
             if ($_.Exception.Message -like 'WB-BUDGET*') { $res.Reason = 'later ARG page: request budget exhausted' }
             break
         }
@@ -1689,14 +1689,14 @@ function Invoke-WbArg($Req) {
             @($data | Where-Object { $_ -isnot [System.Collections.IDictionary] }).Count -ne 0 -or
             ($skip -and $data.Count -eq 0)) {
             if ($res.Pages -eq 1) { $res.State = 'error-response'; $res.Reason = 'Invalid ARG page rows/count or continuation' }
-            else { Stop-WbPages -Result $res -Reason 'Later ARG page has invalid rows/count or continuation' }
+            else { Stop-WbPage -Result $res -Reason 'Later ARG page has invalid rows/count or continuation' }
             break
         }
         if ([string](Get-WbHeader -Headers $h.Headers -Name 'x-ms-tenant-subscription-limit-hit') -eq 'true') { $subLimitHit = $true }
         if ($j.Contains('totalRecords')) {
             $pageTotal = [long]$j['totalRecords']
             if ($pageTotal -lt ($res.Rows.Count + $data.Count) -or ($null -ne $total -and $pageTotal -ne $total)) {
-                Stop-WbPages -Result $res -Reason 'ARG totalRecords is inconsistent across pages or with returned rows'
+                Stop-WbPage -Result $res -Reason 'ARG totalRecords is inconsistent across pages or with returned rows'
                 break
             }
             $total = $pageTotal
@@ -1720,7 +1720,7 @@ function Invoke-WbArg($Req) {
     return $res
 }
 
-function Invoke-WbLogs($Req) {
+function Invoke-WbLog($Req) {
     $res = New-WbResult
     if ($script:Cfg.Full) { $res.Notes.Add('Logs query API has no continuation; service row/size/time limits apply. No time slicing or query rewrite.') }
     $body = @{ query = $Req.Query } | ConvertTo-Json -Compress
@@ -1750,13 +1750,13 @@ function Invoke-WbLogs($Req) {
     $err = Get-WbKey -Dict $j -Key 'error'
     if ($err) {
         $res.State = 'partial'
-        $missing = if ($err -is [System.Collections.IDictionary]) { Get-WbLogsMissingTables -Err $err } else { $null }
+        $missing = if ($err -is [System.Collections.IDictionary]) { Get-WbLogMissingTable -Err $err } else { $null }
         if ($missing) { $res.SourceTruncated = $false; $res.Reason = $script:LogsMissingTablesPrefix + ($missing -join ', ') }
         else { $res.SourceTruncated = $true; $res.Reason = 'Logs partial result: ' + [string]$err['code'] + $(if ($err -is [System.Collections.IDictionary]) { Get-WbLogsPartialDetail -Err $err } else { '' }) }
     }
     elseif (-not $t -or $t['rows'] -isnot [System.Collections.IList]) { $res.State = 'error-response'; $res.Reason = 'Logs response lacks a PrimaryResult table with a rows array' }
     elseif ($ragged) { $res.Rows.Clear(); $res.State = 'error-response'; $res.Reason = 'Logs row width differs from the column list' }
-    elseif ($script:Cfg.Full -and $res.Rows.Count -ge 500000) { Stop-WbPages -Result $res -Reason 'Logs reached the published 500,000-record query limit; completeness cannot be established' }
+    elseif ($script:Cfg.Full -and $res.Rows.Count -ge 500000) { Stop-WbPage -Result $res -Reason 'Logs reached the published 500,000-record query limit; completeness cannot be established' }
     return $res
 }
 
@@ -1794,7 +1794,7 @@ function Invoke-WbArm($Req) {
         catch [System.Management.Automation.PipelineStoppedException] { throw }
         catch {
             if (-not $script:Cfg.Full -or -not $pages.Count) { throw }
-            Stop-WbPages -Result $res -Reason 'later ARM/Cost page could not be requested (budget, policy, or client failure)'
+            Stop-WbPage -Result $res -Reason 'later ARM/Cost page could not be requested (budget, policy, or client failure)'
             if ($_.Exception.Message -like 'WB-BUDGET*') { $res.Reason = 'later ARM/Cost page: request budget exhausted' }
             break
         }
@@ -1820,7 +1820,7 @@ function Invoke-WbArm($Req) {
                 }
             }
             if ($invalid) {
-                if ($pages.Count) { Stop-WbPages -Result $res -Reason 'later ARM/Cost page had an invalid response or a changed Cost column schema' }
+                if ($pages.Count) { Stop-WbPage -Result $res -Reason 'later ARM/Cost page had an invalid response or a changed Cost column schema' }
                 else { $res.State = 'error-response'; $res.Reason = 'invalid ARM/Cost response' }
                 break
             }
@@ -1831,13 +1831,13 @@ function Invoke-WbArm($Req) {
         if (-not $next) { break }
         if ($script:Cfg.Full) {
             $refusal = Test-WbArmContinuation -Req $Req -Next $next -Seen $seen
-            if ($refusal) { Stop-WbPages -Result $res -Reason $refusal; break }
+            if ($refusal) { Stop-WbPage -Result $res -Reason $refusal; break }
         }
         else {
             if ($Req.Method -ne 'GETARRAY') { $res.SourceTruncated = $true; $res.Notes.Add('first page only; nextLink present'); break }
             $nu = [uri]$next
-            if ($nu.Scheme -ne 'https' -or $nu.Host -ne $script:ArmHost -or $nu.AbsolutePath -ne $Req.Path) { Stop-WbPages -Result $res -Reason 'nextLink to another host/path refused'; break }
-            if ($res.Pages -ge $maxPages) { Stop-WbPages -Result $res -Reason "page cap $maxPages reached"; break }
+            if ($nu.Scheme -ne 'https' -or $nu.Host -ne $script:ArmHost -or $nu.AbsolutePath -ne $Req.Path) { Stop-WbPage -Result $res -Reason 'nextLink to another host/path refused'; break }
+            if ($res.Pages -ge $maxPages) { Stop-WbPage -Result $res -Reason "page cap $maxPages reached"; break }
         }
         $uri = $next
     }
@@ -1855,7 +1855,7 @@ function Invoke-WbArm($Req) {
     return $res
 }
 
-function Invoke-WbMetrics($Req) {
+function Invoke-WbMetric($Req) {
     $res = New-WbResult
     $maxRes = 20
     $ids = $Req.Ids.ToArray()
@@ -1871,7 +1871,7 @@ function Invoke-WbMetrics($Req) {
             catch [System.Management.Automation.PipelineStoppedException] { throw }
             catch {
                 if (-not $script:Cfg.Full -or -not $res.Pages) { throw }
-                Stop-WbPages -Result $res -Reason "metrics stopped after $($res.Pages) of $($ids.Count * $Req.Metrics.Count) requests"
+                Stop-WbPage -Result $res -Reason "metrics stopped after $($res.Pages) of $($ids.Count * $Req.Metrics.Count) requests"
                 if ($_.Exception.Message -like 'WB-BUDGET*') { $res.Reason += ': request budget exhausted' }
                 break resources
             }
@@ -1881,14 +1881,14 @@ function Invoke-WbMetrics($Req) {
             catch [System.Management.Automation.PipelineStoppedException] { throw }
             catch { if (-not $script:Cfg.Full) { throw }; $j = $null }
             if ($script:Cfg.Full -and ($j -isnot [System.Collections.IDictionary] -or $j['value'] -isnot [System.Collections.IList])) {
-                Stop-WbPages -Result $res -Reason 'Azure Monitor returned an invalid response; see notes'
+                Stop-WbPage -Result $res -Reason 'Azure Monitor returned an invalid response; see notes'
                 $res.Notes.Add("$($m.Name): missing metrics response array")
                 continue
             }
             foreach ($mv in @($j['value'])) {
                 if ($null -eq $mv) { continue }
                 if ($script:Cfg.Full -and $mv['errorCode'] -and $mv['errorCode'] -ne 'Success') {
-                    Stop-WbPages -Result $res -Reason 'Azure Monitor reported an error for a metric; see notes'
+                    Stop-WbPage -Result $res -Reason 'Azure Monitor reported an error for a metric; see notes'
                     $res.Notes.Add("$($m.Name): $($mv['errorCode'])")
                 }
                 foreach ($ts in @($mv['timeseries'])) {
@@ -1931,7 +1931,7 @@ function ConvertTo-WbUtc([string]$Text) {
 
 function Format-WbUtc([datetime]$D) { return $D.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", [cultureinfo]::InvariantCulture) }
 
-function Get-WbWindowSlices([datetime]$Start, [datetime]$End, [double]$Hours) {
+function Get-WbWindowSlice([datetime]$Start, [datetime]$End, [double]$Hours) {
     # Consecutive UTC windows [a, b) that partition [Start, End), cut at multiples of $Hours after midnight; latest first.
     $out = New-WbList
     $a = $Start
@@ -1983,7 +1983,7 @@ function Invoke-WbWindowSplit($Model, $Unit, $Resolved, $First, $Total) {
     $res.Pages = $First.Pages
     $res.Notes.Add(('first request: {0} row(s) in {1} page(s) and Resource Graph reported incomplete results; the same fixed window {2} to {3} (UTC) was split' -f $First.Rows.Count, $First.Pages, (Format-WbUtc -D $start), (Format-WbUtc -D $end)))
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    $days = Get-WbWindowSlices -Start $start -End $end -Hours 24
+    $days = Get-WbWindowSlice -Start $start -End $end -Hours 24
     $sub = 0; $dups = 0
     $gaps = New-WbList
     foreach ($d in $days) {
@@ -1992,7 +1992,7 @@ function Invoke-WbWindowSplit($Model, $Unit, $Resolved, $First, $Total) {
         $res.Pages += $p.Pages
         if (Test-WbSliceComplete -Part $p) { $parts.Add($p) }
         else {
-            foreach ($h in (Get-WbWindowSlices -Start $d.Start -End $d.End -Hours 6)) {
+            foreach ($h in (Get-WbWindowSlice -Start $d.Start -End $d.End -Hours 6)) {
                 $sub++
                 $q = Invoke-WbWindowSlice -Model $Model -Unit $Unit -Resolved $Resolved -A $h.Start -B $h.End
                 $res.Pages += $q.Pages
@@ -2195,7 +2195,7 @@ function Invoke-WbUnit($Model, $State, $Unit, [string]$Variant, $Selection) {
         $entry.request = switch ($req.Type) { 'Merge' { 'MERGE ' + $req.Left.Unit.Name + ' + ' + $req.Right.Unit.Name } 'RoleNames' { 'GET roleDefinitions x' + @($req.Subs).Count } 'ARG' { 'POST ARG' } 'Logs' { 'POST Logs query' } 'ARM' { $req.Method + ' ' + ($req.Uri -replace '^https://[^/]+', '') } 'Metrics' { "GET metrics x$($req.Ids.Count * $req.Metrics.Count) $($req.Timespan) $($req.Interval)" } }
         if ($req.Note) { $entry.notes += $req.Note; $entry.parity = 'scoped-variant' }
         if ($script:Cfg.Mode -eq 'Plan') { $entry.state = 'planned'; return @{ Entry = $entry; Rows = $null } }
-        $r = switch ($req.Type) { 'Merge' { Invoke-WbMerge -Req $req } 'RoleNames' { Invoke-WbRoleNames -Req $req } 'ARG' { Invoke-WbArg -Req $req } 'Logs' { Invoke-WbLogs -Req $req } 'ARM' { Invoke-WbArm -Req $req } 'Metrics' { Invoke-WbMetrics -Req $req } }
+        $r = switch ($req.Type) { 'Merge' { Invoke-WbMerge -Req $req } 'RoleNames' { Invoke-WbRoleName -Req $req } 'ARG' { Invoke-WbArg -Req $req } 'Logs' { Invoke-WbLog -Req $req } 'ARM' { Invoke-WbArm -Req $req } 'Metrics' { Invoke-WbMetric -Req $req } }
         if ($req.Type -eq 'ARG' -and $script:Cfg.Full -and $r.SourceTruncated -and $r.State -in @('ok', 'partial') -and (Test-WbFixedWindowUnit -Unit $Unit)) {
             $r = Invoke-WbWindowSplit -Model $Model -Unit $Unit -Resolved $res -First $r -Total (Get-WbCompanionTotal -State $State -Unit $Unit -Variant $Variant)
         }
@@ -2277,7 +2277,7 @@ function Invoke-WbParamItem($Model, $State, $Node, $Entries, [string]$Variant, $
     }
 }
 
-function Get-WbCandidates($Model, $State, [string[]]$Needed) {
+function Get-WbCandidate($Model, $State, [string[]]$Needed) {
     # group needed selection params by source (export grid or selection parameter); derived params are recomputed
     $sources = [ordered]@{}
     foreach ($n in $Needed) {
@@ -2290,7 +2290,7 @@ function Get-WbCandidates($Model, $State, [string[]]$Needed) {
         }
         elseif ($pd.Class -eq 'selection') { if (-not $sources.Contains($n)) { $sources[$n] = New-WbList }; $sources[$n].Add(@{ Param = $n; Field = 'value'; Default = [string](Get-WbKey -Dict $pd.Def -Key 'value') }) }
         elseif ($pd.Class -eq 'derived') {
-            foreach ($t in $pd.QueryTokens) { if ($Model.SelectionDriven.Contains($t)) { $sub = Get-WbCandidates -Model $Model -State $State -Needed @($t); if ($sub.Error) { return $sub }; foreach ($k in $sub.Sources.Keys) { if (-not $sources.Contains($k)) { $sources[$k] = $sub.Sources[$k] } } } }
+            foreach ($t in $pd.QueryTokens) { if ($Model.SelectionDriven.Contains($t)) { $sub = Get-WbCandidate -Model $Model -State $State -Needed @($t); if ($sub.Error) { return $sub }; foreach ($k in $sub.Sources.Keys) { if (-not $sources.Contains($k)) { $sources[$k] = $sub.Sources[$k] } } } }
         }
     }
     return @{ Sources = $sources }
@@ -2298,7 +2298,7 @@ function Get-WbCandidates($Model, $State, [string[]]$Needed) {
 
 function Get-WbVariantPlan($Model, $State, $Entry) {
     $needed = @($Entry.needs)
-    $g = Get-WbCandidates -Model $Model -State $State -Needed $needed
+    $g = Get-WbCandidate -Model $Model -State $State -Needed $needed
     $perSource = New-WbList
     foreach ($src in $g.Sources.Keys) {
         $fields = $g.Sources[$src]
@@ -2412,7 +2412,7 @@ function Invoke-WbRun($Model) {
     foreach ($e in $base) {
         $u = $Model.Units | Where-Object { $_.Id -eq $e.id } | Select-Object -First 1
         if ($script:Cfg.Mode -eq 'Plan') {
-            $srcs = (Get-WbCandidates -Model $Model -State $state -Needed @($e.needs)).Sources.Keys -join ', '
+            $srcs = (Get-WbCandidate -Model $Model -State $state -Needed @($e.needs)).Sources.Keys -join ', '
             $e.reason += " (runtime candidates from: $srcs)"
             Add-WbJournal -Name 'entries' -Record $e
             continue
@@ -2507,12 +2507,12 @@ function Initialize-WbConfig([string]$Mode) {
     $script:ActiveUnit = $null
 }
 
-function Assert-WbScopeArguments($Model) {
+function Assert-WbScopeArgument($Model) {
     if (-not $script:Cfg.Tenant -or $script:Cfg.Tenant -notmatch $script:GuidRx) { throw '-TenantId (GUID) is required.' }
     if (-not $script:Cfg.MG -or $script:Cfg.MG -notmatch '^[A-Za-z0-9._()\-]{1,90}$') { throw '-ManagementGroupId is required (management group name/ID).' }
     if ($script:Cfg.SubList.Count -lt 1) { throw '-SubscriptionId is required (explicit allowlist; "All" is never assumed).' }
     $periodPd = $Model.Params['Periodo']
-    $allowed = Get-WbJsonDataValues -Pd $periodPd
+    $allowed = Get-WbJsonDataValue -Pd $periodPd
     if ($allowed -notcontains $Period) { throw "-Period must be one of: $($allowed -join ', ')" }
     $script:Cfg.Overrides['Periodo'] = $Period
     foreach ($k in @($script:Cfg.Overrides.Keys)) {
@@ -2683,7 +2683,7 @@ function Invoke-WbSelfTest {
     $guardHits = New-WbList
     foreach ($gf in $guardFiles) {
         $gj = if ($gf -eq $tpl.Path) { $tpl.Json } else { ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($gf, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)) -AsHashtable -Depth 200 }
-        foreach ($h in (Get-WbCrossScopeHits -Json $gj)) { $guardHits.Add([System.IO.Path]::GetFileName($gf) + ' ' + $h) }
+        foreach ($h in (Get-WbCrossScopeHit -Json $gj)) { $guardHits.Add([System.IO.Path]::GetFileName($gf) + ' ' + $h) }
     }
     Check -Cond ($guardHits.Count -eq 0) -Name ("no Logs query of the reviewed template(s) matches the cross-scope guard ($($guardFiles.Count) file(s)): " + (@($guardHits) -join '; '))
     $model = Get-WbModel -Template $tpl
@@ -2845,7 +2845,7 @@ function Invoke-WbSelfTest {
     Initialize-WbConfig -Mode 'Execute'
     $script:WaitScaleMs = 1
     $script:Cfg.AckCloudShell = $true
-    Assert-WbScopeArguments -Model $model
+    Assert-WbScopeArgument -Model $model
     $script:Cfg.OutDir = Assert-WbOutputDirectory -Dir $outDir
     $script:Cfg.WorkspaceCustomerId = $cid
     $policyCases = @(
@@ -2963,11 +2963,11 @@ function Invoke-WbSelfTest {
         $script:MockTransport = { param($Method, $Uri, $Body) $rnSeen.Add("$Method $Uri"); return @{ Status = 200; Content = (ConvertTo-Json -Depth 10 -Compress -InputObject @{ value = @(
                         @{ name = $g1; properties = @{ roleName = 'Reader' } }, @{ name = $g2; properties = @{ roleName = "Team's ""Ops"" \ role" } }, @{ name = $g2; properties = @{ roleName = 'Ops B' } },
                         @{ name = '22222222-0000-4000-8000-0000000000b2'; properties = @{ roleName = 'Not in use' } }) }) } }.GetNewClosure()
-        $rr = Invoke-WbRoleNames -Req $rq
+        $rr = Invoke-WbRoleName -Req $rq
         $want = '{"' + $g2 + '":["Team' + [char]0x2019 + 's ' + [char]0x201D + 'Ops' + [char]0x201D + ' / role","Ops B"],"' + $g1 + '":["Reader"]}'
         Check -Cond ($rq.Type -eq 'RoleNames' -and (@($rq.Guids) -join ',') -ceq "$g1,$g2" -and $rq.Note -match '1 non-GUID value' -and $rr.State -eq 'ok' -and $rr.Rows.Count -eq 1 -and [string]$rr.Rows[0]['m'] -ceq $want -and $rnSeen.Count -eq 1 -and $rnSeen[0] -ceq "GET https://management.azure.com/subscriptions/$sub/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01") -Name ('role-name value: GUIDs only filter, quotes and backslash replaced, ambiguous kept, unused omitted: ' + [string]$rr.Rows[0]['m'] + ' ' + ($rnSeen -join ' | '))
         $script:MockTransport = { param($Method, $Uri, $Body) return @{ Status = 403; Content = '{"error":{"code":"AuthorizationFailed","message":"denied"}}' } }
-        $rd = Invoke-WbRoleNames -Req $rq
+        $rd = Invoke-WbRoleName -Req $rq
         $script:MockTransport = $savedRn
         Check -Cond ($rd.State -eq 'denied' -and $rd.Rows.Count -eq 0 -and $rd.Reason -like 'role definitions not read:*') -Name ('role-name lookup denied on every subscription leaves no value (grids report the dependency): ' + $rd.State + ' ' + $rd.Reason)
     }
@@ -2976,7 +2976,7 @@ function Invoke-WbSelfTest {
     if ($tpl.Identity -and [version]$tpl.Identity.Release -ge [version]'1.0.11') {
         $pdE = @($entries | Where-Object { $_.name -eq 'PermDados' })
         Check -Cond ($pdE.Count -eq 1 -and $pdE[0].state -eq 'ok' -and $pdE[0].parity -eq 'scoped-variant' -and $pdE[0].request -ceq 'GET roleDefinitions x1') -Name ('PermDados is read per allowlisted subscription: ' + (@($pdE | ForEach-Object { "$($_.state) $($_.parity) $($_.request) $($_.reason)" }) -join ' | '))
-        Check -Cond ((@(Get-WbDataActionCounts -Actions @('Microsoft.Storage/x/blobs/read', 'Microsoft.Storage/x/blobs/write', 'Microsoft.Compute/virtualMachines/login/action', 'Microsoft.KeyVault/vaults/secrets/*', 'Microsoft.X/*/read')) -join ',') -ceq '2,1,2') -Name 'data-action counts follow the template rule (write/delete, other actions, read)'
+        Check -Cond ((@(Get-WbDataActionCount -Actions @('Microsoft.Storage/x/blobs/read', 'Microsoft.Storage/x/blobs/write', 'Microsoft.Compute/virtualMachines/login/action', 'Microsoft.KeyVault/vaults/secrets/*', 'Microsoft.X/*/read')) -join ',') -ceq '2,1,2') -Name 'data-action counts follow the template rule (write/delete, other actions, read)'
         $pimE = @($entries | Where-Object { $_.name -in @('pim0', 'pim_ativ') -and $_.variant })
         Check -Cond (@($pimE | Where-Object { $_.state -in @('ok', 'empty') -and $_.request -like "GET /subscriptions/$sub/providers/Microsoft.Authorization/role*ScheduleInstances?*" }).Count -ge 2) -Name ('PIM eligible and active grids run per selected allowlisted subscription: ' + (@($pimE | ForEach-Object { "$($_.name) $($_.state) $($_.request)" }) -join ' | '))
         Check -Cond (@($entries | Where-Object { $_.name -in @('auto', 'dados') -and -not $_.variant -and $_.state -in @('ok', 'empty') }).Count -eq 2) -Name 'self-assignment and data-plane grids run'
@@ -3009,7 +3009,7 @@ function Invoke-WbSelfTest {
     $leftover = @($entries | Where-Object { $_.state -like 'blocked-unresolved*' })
     Check -Cond ($leftover.Count -eq 0) -Name ("no unresolved tokens: " + (($leftover | Select-Object -First 5 | ForEach-Object { "$($_.name): $($_.reason)" }) -join ' | '))
     # v1.0.3: AI cost previous month (Custom), hidden date parameters, shared exports, retirement key, AI lifecycle
-    $pcVals = @(Get-WbJsonDataValues -Pd $model.Params['PeriodoCusto'])
+    $pcVals = @(Get-WbJsonDataValue -Pd $model.Params['PeriodoCusto'])
     Check -Cond (($pcVals -join ',') -ceq 'MonthToDate,PreviousMonth,WeekToDate') -Name 'PeriodoCusto offers MonthToDate, PreviousMonth and WeekToDate (TheLastMonth removed)'
     Check -Cond ($model.Params.Contains('CustoDe') -and $model.Params['CustoDe'].Class -eq 'derived' -and $model.Params.Contains('CustoAte') -and $model.Params['CustoAte'].Class -eq 'derived') -Name 'cost date parameters are derived ARG parameters'
     Check -Cond (@($entries | Where-Object { $_.name -in @('CustoDe', 'CustoAte') -and -not $_.variant -and $_.state -eq 'ok' }).Count -eq 2) -Name 'cost date parameters resolve in the mock run'
@@ -3023,7 +3023,7 @@ function Invoke-WbSelfTest {
     $cs = New-WbState
     $cs.Rows['iacusto_mesant'] = @([ordered]@{ Recurso = "/subscriptions/$sub/resourceGroups/rg1/providers/Microsoft.CognitiveServices/accounts/ai1" })
     $cs.RowsComplete['iacusto_mesant'] = $true
-    Check -Cond (@((Get-WbCandidates -Model $model -State $cs -Needed @('SelContaCusto')).Sources.Keys) -contains 'iacusto_mesant') -Name 'selection variants use the previous-month twin rows when the canonical cost grid did not run'
+    Check -Cond (@((Get-WbCandidate -Model $model -State $cs -Needed @('SelContaCusto')).Sources.Keys) -contains 'iacusto_mesant') -Name 'selection variants use the previous-month twin rows when the canonical cost grid did not run'
     Check -Cond ($model.Exports['Sel_shr'].Field -eq 'Chave' -and [string]$model.Units.Where({ $_.Name -eq 'shr_d' })[0].Node.Content['query'] -match 'Chave == "\{Sel_shr\}"') -Name 'retirement detail filters by the same composite key the summary exports'
     Check -Cond (@($entries | Where-Object { $_.name -eq 'shr_d' -and $_.variant -and $_.state -eq 'ok' }).Count -ge 1) -Name 'retirement detail runs with a composite-key selection variant'
     Check -Cond ([string]$model.Units.Where({ $_.Name -eq 'm6_4_iadel' })[0].Node.Content['query'] -match 'microsoft.machinelearningservices/workspaces' -and [string]$model.Units.Where({ $_.Name -eq 'm6_4_iadel_la' })[0].Node.Content['query'] -match 'MACHINELEARNINGSERVICES/WORKSPACES/DELETE') -Name 'AI lifecycle covers Machine Learning workspaces in both sources'
@@ -3052,36 +3052,36 @@ function Invoke-WbSelfTest {
     Check -Cond ([bool](Test-WbArmContinuation -Req $listReq -Next ($listReq.Uri + '&$skiptoken=2') -Seen $seen)) -Name 'ARM continuation refuses repeated tokens'
     $metricsIds = New-WbList
     for ($i = 1; $i -le 21; $i++) { $metricsIds.Add("/subscriptions/$sub/resourceGroups/rg/providers/Microsoft.CognitiveServices/accounts/ai$i") }
-    $metrics = Invoke-WbMetrics -Req @{ Ids = $metricsIds; Metrics = @(@{ Name = 'm'; Namespace = 'Microsoft.CognitiveServices/accounts' }); Timespan = 'range'; Interval = 'PT1H' }
+    $metrics = Invoke-WbMetric -Req @{ Ids = $metricsIds; Metrics = @(@{ Name = 'm'; Namespace = 'Microsoft.CognitiveServices/accounts' }); Timespan = 'range'; Interval = 'PT1H' }
     Check -Cond ($metrics.Pages -eq 21 -and $metrics.Rows.Count -eq 21 -and -not $metrics.SourceTruncated) -Name 'Full metrics queries more than 20 resources'
-    $logs = Invoke-WbLogs -Req @{ Query = 'mock-partial-logs' }
+    $logs = Invoke-WbLog -Req @{ Query = 'mock-partial-logs' }
     Check -Cond ($logs.State -eq 'partial' -and $logs.Rows.Count -eq 1 -and $logs.Notes[0] -match 'no continuation') -Name 'Full Logs retains partial data without inventing pages'
-    $lr = Invoke-WbLogs -Req @{ Query = 'mock-logs-reordered' }
+    $lr = Invoke-WbLog -Req @{ Query = 'mock-logs-reordered' }
     Check -Cond ($lr.State -eq 'ok' -and $lr.Rows.Count -eq 2 -and $lr.Rows[0]['Linhas'] -eq 5 -and $lr.Rows[0]['JobStatus'] -ceq 'Completed' -and $lr.Rows[1]['Linhas'] -eq 0) -Name 'Logs maps cells by column name when the grouping key comes first'
-    $lz = Invoke-WbLogs -Req @{ Query = 'mock-logs-zero' }
+    $lz = Invoke-WbLog -Req @{ Query = 'mock-logs-zero' }
     Check -Cond ($lz.State -eq 'ok' -and $lz.Rows.Count -eq 0 -and -not $lz.SourceTruncated) -Name 'Logs grouped result with zero rows is a valid read (empty), not an error'
-    $lp = Invoke-WbLogs -Req @{ Query = 'mock-logs-partial-zero' }
+    $lp = Invoke-WbLog -Req @{ Query = 'mock-logs-partial-zero' }
     Check -Cond ($lp.State -eq 'partial' -and $lp.Rows.Count -eq 0 -and $lp.SourceTruncated) -Name 'Logs partial error with zero rows is partial, never a valid zero'
-    $lg = Invoke-WbLogs -Req @{ Query = 'mock-logs-ragged' }
+    $lg = Invoke-WbLog -Req @{ Query = 'mock-logs-ragged' }
     Check -Cond ($lg.State -eq 'error-response' -and $lg.Rows.Count -eq 0) -Name 'Logs rejects rows whose width differs from the column list'
-    $lt = Invoke-WbLogs -Req @{ Query = 'mock-logs-two-tables' }
+    $lt = Invoke-WbLog -Req @{ Query = 'mock-logs-two-tables' }
     Check -Cond ($lt.State -eq 'ok' -and $lt.Rows.Count -eq 1 -and $lt.Rows[0]['Linhas'] -eq 7) -Name 'Logs reads the PrimaryResult table by name'
     # ---------- Log Analytics errors say why (SEM0100 missing table/column; union isfuzzy skipped tables)
-    $ls1 = Invoke-WbLogs -Req @{ Query = 'mock-logs-sem-table' }
+    $ls1 = Invoke-WbLog -Req @{ Query = 'mock-logs-sem-table' }
     Check -Cond ($ls1.State -eq 'error-request' -and $ls1.Reason -ceq "Log Analytics SEM0100: table or column 'DeviceNetworkEvents' not found or not accessible in this workspace" -and -not $ls1.SourceTruncated) -Name ('Logs 400 SEM0100 names the unresolved table without assuming its cause: ' + $ls1.Reason)
-    $lu = Invoke-WbLogs -Req @{ Query = 'mock-logs-fuzzy-unavailable' }
+    $lu = Invoke-WbLog -Req @{ Query = 'mock-logs-fuzzy-unavailable' }
     Check -Cond ($lu.State -eq 'error-request' -and $lu.Rows.Count -eq 0 -and $lu.Reason -ceq "Log Analytics: table 'AADRiskyServicePrincipals' not found or not accessible in this workspace") -Name 'Logs returns an unavailable source as an error, not empty'
-    $lup = Invoke-WbLogs -Req @{ Query = 'mock-logs-fuzzy-unavailable-partial' }
+    $lup = Invoke-WbLog -Req @{ Query = 'mock-logs-fuzzy-unavailable-partial' }
     Check -Cond ($lup.State -eq 'partial' -and $lup.Rows.Count -eq 0 -and -not $lup.SourceTruncated -and $lup.Reason -ceq ($script:LogsMissingTablesPrefix + 'AuditLogs')) -Name 'Logs returns omitted fuzzy sources as partial, not empty or truncated'
-    $ls2 = Invoke-WbLogs -Req @{ Query = 'mock-logs-sem-column' }
+    $ls2 = Invoke-WbLog -Req @{ Query = 'mock-logs-sem-column' }
     Check -Cond ($ls2.State -eq 'error-request' -and $ls2.Reason -ceq "Log Analytics SEM0100: column 'ColunaQueNaoExiste' not found (table schema differs)") -Name ('Logs 400 SEM0100 missing column names the column: ' + $ls2.Reason)
-    $ls3 = Invoke-WbLogs -Req @{ Query = 'mock-logs-sem-other' }
+    $ls3 = Invoke-WbLog -Req @{ Query = 'mock-logs-sem-other' }
     Check -Cond ($ls3.State -eq 'error-request' -and $ls3.Reason -ceq 'HTTP 400 BadArgumentError The request had some invalid properties | SEM0001 Mock semantic error for workspace <guid>') -Name ('Logs 400 other innererror keeps the reason, appends the deepest code and message, masks GUIDs: ' + $ls3.Reason)
-    $lf = Invoke-WbLogs -Req @{ Query = 'mock-logs-fuzzy-missing' }
+    $lf = Invoke-WbLog -Req @{ Query = 'mock-logs-fuzzy-missing' }
     Check -Cond ($lf.State -eq 'partial' -and -not $lf.SourceTruncated -and $lf.Rows.Count -eq 0 -and $lf.Reason -ceq ($script:LogsMissingTablesPrefix + 'SentinelHealth')) -Name ('Logs PartialError where union isfuzzy only skipped missing tables is partial, not truncation: ' + $lf.Reason)
-    $lw = Invoke-WbLogs -Req @{ Query = 'mock-logs-fuzzy-where' }
+    $lw = Invoke-WbLog -Req @{ Query = 'mock-logs-fuzzy-where' }
     Check -Cond ($lw.State -eq 'partial' -and -not $lw.SourceTruncated -and $lw.Reason -ceq ($script:LogsMissingTablesPrefix + 'SecurityIncident, SentinelHealth')) -Name ('Logs PartialError with table-or-column resolution warnings is a missing-table partial, not truncation: ' + $lw.Reason)
-    $lm = Invoke-WbLogs -Req @{ Query = 'mock-logs-partial-mixed' }
+    $lm = Invoke-WbLog -Req @{ Query = 'mock-logs-partial-mixed' }
     Check -Cond ($lm.State -eq 'partial' -and $lm.SourceTruncated -and $lm.Rows.Count -eq 1 -and $lm.Reason -ceq 'Logs partial result: PartialError | Mock engine error (not a missing table).') -Name ('Logs PartialError with any other detail stays truncation and cites the first detail: ' + $lm.Reason)
     $nc = @{ n = 0 }
     Check -Cond ((ConvertTo-WbCsvCell -Value '=1+1' -Counter $nc) -ceq "'=1+1" -and (ConvertTo-WbCsvCell -Value '-5' -Counter $nc) -ceq "'-5" -and (ConvertTo-WbCsvCell -Value "`tx" -Counter $nc) -ceq "'`tx" -and (ConvertTo-WbCsvCell -Value "'a" -Counter $nc) -ceq "''a" -and (ConvertTo-WbCsvCell -Value 'a=b' -Counter $nc) -ceq 'a=b' -and (ConvertTo-WbCsvCell -Value '' -Counter $nc) -ceq '' -and $nc.n -eq 4) -Name 'CSV neutralization prefixes formula-like cells and escapes a leading apostrophe'
@@ -3424,7 +3424,7 @@ function Restore-PxCsvCell([string]$Value, [string]$Label) {
     throw "PX-CSV $Label has a value that is not in the exporter's neutralized form."
 }
 
-function Restore-PxCsvRows($Rows, [string]$Label) {
+function Restore-PxCsvRow($Rows, [string]$Label) {
     for ($r = 1; $r -lt $Rows.Count; $r++) { $row = $Rows[$r]; for ($c = 0; $c -lt $row.Count; $c++) { $row[$c] = Restore-PxCsvCell -Value $row[$c] -Label $Label } }
 }
 
@@ -3580,7 +3580,7 @@ function Test-PxDataJson([string]$Name, $Entry, [string[]]$CsvHeader, [int64]$Ro
     finally { $doc.Dispose() }
 }
 
-function Assert-PxTableLimits($Table, [string]$Sheet) {
+function Assert-PxTableLimit($Table, [string]$Sheet) {
     $cols = $Table.Header.Count
     if ($cols -lt 1 -or $cols -gt $script:PxLimits.ExcelMaxColumns) { throw "PX-LIMIT $Sheet needs $cols columns; Excel allows 1..$($script:PxLimits.ExcelMaxColumns)." }
     if ($Table.Rows.Count + 1 -gt $script:PxLimits.ExcelMaxRows) { throw "PX-LIMIT $Sheet needs $($Table.Rows.Count + 1) rows; Excel allows $($script:PxLimits.ExcelMaxRows). Nothing was written." }
@@ -3755,7 +3755,7 @@ function Read-PxExport([string]$ZipFull) {
                 }
                 if ($isResumo) {
                     $rcsv = ConvertFrom-PxCsv -Text (Read-PxMemberText -Name "$base.csv") -Label "$base.csv"
-                    if ($neutral) { Restore-PxCsvRows -Rows $rcsv -Label "$base.csv" }
+                    if ($neutral) { Restore-PxCsvRow -Rows $rcsv -Label "$base.csv" }
                     [string[]]$rh = @()
                     if ($rcsv.Count -gt 0) { $rh = $rcsv[0] }
                     if ([math]::Max(0, $rcsv.Count - 1) -ne $written) { throw "PX-COUNT $base.csv row count differs from manifest rowsWritten." }
@@ -3770,7 +3770,7 @@ function Read-PxExport([string]$ZipFull) {
                 }
                 if ($extraByUnit.ContainsKey($name)) {
                     $xcsv = ConvertFrom-PxCsv -Text (Read-PxMemberText -Name "$base.csv") -Label "$base.csv"
-                    if ($neutral) { Restore-PxCsvRows -Rows $xcsv -Label "$base.csv" }
+                    if ($neutral) { Restore-PxCsvRow -Rows $xcsv -Label "$base.csv" }
                     [string[]]$xh = @()
                     if ($xcsv.Count -gt 0) { $xh = $xcsv[0] }
                     if ([math]::Max(0, $xcsv.Count - 1) -ne $written) { throw "PX-COUNT $base.csv row count differs from manifest rowsWritten." }
@@ -3787,7 +3787,7 @@ function Read-PxExport([string]$ZipFull) {
                 $sw = [System.Diagnostics.Stopwatch]::StartNew()
                 Write-PxProgress -Message "Plano source $planNo/$($script:PxPlanUnits.Count) $name ($id): reading $base.csv"
                 $csv = ConvertFrom-PxCsv -Text (Read-PxMemberText -Name "$base.csv") -Label "$base.csv"
-                if ($neutral) { Restore-PxCsvRows -Rows $csv -Label "$base.csv" }
+                if ($neutral) { Restore-PxCsvRow -Rows $csv -Label "$base.csv" }
                 [string[]]$header = @()
                 if ($csv.Count -gt 0) { $header = $csv[0] }
                 $dataRows = [math]::Max(0, $csv.Count - 1)
@@ -3813,7 +3813,7 @@ function Read-PxExport([string]$ZipFull) {
 
             Write-PxProgress -Message 'Manifest entries checked; reading summary.csv'
             $summary = ConvertFrom-PxCsv -Text (Read-PxMemberText -Name 'summary.csv') -Label 'summary.csv'
-            if ($neutral) { Restore-PxCsvRows -Rows $summary -Label 'summary.csv' }
+            if ($neutral) { Restore-PxCsvRow -Rows $summary -Label 'summary.csv' }
             if ($summary.Count -lt 1) { throw 'PX-SCHEMA summary.csv is empty.' }
             $sh = $summary[0]
             if ($sh.Count -ne $script:PxSummaryColumns.Count) { throw 'PX-SCHEMA summary.csv columns differ from the exporter summary schema.' }
@@ -4043,13 +4043,13 @@ function Invoke-PxPrepareExcel([string]$Zip, [string]$Excel, [bool]$CheckOnly) {
     Write-PxProgress -Message "ZIP SHA-256 computed; reading finalized ZIP (read-only): $zipFull"
     $data = Read-PxExport -ZipFull $zipFull
     Write-PxProgress -Message 'ZIP read; checking Excel limits'
-    Assert-PxTableLimits -Table $data.Execution -Sheet $script:PxSheetExecution
-    Assert-PxTableLimits -Table $data.Evidence -Sheet $script:PxSheetEvidence
-    Assert-PxTableLimits -Table $data.Summary -Sheet $script:PxSheetSummary
+    Assert-PxTableLimit -Table $data.Execution -Sheet $script:PxSheetExecution
+    Assert-PxTableLimit -Table $data.Evidence -Sheet $script:PxSheetEvidence
+    Assert-PxTableLimit -Table $data.Summary -Sheet $script:PxSheetSummary
     $data.ExtraSheets = [ordered]@{}
     $data.ExtraSheets[$script:PxSheetScope] = $data.Scope
     foreach ($k in $data.Extra.Keys) { $data.ExtraSheets[$k] = $data.Extra[$k] }
-    foreach ($k in $data.ExtraSheets.Keys) { Assert-PxTableLimits -Table $data.ExtraSheets[$k] -Sheet $k }
+    foreach ($k in $data.ExtraSheets.Keys) { Assert-PxTableLimit -Table $data.ExtraSheets[$k] -Sheet $k }
     $protected = 0
     foreach ($t in (@($data.Execution, $data.Evidence, $data.Summary) + @($data.ExtraSheets.Values))) { foreach ($row in $t.Rows) { foreach ($v in $row) { if (-not [string]::IsNullOrEmpty($v) -and [System.Array]::IndexOf($script:PxRiskyLead, $v[0]) -ge 0) { $protected++ } } } }
     Write-PxProgress -Message 'Limits and formula-protection scan done'
@@ -4111,7 +4111,7 @@ if ($Full -and ($PSBoundParameters.ContainsKey('MaxRows') -or $PSBoundParameters
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Get-Location) ('wbexport-v' + $Release + '-' + $mode.ToLowerInvariant() + '-' + [datetime]::UtcNow.ToString('yyyyMMdd-HHmmss')) }
 $pre = @()
 if ($mode -eq 'Execute') {
-    Assert-WbScopeArguments -Model $model
+    Assert-WbScopeArgument -Model $model
     if (-not $Zip) {
         if (-not (Get-Module -ListAvailable -Name Az.Accounts)) { throw 'Az.Accounts module is required for -Execute.' }
         Import-Module Az.Accounts -ErrorAction Stop
@@ -4121,7 +4121,7 @@ else {
     if (-not $script:Cfg.Tenant) { $script:Cfg.Tenant = '00000000-0000-0000-0000-000000000000' }
     if (-not $script:Cfg.MG) { $script:Cfg.MG = '<management-group>' }
     if ($script:Cfg.SubList.Count -eq 0) { $script:Cfg.SubList = @('00000000-0000-0000-0000-000000000000'); [void]$script:Cfg.Subs.Add('00000000-0000-0000-0000-000000000000') }
-    if ((Get-WbJsonDataValues -Pd $model.Params['Periodo']) -notcontains $Period) { throw "-Period must be one of: $((Get-WbJsonDataValues -Pd $model.Params['Periodo']) -join ', ')" }
+    if ((Get-WbJsonDataValue -Pd $model.Params['Periodo']) -notcontains $Period) { throw "-Period must be one of: $((Get-WbJsonDataValue -Pd $model.Params['Periodo']) -join ', ')" }
     $script:Cfg.Overrides['Periodo'] = $Period
     foreach ($k in @($script:Cfg.Overrides.Keys)) { if ($k -ne 'Periodo') { $bad = Test-WbOverride -Model $model -Name $k -Value $script:Cfg.Overrides[$k]; if ($bad) { throw "Invalid -Override $k : $bad" } } }
     if ($script:Cfg.WorkspaceId) { $script:Cfg.WorkspaceCustomerId = '00000000-0000-0000-0000-000000000000' }

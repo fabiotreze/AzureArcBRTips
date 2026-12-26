@@ -135,7 +135,7 @@ function Test-Visible {
   return $true
 }
 
-function Expand-Tokens {
+function Expand-Token {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'P is used inside the nested MatchEvaluator scriptblock passed to [regex]::Replace, not detected by static analysis of the outer function body.')]
   param([string]$Text, [hashtable]$P)
   [regex]::Replace($Text, '\{([A-Za-z][A-Za-z0-9_]*)\}', { param($m)
@@ -286,7 +286,7 @@ function Get-QueryParameterValue {
 
 function Invoke-ParameterQuery {
   param($Param, [hashtable]$P, [string[]]$Subs, [switch]$AllowSelectionSkip)
-  $query = Expand-Tokens -Text $Param.query -P $P
+  $query = Expand-Token -Text $Param.query -P $P
   $unresolved = @([regex]::Matches($query, '\{([A-Za-z][A-Za-z0-9_]*)\}') | ForEach-Object Value | Select-Object -Unique)
   if ($unresolved.Count) {
     $unknown = @($unresolved | Where-Object { -not $selectionParameters.ContainsKey($_.Substring(1, $_.Length - 2)) })
@@ -329,7 +329,7 @@ function Add-ParameterIssue {
   })
 }
 
-function Resolve-Parameters {
+function Resolve-QueryParameter {
   param([hashtable]$Override = @{}, [string[]]$Subs)
   $P = @{}
   $P['Language'] = $Language
@@ -378,7 +378,7 @@ function Invoke-OneItem {
   $c = $Item.content; $name = $Item.name
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $isArm = ($c.queryType -eq 12)
-  $q = Expand-Tokens -Text $c.query -P $P
+  $q = Expand-Token -Text $c.query -P $P
   $unresolved = [regex]::Matches($q, '\{([A-Za-z][A-Za-z0-9_]*)\}') | ForEach-Object { $_.Value } | Select-Object -Unique
   $rec = [ordered]@{ Scenario = $Scenario; Tab = $Tab; Item = $name; Kind = $(if ($isArm) { 'ARM' } else { 'ARG' }); QueryChars = $q.Length
                      Status = 'Skipped'; Rows = $null; Truncated = $false; DurationMs = 0; N429 = 0; Retries = 0; CacheHit = $false; Unresolved = ($unresolved -join ' '); Error = '' }
@@ -437,7 +437,7 @@ function Invoke-Tab {
   if ($Burst -and -not $DryRun) {
     $items = @(
       foreach ($q in $queue) {
-        $text = Expand-Tokens -Text $q.Item.content.query -P $P
+        $text = Expand-Token -Text $q.Item.content.query -P $P
         $isArm = $q.Item.content.queryType -eq 12
         if ($text -match '\{([A-Za-z][A-Za-z0-9_]*)\}' -or (-not $isArm -and (Get-ArgOperatorLimitError -Query $text))) {
           [void](Invoke-OneItem -Tab $Tab -Item $q.Item -P $P -Subs $Subs -Scenario ($Scenario + '|burst'))
@@ -547,7 +547,7 @@ if ($DryRun) {
     }
   }
 }
-$base = Resolve-Parameters -Override $SetParam -Subs $Subscriptions
+$base = Resolve-QueryParameter -Override $SetParam -Subs $Subscriptions
 Write-Host "Workbook: $WorkbookPath | tabs: $($tabs -join ', ') | language: $($base.P['Language']) | subscriptions: $($Subscriptions.Count)"
 
 foreach ($t in $tabs) { Invoke-Tab -Tab $t -Flat $flat -P ($base.P.Clone()) -Subs $Subscriptions -Scenario 'default' }
@@ -619,7 +619,7 @@ if ($FilterCombos -ne 'None') {
 if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
-    $drillQuery = Expand-Tokens -Text $extItem.content.query -P $base.P
+    $drillQuery = Expand-Token -Text $extItem.content.query -P $base.P
     $limitError = Get-ArgOperatorLimitError -Query $drillQuery
     if ($limitError) { throw $limitError }
     $drillResult = Invoke-ArcGraphQuery -Query $drillQuery -Subs $Subscriptions -RowLimit 10000 -MaxRetries $MaxRetries

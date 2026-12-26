@@ -39,7 +39,7 @@ $machines = @((Mach -n 'direct'), (Mach -n 'pcoreok'), (Mach -n 'pcoremismatch')
 $exts = @((Ext -n 'direct' -lic 'PAYG'), (Ext -n 'pcoreok' -lic 'PAYG' -pcore 'true'), (Ext -n 'pcoremismatch' -lic 'PAYG' -pcore 'true'), (Ext -n 'paid2016' -lic 'Paid'), (Ext -n 'free' -lic 'Paid'), (Ext -n 'std' -lic 'Paid'))
 $lic = @([pscustomobject]@{ LicenseSubscriptionId = $sub; BillingPlan = 'PAYG'; ActivationState = 'Activated'; ScopeType = 'Subscription'; LicenseCores = 64 })
 
-$rows = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt '2026-11-10T00:00:00')
+$rows = @(New-HostRecord -Instances $instances -Machines $machines -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt '2026-11-10T00:00:00')
 function Row($n) { $rows | Where-Object { $_.HostId -eq (Hid -n $n) } }
 
 Assert-Equal -Actual $rows.Count -Expected 7 -Name 'one row per host'
@@ -52,12 +52,12 @@ Assert-Equal -Actual (Row -n 'pcoreok').Check -Expected 'OK' -Name 'pcore with m
 Assert-Equal -Actual (Row -n 'pcoremismatch').Check -Expected 'OK' -Name 'pcore plan PAYG matches LicenseType PAYG'
 
 $licPaid = @([pscustomobject]@{ LicenseSubscriptionId = $sub; BillingPlan = 'Paid'; ActivationState = 'Activated'; ScopeType = 'Subscription'; LicenseCores = 64 })
-$rows2 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses $licPaid -SnapshotLabel 'T' -CapturedAt 'x')
+$rows2 = @(New-HostRecord -Instances $instances -Machines $machines -Extensions $exts -Licenses $licPaid -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal -Actual (($rows2 | Where-Object { $_.HostId -eq (Hid -n 'pcoremismatch') }).Findings -like '*PCORE_PLAN_MISMATCH*') -Expected 'True' -Name 'pcore plan mismatch when license is Paid'
-$rows3 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses @() -SnapshotLabel 'T' -CapturedAt 'x')
+$rows3 = @(New-HostRecord -Instances $instances -Machines $machines -Extensions $exts -Licenses @() -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal -Actual (($rows3 | Where-Object { $_.HostId -eq (Hid -n 'pcoreok') }).Findings -like '*PCORE_NO_LICENSE_VISIBLE*') -Expected 'True' -Name 'pcore without visible license'
 $legacyState = [pscustomobject]@{ LicenseSubscriptionId = $sub; BillingPlan = 'PAYG'; ActivationState = 'Active'; ScopeType = 'Subscription' }
-$rows4 = @(New-HostRecords -Instances $instances -Machines $machines -Extensions $exts -Licenses @($legacyState) -SnapshotLabel 'T' -CapturedAt 'x')
+$rows4 = @(New-HostRecord -Instances $instances -Machines $machines -Extensions $exts -Licenses @($legacyState) -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal -Actual (($rows4 | Where-Object { $_.HostId -eq (Hid -n 'pcoreok') }).Findings -like '*PCORE_NO_LICENSE_VISIBLE*') -Expected 'True' -Name 'undocumented Active is not an activated SQLServerLicense'
 
 Assert-Equal -Actual (Row -n 'paid2016').Scenario -Expected 'NotPAYG' -Name 'paid is NotPAYG'
@@ -73,11 +73,11 @@ $physical = Mach -n 'std' -status 'Connected' -cores 128
 $physical.Manufacturer = 'Example Manufacturer'
 $physical.Model = 'Bare metal'
 $physical.PhysicalCores = 64
-$physicalRows = @(New-HostRecords -Instances @((Inst -n 'std' -ed 'Standard Edition' -ver 'SQL Server 2019')) -Machines @($physical) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
+$physicalRows = @(New-HostRecord -Instances @((Inst -n 'std' -ed 'Standard Edition' -ver 'SQL Server 2019')) -Machines @($physical) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal -Actual $physicalRows[0].CoreEstimateNotBilling -Expected 24 -Name 'snapshot applies the workbook capacity estimate to physical Standard, not a billing cap'
-$mixedRows = @(New-HostRecords -Instances @((Inst -n 'std' -ed 'Standard Edition' -ver 'SQL Server 2019'), (Inst -n 'std' -ed 'Express Edition' -ver 'SQL Server 2025')) -Machines @((Mach -n 'std' -status 'Connected' -cores 64)) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
+$mixedRows = @(New-HostRecord -Instances @((Inst -n 'std' -ed 'Standard Edition' -ver 'SQL Server 2019'), (Inst -n 'std' -ed 'Express Edition' -ver 'SQL Server 2025')) -Machines @((Mach -n 'std' -status 'Connected' -cores 64)) -Extensions $exts -Licenses $lic -SnapshotLabel 'T' -CapturedAt 'x')
 Assert-Equal -Actual $mixedRows[0].CoreEstimateNotBilling -Expected 24 -Name 'Express 2025 does not increase the Standard capacity estimate'
-$mixedRows = @(New-HostRecords -Instances @(
+$mixedRows = @(New-HostRecord -Instances @(
     (Inst -n 'std' -ed 'Standard Edition' -ver 'SQL Server 2019'),
     (Inst -n 'std' -ed 'Standard Developer' -ver 'SQL Server 2025'),
     (Inst -n 'std' -ed 'Standard' -ver 'SQL Server 2025' -lic 'HADR'),
@@ -94,29 +94,29 @@ $scopeLicenses = @(
   [pscustomobject]@{ LicenseSubscriptionId = $sub; LicenseResourceGroup = 'other-rg'; BillingPlan = 'PAYG'; ActivationState = 'Activated'; ScopeType = 'ResourceGroup' },
   [pscustomobject]@{ LicenseTenantId = 'TENANT-TEST-A'; BillingPlan = 'Paid'; ActivationState = 'Activated'; ScopeType = 'Tenant' }
 )
-$scopeRows = @(New-HostRecords -Instances $instances -Machines @($scopeHost) -Extensions $exts -Licenses $scopeLicenses -SnapshotLabel 'T' -CapturedAt 'x')
+$scopeRows = @(New-HostRecord -Instances $instances -Machines @($scopeHost) -Extensions $exts -Licenses $scopeLicenses -SnapshotLabel 'T' -CapturedAt 'x')
 $scopeRow = $scopeRows | Where-Object HostId -eq (Hid -n 'pcoreok')
 Assert-Equal -Actual $scopeRow.PhysicalCoreLicensePlans -Expected 'Paid' -Name 'wrong tenant and resource group do not supply a matching plan'
 Assert-Equal -Actual ($scopeRow.Findings -like '*PCORE_PLAN_MISMATCH*') -Expected $true -Name 'wrong scope cannot clear a plan mismatch'
 
 # Compare: host moves from NotPAYG to DirectPAYG; one planned host stays.
-$snapBefore = @(New-HostRecords -Instances $instances -Machines $machines -Extensions @((Ext -n 'direct' -lic 'Paid'), (Ext -n 'paid2016' -lic 'Paid'), (Ext -n 'std' -lic 'Paid'), (Ext -n 'free' -lic 'Paid'), (Ext -n 'pcoreok' -lic 'Paid'), (Ext -n 'pcoremismatch' -lic 'Paid')) -Licenses $lic -SnapshotLabel 'Before' -CapturedAt 'b')
-$ch = @(Compare-Snapshots -BeforeRows $snapBefore -AfterRows $rows)
+$snapBefore = @(New-HostRecord -Instances $instances -Machines $machines -Extensions @((Ext -n 'direct' -lic 'Paid'), (Ext -n 'paid2016' -lic 'Paid'), (Ext -n 'std' -lic 'Paid'), (Ext -n 'free' -lic 'Paid'), (Ext -n 'pcoreok' -lic 'Paid'), (Ext -n 'pcoremismatch' -lic 'Paid')) -Licenses $lic -SnapshotLabel 'Before' -CapturedAt 'b')
+$ch = @(Compare-Snapshot -BeforeRows $snapBefore -AfterRows $rows)
 Assert-Equal -Actual (@($ch | Where-Object { $_.Field -eq 'Scenario' -and $_.MachineName -eq 'direct' })[0].After) -Expected 'DirectPAYG' -Name 'compare sees scenario change'
 Assert-Equal -Actual (@($ch | Where-Object { $_.Field -eq 'LicenseType' -and $_.MachineName -eq 'direct' })[0].Before) -Expected 'Paid' -Name 'compare sees license type before'
 Assert-Equal -Actual @($ch | Where-Object { $_.MachineName -eq 'std' }).Count -Expected 0 -Name 'unchanged host has no changes'
 $rowsMinus = @($rows | Where-Object { $_.MachineName -ne 'std' })
-Assert-Equal -Actual (@(Compare-Snapshots -BeforeRows $snapBefore -AfterRows $rowsMinus | Where-Object Change -eq 'Removed').Count) -Expected 1 -Name 'removed host detected'
+Assert-Equal -Actual (@(Compare-Snapshot -BeforeRows $snapBefore -AfterRows $rowsMinus | Where-Object Change -eq 'Removed').Count) -Expected 1 -Name 'removed host detected'
 
 $planned = @([pscustomobject]@{ MachineName = 'direct' }, [pscustomobject]@{ MachineName = 'std' }, [pscustomobject]@{ MachineName = 'paid2016' }, [pscustomobject]@{ MachineName = 'ghost' })
-$v = @(Get-PlannedVerdicts -Planned $planned -AfterRows $rows)
+$v = @(Get-PlannedVerdict -Planned $planned -AfterRows $rows)
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'direct').Verdict -Expected 'CONVERTED' -Name 'planned converted'
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'std').Verdict -Expected 'NOT_CONVERTED' -Name 'planned not converted'
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'ghost').Verdict -Expected 'NOT_FOUND_AFTER' -Name 'planned not found'
 $paidPcore = [pscustomobject]@{ HostId = 'fake-a'; MachineName = 'duplicate'; Scenario = 'PhysicalCoreLicense'; LicenseType = 'Paid'; Check = 'OK'; PhysicalCoreLicensePlans = 'Paid' }
 $paygPcore = [pscustomobject]@{ HostId = 'fake-b'; MachineName = 'duplicate'; Scenario = 'PhysicalCoreLicense'; LicenseType = 'PAYG'; Check = 'OK'; PhysicalCoreLicensePlans = 'PAYG' }
 $planned = @([pscustomobject]@{ HostId = 'fake-a' }, [pscustomobject]@{ HostId = 'fake-b' }, [pscustomobject]@{ MachineName = 'duplicate' })
-$v = @(Get-PlannedVerdicts -Planned $planned -AfterRows @($paidPcore, $paygPcore))
+$v = @(Get-PlannedVerdict -Planned $planned -AfterRows @($paidPcore, $paygPcore))
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'fake-a').Verdict -Expected 'NOT_CONVERTED' -Name 'Paid pCore is not a PAYG conversion'
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'fake-b').Verdict -Expected 'CONVERTED' -Name 'configured PAYG pCore with a matching plan'
 Assert-Equal -Actual ($v | Where-Object Planned -eq 'duplicate').Verdict -Expected 'AMBIGUOUS_AFTER' -Name 'duplicate display names require a full HostId'

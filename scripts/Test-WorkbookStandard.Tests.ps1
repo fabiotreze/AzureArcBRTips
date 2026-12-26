@@ -70,15 +70,15 @@ Assert-True -Condition (-not (Test-PaletteFlagged -Palette '' -Key 'synthetic-pr
 $bilingualAllowed = @($allow.bilingualLabels)
 $changelogExceptions = @($allow.changelogBilingualExceptions)
 
-function Get-Items($Items, [object[]]$Conditions = @(), [bool]$Top = $true) {
+function Get-WorkbookItem($Items, [object[]]$Conditions = @(), [bool]$Top = $true) {
   foreach ($item in $Items) {
     $own = @(if ($item.conditionalVisibilities) { $item.conditionalVisibilities } elseif ($item.conditionalVisibility) { $item.conditionalVisibility })
     $all = @($Conditions) + $own
     [pscustomobject]@{ Item = $item; Conditions = $all; Top = $Top }
-    if ($item.type -eq 12) { Get-Items -Items $item.content.items -Conditions $all -Top $false }
+    if ($item.type -eq 12) { Get-WorkbookItem -Items $item.content.items -Conditions $all -Top $false }
   }
 }
-function Get-Formatters($Item) {
+function Get-Formatter($Item) {
   foreach ($f in @($Item.content.gridSettings.formatters)) { if ($f) { [pscustomobject]@{ Column = [string]$f.columnMatch; Formatter = $f } } }
   foreach ($key in 'titleContent', 'leftContent', 'rightContent', 'subtitleContent', 'secondaryContent') {
     $t = $Item.content.tileSettings.$key
@@ -104,7 +104,7 @@ function Split-TopLevel([string]$Body) {
   , $out
 }
 # Best effort: columns of the last "project" when only row filters, ordering, extend, project-away or project-rename follow it.
-function Get-ProjectedColumns([string]$Query) {
+function Get-ProjectedColumn([string]$Query) {
   if ($Query.TrimStart().StartsWith('{')) { return $null }
   $bare = [regex]::Replace($Query, '''(?:\\.|[^''\\])*''|"(?:\\.|[^"\\])*"', "''")
   $parts = [regex]::Split($bare, '\n\s*\|')
@@ -142,7 +142,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
   $label = Split-Path -Leaf $Path
   $raw = Get-LfText -Path $Path
   $workbook = $raw | ConvertFrom-Json -Depth 200
-  $entries = @(Get-Items -Items $workbook.items)
+  $entries = @(Get-WorkbookItem -Items $workbook.items)
 
   $scale = @($ownScale | Where-Object { $raw.Contains($_) })
   Assert-True -Condition ($scale.Count -eq 0) -Name "${label}: no own priority scale (circle emoji, PriorityNum)" -Detail ($scale -join ', ')
@@ -150,7 +150,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
   $badIcons = @(); $badPalettes = @(); $noMarker = @(); $bilingual = @(); $unbound = @()
   foreach ($entry in $entries) {
     $item = $entry.Item; $content = $item.content
-    foreach ($f in @(Get-Formatters -Item $item)) {
+    foreach ($f in @(Get-Formatter -Item $item)) {
       $options = $f.Formatter.formatOptions
       if ($options.thresholdsOptions -eq 'icons') {
         foreach ($rule in @($options.thresholdsGrid)) {
@@ -174,7 +174,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
     foreach ($text in $labels) { if (Test-Bilingual -Text ([string]$text)) { $bilingual += [string]$text } }
     if ($item.type -eq 3 -and $content.query -and $content.queryType -in @($null, 0, 1)) {
       $query = [string]$content.query
-      $columns = Get-ProjectedColumns -Query $query
+      $columns = Get-ProjectedColumn -Query $query
       $plain = -not ($query.TrimStart().StartsWith('{') -or $query -cmatch 'bag_unpack|evaluate|pivot')
       foreach ($f in @($content.gridSettings.formatters)) {
         if (-not $f) { continue }
@@ -227,7 +227,7 @@ function Test-Template([string]$Path, [string]$Name, [string]$Version, [string]$
   Assert-True -Condition ($serialized -ceq $Expected) -Name "${label}: serializedData equals the workbook JSON"
 }
 
-function Test-Docs([string]$Folder, [string]$Name, [string]$Version) {
+function Test-Doc([string]$Folder, [string]$Name, [string]$Version) {
   $dir = Join-Path $root "workbooks/$Folder"
   foreach ($guide in @(@{ File = 'README.md'; Lang = 'EN'; Line = 'Current version' }, @{ File = 'README.pt-BR.md'; Lang = 'PT'; Line = (U -Text 'Vers\u00e3o atual') })) {
     $path = Join-Path $dir $guide.File
@@ -295,7 +295,7 @@ foreach ($project in $arc.Keys) {
   $ptRaw = Test-Workbook -Project $project -Name $name -Path $ptWorkbookPath -Languages @('PT') -Version $version
   Test-Template -Path $enTemplate -Name $name -Version $version -Expected $raw
   Test-Template -Path $ptTemplate -Name $name -Version $version -Expected $ptRaw
-  Test-Docs -Folder $project -Name $name -Version $version
+  Test-Doc -Folder $project -Name $name -Version $version
   $checked += $workbookPath, $ptWorkbookPath, $enTemplate, $ptTemplate
 }
 
@@ -317,7 +317,7 @@ if ($versions.Count) {
     Test-Template -Path $templatePath -Name $postureName -Version $postureVersion -Expected $raw
     $checked += $workbookPath, $templatePath
   }
-  Test-Docs -Folder 'azure-security-posture-and-exposure' -Name $postureName -Version $postureVersion
+  Test-Doc -Folder 'azure-security-posture-and-exposure' -Name $postureName -Version $postureVersion
 }
 
 foreach ($file in $checked) {

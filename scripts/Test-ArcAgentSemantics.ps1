@@ -34,13 +34,13 @@ Import-Module Az.Accounts -ErrorAction Stop
 if (-not $Subscription) { $Subscription = (Get-AzContext -ErrorAction Stop).Subscription.Id }
 if (-not $Subscription) { throw 'An existing Azure context or -Subscription is required; no login is attempted.' }
 $workbook = Get-Content -LiteralPath $WorkbookPath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
-function Get-Items($Items) {
+function Get-WorkbookItem($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item.type -eq 12) { Get-Items -Items $item.content.items }
+    if ($item.type -eq 12) { Get-WorkbookItem -Items $item.content.items }
   }
 }
-$items = @(Get-Items -Items $workbook.items)
+$items = @(Get-WorkbookItem -Items $workbook.items)
 $script:caseCount = 0
 function Get-Query([string]$Name) { ($items | Where-Object name -eq $Name).content.query }
 function Get-Line([string]$Query, [string]$Prefix) {

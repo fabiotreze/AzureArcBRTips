@@ -228,7 +228,7 @@ function Find-SchemaPath {
   [pscustomobject]@{ Status = $status; Leaf = $cur }
 }
 
-function Get-EnumValues {
+function Get-EnumValue {
   param($Leaf)
   if ($Leaf -and $Leaf.Schema -and $Leaf.Schema.Contains('enum')) { return @($Leaf.Schema['enum'] | ForEach-Object { [string]$_ }) }
   @()
@@ -244,7 +244,7 @@ function Find-Definition {
 }
 
 # ---------- workbook parsing ----------
-function Get-WorkbookQueries {
+function Get-WorkbookQuery {
   param([string]$Path)
   $wb = Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable -Depth 100
   $queries = [Collections.Generic.List[object]]::new()
@@ -267,7 +267,7 @@ function Get-WorkbookQueries {
   [pscustomobject]@{ Queries = $queries; Params = $params }
 }
 
-function Expand-QueryPropertyAliases {
+function Expand-QueryPropertyAlias {
   param([string]$Query)
   $aliases = @([regex]::Matches($Query, "(?<![\w.])([A-Za-z_]\w*)\s*=\s*properties\b(?![.\[])") |
     ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
@@ -277,7 +277,7 @@ function Expand-QueryPropertyAliases {
   $Query
 }
 
-function Get-QueryNonCodeSpans {
+function Get-QueryNonCodeSpan {
   # Start/end character spans of KQL string literals and line comments. A match that STARTS inside one of
   # these spans is text, e.g. the literal 'properties.inexistente' - not a code reference - while a bracket
   # accessor like properties['agentVersion'] stays code, because "properties" itself is not inside any span.
@@ -295,10 +295,10 @@ function Test-InNonCodeSpan {
   $false
 }
 
-function Get-QueryPropertyPaths {
+function Get-QueryPropertyPath {
   param([string]$Query)
-  $Query = Expand-QueryPropertyAliases -Query $Query
-  $spans = Get-QueryNonCodeSpans -Query $Query
+  $Query = Expand-QueryPropertyAlias -Query $Query
+  $spans = Get-QueryNonCodeSpan -Query $Query
   $paths = [Collections.Generic.List[object]]::new()
   $segment = @'
 \.([A-Za-z_]\w*)|\[(?:'([^']+)'|"([^"]+)")\]
@@ -317,12 +317,12 @@ function Get-QueryPropertyPaths {
   $paths
 }
 
-function Get-QueryTypes {
+function Get-QueryType {
   param([string]$Query)
   @([regex]::Matches($Query, "'(microsoft\.[a-z0-9\.]+/[a-z0-9/]+)'", 'IgnoreCase') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Select-Object -Unique)
 }
 
-function Get-ChangeMapKeyLiterals {
+function Get-ChangeMapKeyLiteral {
   param([string]$Query)
   foreach ($column in [regex]::Matches($Query, '(?i)\|\s*mv-expand\s+(\w+)\s*=\s*bag_keys\(\s*properties\.changes\s*\)')) {
     $name = $column.Groups[1].Value
@@ -334,12 +334,12 @@ function Get-ChangeMapKeyLiterals {
   }
 }
 
-function Get-QueryEnumChecks {
+function Get-QueryEnumCheck {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '', Justification = 'Must stay case-sensitive (not the @{} literal default) so properties.Status and properties.status are tracked as distinct keys -- detecting that exact case mismatch is this function''s purpose; verified by the case-mismatch regression tests in Test-ArcWorkbookContract.Tests.ps1.')]
   # Heuristic: literals compared directly with a property (or with an alias assigned from it).
   param([string]$Query)
-  $Query = Expand-QueryPropertyAliases -Query $Query
-  $spans = Get-QueryNonCodeSpans -Query $Query
+  $Query = Expand-QueryPropertyAlias -Query $Query
+  $spans = Get-QueryNonCodeSpan -Query $Query
   $checks = [Collections.Generic.List[object]]::new()
   $keys = [Collections.Hashtable]::new()
   foreach ($m in [regex]::Matches($Query, "(?<![\w])properties(?:\.[A-Za-z_]\w*)+")) {
@@ -399,7 +399,7 @@ function Test-ArmPathInSpec {
   $null
 }
 
-function Get-AllSpecs {
+function Get-AllSpec {
   $specs = @{}
   $hc = Get-SpecSet -Service hybridcompute -Version $HybridComputeVersion
   if (-not $hc) { throw "HybridCompute spec $HybridComputeVersion not found." }
@@ -432,12 +432,12 @@ function Invoke-ContractCheck {
   $findings = [Collections.Generic.List[object]]::new()
   $add = { param($Layer, $Wb, $Item, $Status, $Detail) $findings.Add([pscustomobject]@{ Layer = $Layer; Workbook = $Wb; Item = $Item; Status = $Status; Detail = $Detail }) }
 
-  $specs = Get-AllSpecs
+  $specs = Get-AllSpec
   $argTables = Get-ArgTableMap
 
   foreach ($wbPath in $Workbooks) {
     $wbName = [IO.Path]::GetFileNameWithoutExtension($wbPath) -replace '-workbook$', ''
-    $parsed = Get-WorkbookQueries -Path $wbPath
+    $parsed = Get-WorkbookQuery -Path $wbPath
 
     foreach ($q in $parsed.Queries) {
       $text = $q.Query.Trim()
@@ -467,7 +467,7 @@ function Invoke-ContractCheck {
         if ($table -and (Get-QueryFirstLine -Query $text) -match '^[A-Za-z]+\s*(\||$)') { & $add 'ARG-table' $wbName $q.Name 'FAIL' "table '$table' is not in the Learn supported-tables list" }
         continue
       }
-      $types = Get-QueryTypes -Query $text
+      $types = Get-QueryType -Query $text
       if ($table -eq 'resourcechanges') {
         # Type literals are the changed (target) resource types, and properties.* is the change record, not the target resource schema.
         foreach ($t in $types) {
@@ -475,8 +475,8 @@ function Invoke-ContractCheck {
           if ($listed) { & $add 'ARG-type' $wbName "$($q.Name): $t" 'OK' "target type, listed under: $($listed -join ', ')" }
           else { & $add 'ARG-type' $wbName "$($q.Name): $t" 'FAIL' 'target type is not listed under any Learn table' }
         }
-        $changeKeys = @(Get-ChangeMapKeyLiterals -Query $text)
-        foreach ($pth in (Get-QueryPropertyPaths -Query $text | Where-Object { -not $_.InLiteral -or $_.Text -cin $changeKeys } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
+        $changeKeys = @(Get-ChangeMapKeyLiteral -Query $text)
+        foreach ($pth in (Get-QueryPropertyPath -Query $text | Where-Object { -not $_.InLiteral -or $_.Text -cin $changeKeys } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
           $src = Get-SourceNote -PathText $pth.Text -Types @('resourcechanges')
           if (-not $src -and $pth.Text -cin $changeKeys) {
             $settingSource = Get-SourceNote -PathText $pth.Text -Types $types
@@ -498,7 +498,7 @@ function Invoke-ContractCheck {
       $uncovered = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -match 'microsoft\.(advisor|policyinsights|authorization|resources)/' })
       $other = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -notin $uncovered })
       $statusRank = @{ Found = 3; CaseOnly = 2; Freeform = 1 }
-      foreach ($pth in (Get-QueryPropertyPaths -Query $text | Where-Object { -not $_.InLiteral } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
+      foreach ($pth in (Get-QueryPropertyPath -Query $text | Where-Object { -not $_.InLiteral } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
         if ($pth.Unparsed) {
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' 'syntax not analyzed beyond this point (e.g. a numeric/variable array index)'
           continue
@@ -543,7 +543,7 @@ function Invoke-ContractCheck {
         }
       }
 
-      foreach ($chk in (Get-QueryEnumChecks -Query $text | Sort-Object Path, Literal, CaseSensitive -Unique -CaseSensitive)) {
+      foreach ($chk in (Get-QueryEnumCheck -Query $text | Sort-Object Path, Literal, CaseSensitive -Unique -CaseSensitive)) {
         $segs = $chk.Path -split '\.'
         $enum = @()
         $enumTypes = @()
@@ -554,7 +554,7 @@ function Invoke-ContractCheck {
             if (-not $def) { continue }
             $r = Find-SchemaPath -Root $def.Schema -File $def.File -Spec $spec -Segments $segs
             if ($r.Status -in 'Found', 'CaseOnly') {
-              $values = @(Get-EnumValues -Leaf $r.Leaf)
+              $values = @(Get-EnumValue -Leaf $r.Leaf)
               if ($values.Count) { $enum += $values; $enumTypes += $t }
             }
           }
@@ -597,13 +597,13 @@ function Get-PropertyAccessExpression {
 function Invoke-LiveCheck {
   param([string[]]$Workbooks, [string[]]$Subs)
   $out = [Collections.Generic.List[object]]::new()
-  $specs = Get-AllSpecs
+  $specs = Get-AllSpec
   $byType = @{}
   foreach ($wbPath in $Workbooks) {
-    foreach ($q in (Get-WorkbookQueries -Path $wbPath).Queries) {
+    foreach ($q in (Get-WorkbookQuery -Path $wbPath).Queries) {
       if ($q.Query.Trim().StartsWith('{')) { continue }
-      $types = Get-QueryTypes -Query $q.Query | Where-Object { $script:TypeMap.ContainsKey($_) }
-      $paths = Get-QueryPropertyPaths -Query $q.Query
+      $types = Get-QueryType -Query $q.Query | Where-Object { $script:TypeMap.ContainsKey($_) }
+      $paths = Get-QueryPropertyPath -Query $q.Query
       foreach ($t in $types) {
         foreach ($p in $paths) {
           if (-not $byType.ContainsKey($t)) { $byType[$t] = @{} }

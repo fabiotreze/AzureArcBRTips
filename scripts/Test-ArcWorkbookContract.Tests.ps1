@@ -43,33 +43,33 @@ Assert-Equal -Actual (Get-Status -path 'properties.Status') -Expected 'CaseOnly'
 Assert-Equal -Actual (Get-Status -path 'properties.agentVersionX') -Expected 'Missing' -Name 'unknown property'
 Assert-Equal -Actual (Get-Status -path 'properties.brokenRef') -Expected 'Unknown' -Name 'an unresolved $ref is Unknown, not treated as a missing property'
 Assert-Equal -Actual ((Resolve-SpecRef -Ref 'b.json' -File 'a.json' -Spec $spec).File) -Expected 'b.json' -Name '$ref without a # fragment resolves the whole referenced document, instead of throwing'
-Assert-Equal -Actual ((Get-EnumValues (Find-SchemaPath -Root $root -File 'a.json' -Spec $spec -Segments 'properties', 'status').Leaf) -join ',') -Expected 'Connected,Disconnected,Error,AwaitingConnection' -Name 'enum values'
+Assert-Equal -Actual ((Get-EnumValue (Find-SchemaPath -Root $root -File 'a.json' -Spec $spec -Segments 'properties', 'status').Leaf) -join ',') -Expected 'Connected,Disconnected,Error,AwaitingConnection' -Name 'enum values'
 
 $q = "resources`n| where type =~ 'microsoft.hybridcompute/machines'`n| extend s=tostring(properties.status), v=properties['agentVersion']`n| where s =~ 'Healthy' and properties.status in~ ('Connected','Expired')"
-Assert-Equal -Actual ((Get-QueryPropertyPaths $q | ForEach-Object Text | Sort-Object -Unique) -join ',') -Expected 'properties.agentVersion,properties.status' -Name 'property paths incl. bracket syntax'
-Assert-Equal -Actual ((Get-QueryEnumChecks $q | ForEach-Object Literal | Sort-Object -Unique) -join ',') -Expected 'Connected,Expired,Healthy' -Name 'enum literals incl. alias'
-Assert-Equal -Actual (Get-QueryTypes $q) -Expected 'microsoft.hybridcompute/machines' -Name 'type literal'
+Assert-Equal -Actual ((Get-QueryPropertyPath $q | ForEach-Object Text | Sort-Object -Unique) -join ',') -Expected 'properties.agentVersion,properties.status' -Name 'property paths incl. bracket syntax'
+Assert-Equal -Actual ((Get-QueryEnumCheck $q | ForEach-Object Literal | Sort-Object -Unique) -join ',') -Expected 'Connected,Expired,Healthy' -Name 'enum literals incl. alias'
+Assert-Equal -Actual (Get-QueryType $q) -Expected 'microsoft.hybridcompute/machines' -Name 'type literal'
 $aliasQuery = "resources | extend p = properties | extend s=tostring(p.status), a=p['agentVersion'], c=p.settings.architecture | where s == 'Expired'"
-Assert-Equal -Actual ((Get-QueryPropertyPaths $aliasQuery | ForEach-Object Text | Sort-Object -Unique) -join ',') -Expected 'properties.agentVersion,properties.settings.architecture,properties.status' -Name 'root property alias paths'
-Assert-Equal -Actual ((Get-QueryEnumChecks $aliasQuery | ForEach-Object Literal) -join ',') -Expected 'Expired' -Name 'enum through root property alias'
-Assert-Equal -Actual (@(Get-QueryPropertyPaths "resources | extend p=properties | project x=other.p.status, y=somep.status").Count) -Expected 0 -Name 'alias does not match suffixes or nested fields'
+Assert-Equal -Actual ((Get-QueryPropertyPath $aliasQuery | ForEach-Object Text | Sort-Object -Unique) -join ',') -Expected 'properties.agentVersion,properties.settings.architecture,properties.status' -Name 'root property alias paths'
+Assert-Equal -Actual ((Get-QueryEnumCheck $aliasQuery | ForEach-Object Literal) -join ',') -Expected 'Expired' -Name 'enum through root property alias'
+Assert-Equal -Actual (@(Get-QueryPropertyPath "resources | extend p=properties | project x=other.p.status, y=somep.status").Count) -Expected 0 -Name 'alias does not match suffixes or nested fields'
 
 $literalQuery = "resources | where SomeColumn == 'properties.inexistente'"
-Assert-Equal -Actual (@(Get-QueryPropertyPaths $literalQuery | Where-Object { -not $_.InLiteral }).Count) -Expected 0 -Name 'a quoted literal is flagged InLiteral, not treated as a code reference'
+Assert-Equal -Actual (@(Get-QueryPropertyPath $literalQuery | Where-Object { -not $_.InLiteral }).Count) -Expected 0 -Name 'a quoted literal is flagged InLiteral, not treated as a code reference'
 $quotedPath = 'resources | project x=properties["status"]'
-Assert-Equal -Actual (Get-QueryPropertyPaths $quotedPath).Text -Expected 'properties.status' -Name 'double-quoted property accessors are also recognized'
+Assert-Equal -Actual (Get-QueryPropertyPath $quotedPath).Text -Expected 'properties.status' -Name 'double-quoted property accessors are also recognized'
 $enumPaths = "resources | where properties.status == 'Connected' or properties.Status == 'WrongCase' // properties.status == 'comment'"
-Assert-Equal -Actual ((Get-QueryEnumChecks $enumPaths | Sort-Object Literal | ForEach-Object { "$($_.Path)=$($_.Literal)" }) -join ',') -Expected 'properties.status=Connected,properties.Status=WrongCase' -Name 'enum checks keep property casing and ignore comments'
+Assert-Equal -Actual ((Get-QueryEnumCheck $enumPaths | Sort-Object Literal | ForEach-Object { "$($_.Path)=$($_.Literal)" }) -join ',') -Expected 'properties.status=Connected,properties.Status=WrongCase' -Name 'enum checks keep property casing and ignore comments'
 $indexQuery = "resources | where properties.lista[0].inexistente == 'x'"
-$idxPath = @(Get-QueryPropertyPaths $indexQuery)[0]
+$idxPath = @(Get-QueryPropertyPath $indexQuery)[0]
 Assert-Equal -Actual $idxPath.Text -Expected 'properties.lista' -Name 'a numeric index still stops segment parsing at the bracket'
 Assert-Equal -Actual $idxPath.Unparsed -Expected $true -Name 'a numeric index after a path is flagged Unparsed instead of silently truncated'
 Assert-Equal -Actual (Get-QueryFirstLine "// c`nNotATable | take 1") -Expected 'NotATable | take 1' -Name 'Get-QueryFirstLine skips leading comments like Get-QueryTable does'
 Assert-Equal -Actual (Get-PropertyAccessExpression @('properties', 'foo.bar')) -Expected "properties['foo.bar']" -Name "a bracket segment with an embedded dot stays bracketed, it is not re-joined into a nested properties.foo.bar path"
 Assert-Equal -Actual (Get-PropertyAccessExpression @('properties', 'status')) -Expected 'properties.status' -Name 'a simple identifier segment uses dot notation'
-Assert-Equal -Actual ((Get-QueryEnumChecks "resources | where properties.status == 'connected'")[0].CaseSensitive) -Expected $true -Name '== is a case-sensitive KQL comparison'
-Assert-Equal -Actual ((Get-QueryEnumChecks "resources | where properties.status =~ 'connected'")[0].CaseSensitive) -Expected $false -Name '=~ is a case-insensitive KQL comparison'
-Assert-Equal -Actual ((Get-QueryEnumChecks "resources | where tolower(properties.status) == 'connected'")[0].CaseSensitive) -Expected $false -Name 'tolower() on the key makes an == comparison case-insensitive in practice'
+Assert-Equal -Actual ((Get-QueryEnumCheck "resources | where properties.status == 'connected'")[0].CaseSensitive) -Expected $true -Name '== is a case-sensitive KQL comparison'
+Assert-Equal -Actual ((Get-QueryEnumCheck "resources | where properties.status =~ 'connected'")[0].CaseSensitive) -Expected $false -Name '=~ is a case-insensitive KQL comparison'
+Assert-Equal -Actual ((Get-QueryEnumCheck "resources | where tolower(properties.status) == 'connected'")[0].CaseSensitive) -Expected $false -Name 'tolower() on the key makes an == comparison case-insensitive in practice'
 Assert-Equal -Actual (Get-QueryTable 'resources') -Expected 'resources' -Name 'table of a single-line query'
 Assert-Equal -Actual (Get-QueryTable "// c`nAdvisorResources | take 1") -Expected 'advisorresources' -Name 'table after comment, case-insensitive'
 Assert-Equal -Actual (Get-QueryTable "// c`nresourcechanges | where properties.targetResourceType =~ 'microsoft.azurearcdata/sqlserverlicenses'") -Expected 'resourcechanges' -Name 'table of a change-history query'
@@ -87,9 +87,9 @@ $spec.Files['a.json'].definitions.SqlVirtualMachine = @{ properties = @{ propert
   sqlImageSku = @{ type = 'string'; enum = @('Developer', 'Enterprise') }
   sqlServerLicenseType = @{ type = 'string'; enum = @('AHUB', 'DR', 'PAYG') }
 } } } }
-function Get-AllSpecs { @{ hybridcompute = @($spec); sqlvirtualmachine = @($spec) } }
+function Get-AllSpec { @{ hybridcompute = @($spec); sqlvirtualmachine = @($spec) } }
 function Get-ArgTableMap { @{ resources = @('microsoft.hybridcompute/machines/extensions', 'microsoft.hybridcompute/machines', 'microsoft.sqlvirtualmachine/sqlvirtualmachines'); resourcechanges = @() } }
-function Get-WorkbookQueries([string]$Path) {
+function Get-WorkbookQuery([string]$Path) {
   $query = switch ($Path) {
     'changes.json' {
       "resourcechanges | where properties.targetResourceType =~ 'microsoft.hybridcompute/machines/extensions' | mv-expand Key = bag_keys(properties.changes) | where Key in~ ('properties.settings.LicenseType','properties.settings.enableExtendedSecurityUpdates','properties.settings.UsePhysicalCoreLicense.IsApplied','properties.settings.ConsentToRecurringPAYG.Consented','properties.settings.UnknownExample')"
@@ -151,12 +151,12 @@ $specCaseOnly = [pscustomobject]@{ Service = 'hybridcompute'; Version = 'v2'; Tr
   'g.json' = @{ definitions = @{ Machine = @{ type = 'object'; properties = @{ properties = @{ type = 'object'; properties = @{ Status = @{ type = 'string' } } } } } } }
 } }
 function Get-ArgTableMap { @{ resources = @('microsoft.hybridcompute/machines') } }
-function Get-WorkbookQueries([string]$Path) {
+function Get-WorkbookQuery([string]$Path) {
   [pscustomobject]@{ Queries = @([pscustomobject]@{ Name = 'fixture'; Query = "resources | where type =~ 'microsoft.hybridcompute/machines' | where properties.status == 'Connected'" }) }
 }
 foreach ($order in @(@($specFreeform, $specCaseOnly), @($specCaseOnly, $specFreeform))) {
   $script:specOrder = $order
-  function Get-AllSpecs { @{ hybridcompute = $script:specOrder } }
+  function Get-AllSpec { @{ hybridcompute = $script:specOrder } }
   $orderFindings = Invoke-ContractCheck -Workbooks @('order-test.json')
   $statusFound = ($orderFindings | Where-Object Item -like '*properties.status').Status
   Assert-Equal -Actual $statusFound -Expected 'WARN' -Name "case-mismatch outranks free-form regardless of spec order (($($order[0].Version) checked first))"
@@ -169,8 +169,8 @@ $specStable = [pscustomobject]@{ Service = 'hybridcompute'; Version = 'v1'; Trac
 $specPreview = [pscustomobject]@{ Service = 'hybridcompute'; Version = 'v2'; Track = 'preview'; Files = @{
   'p2.json' = @{ definitions = @{ Machine = @{ type = 'object'; properties = @{ properties = @{ type = 'object'; properties = @{ agentVersion = @{ type = 'string' } } } } } } }
 } }
-function Get-AllSpecs { @{ hybridcompute = @($specStable, $specPreview) } }
-function Get-WorkbookQueries([string]$Path) {
+function Get-AllSpec { @{ hybridcompute = @($specStable, $specPreview) } }
+function Get-WorkbookQuery([string]$Path) {
   [pscustomobject]@{ Queries = @([pscustomobject]@{ Name = 'fixture'; Query = "resources | where type =~ 'microsoft.hybridcompute/machines' | where isnotempty(properties.agentVersion)" }) }
 }
 $previewFindings = Invoke-ContractCheck -Workbooks @('preview-test.json')

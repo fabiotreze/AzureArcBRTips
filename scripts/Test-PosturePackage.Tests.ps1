@@ -37,13 +37,13 @@ function Test-Bom([string]$Path) {
   $b = [IO.File]::ReadAllBytes($Path)
   $b.Length -ge 3 -and $b[0] -eq 239 -and $b[1] -eq 187 -and $b[2] -eq 191
 }
-function Get-WorkbookItems($Items) {
+function Get-WorkbookItem($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item['type'] -eq 12 -and $item['content']) { Get-WorkbookItems -Items $item['content']['items'] }
+    if ($item['type'] -eq 12 -and $item['content']) { Get-WorkbookItem -Items $item['content']['items'] }
   }
 }
-function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
+function Get-WorkbookQuerySignature($Items, [string]$Parent = '') {
   foreach ($item in $Items) {
     $name = "$Parent/$($item['name'])"
     $c = $item['content']
@@ -52,7 +52,7 @@ function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
     foreach ($p in $c['parameters']) {
       if ($p['query']) { New-WorkbookQuerySignature -Name "$name/$($p['name'])" -Content $p -Item $item }
     }
-    if ($item['type'] -eq 12) { Get-WorkbookQuerySignatures -Items $c['items'] -Parent $name }
+    if ($item['type'] -eq 12) { Get-WorkbookQuerySignature -Items $c['items'] -Parent $name }
   }
 }
 function New-WorkbookQuerySignature {
@@ -152,15 +152,15 @@ foreach ($language in $guides.Keys) {
   Assert-True -Condition ([string]$template['contentVersion'] -ceq "$version.0") -Name "$language template contentVersion is $version.0" -Detail ([string]$template['contentVersion'])
 
   $workbook = $wbText | ConvertFrom-Json -AsHashtable -Depth 200
-  $parameters = @(Get-WorkbookItems -Items $workbook['items'] | Where-Object { $_['type'] -eq 9 } | ForEach-Object { $_['content']['parameters'] })
+  $parameters = @(Get-WorkbookItem -Items $workbook['items'] | Where-Object { $_['type'] -eq 9 } | ForEach-Object { $_['content']['parameters'] })
   $badge = @($parameters | Where-Object { $_['name'] -ceq 'VersaoWorkbook' }) | Select-Object -First 1
   $history = @($parameters | Where-Object { $_['name'] -ceq 'ChangeLog' }) | Select-Object -First 1
   Assert-True -Condition ($badge -and [string]$badge['value'] -ceq $version) -Name "$language in-workbook version (VersaoWorkbook) is $version" -Detail $(if ($badge) { [string]$badge['value'] })
   Assert-True -Condition ($history -and [string]$history['value'] -match "^VERS(?:ION|\u00c3O) $([regex]::Escape($version))\b") -Name "$language in-workbook history (ChangeLog) starts with VERSION/VERSAO $version"
   Assert-True -Condition ([regex]::Matches([string]$history['value'], '(?m)^VERS(?:ION|\u00c3O) \d+\.\d+\.\d+').Count -eq 5) -Name "$language workbook history includes five releases"
 
-  $items = @(Get-WorkbookItems -Items $workbook['items'])
-  $querySignatures[$language] = @(Get-WorkbookQuerySignatures -Items $workbook['items'])
+  $items = @(Get-WorkbookItem -Items $workbook['items'])
+  $querySignatures[$language] = @(Get-WorkbookQuerySignature -Items $workbook['items'])
   $evidenceNames = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
   $withoutId = @(foreach ($name in $evidenceNames) {
     $item = $items | Where-Object { $_['name'] -ceq $name } | Select-Object -First 1

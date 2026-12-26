@@ -651,10 +651,10 @@ try {
 }
 Write-Host -Object "$($cases.Count - $failed)/$($cases.Count) mock tests passed."
 if ($failed) { exit 1 }
-function Get-WorkbookItems($Items) {
+function Get-WorkbookItem($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item.type -eq 12) { Get-WorkbookItems -Items $item.content.items }
+    if ($item.type -eq 12) { Get-WorkbookItem -Items $item.content.items }
   }
 }
 foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resource-reconciliation') {
@@ -682,7 +682,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
   foreach ($edition in @(@{ Lang = 'EN'; Raw = $raw }, @{ Lang = 'PT'; Raw = $ptRaw })) {
     $language = $edition.Lang
     $editionWorkbook = $edition.Raw | ConvertFrom-Json -Depth 100
-    $editionItems = @(Get-WorkbookItems -Items $editionWorkbook.items)
+    $editionItems = @(Get-WorkbookItem -Items $editionWorkbook.items)
     $editionParameters = @($editionItems | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
     $globalBlock = $editionWorkbook.items[0]
     $lang = @($editionParameters | Where-Object name -eq 'Language')
@@ -740,7 +740,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       if ($match.Groups[1].Value -cnotin $names) { throw "Undefined parameter in $project/${language}: $($match.Value)" }
     }
   }
-  $items = @(Get-WorkbookItems -Items $workbook.items)
+  $items = @(Get-WorkbookItem -Items $workbook.items)
   $parameters = @($items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
   $version = $template.contentVersion -replace '\.0$',''
   $projectDir = Join-Path $PSScriptRoot "..\workbooks\$project"
@@ -841,7 +841,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "Diagnostic color rules must not present unassessed health as success: $name"
       }
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $agent = @{}; foreach ($item in $editionItems.Items) { $agent[$item.name] = $item.content.query }
       foreach ($param in $editionItems.Items.content.parameters | Where-Object name -in 'ExtAvailable','ExtAvailableJson') {
         if (($param.query | ConvertFrom-Json).path -cnotlike '/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/*') {
@@ -870,7 +870,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "SQL capacity regression: $($item.name)"
       }
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $payg = @{}; foreach ($item in $editionItems.Items) { $payg[$item.name] = $item.content.query }
       foreach ($name in 'summary_metrics','license_matrix','review_table','firstwave_table','full_inventory','architecture_options','official_billable_connected') {
         $query = $payg[$name]
@@ -906,7 +906,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     foreach ($footerCase in @(
         @{ Raw = $raw; Notice = 'Created with AI assistance; AI-generated content may be inaccurate.'; Other = 'footer-pt' },
         @{ Raw = $ptRaw; Notice = [regex]::Unescape('Conte\u00fado criado com assist\u00eancia de IA; o conte\u00fado gerado por IA pode conter imprecis\u00f5es.'); Other = 'footer-en' })) {
-      $footers = @(Get-WorkbookItems -Items ($footerCase.Raw | ConvertFrom-Json -Depth 100).items | Where-Object { $_.type -eq 1 -and $_.name -like 'footer-*' })
+      $footers = @(Get-WorkbookItem -Items ($footerCase.Raw | ConvertFrom-Json -Depth 100).items | Where-Object { $_.type -eq 1 -and $_.name -like 'footer-*' })
       if ($footers.Count -ne 1 -or $footers[0].conditionalVisibilities -or $footers[0].name -ceq $footerCase.Other -or
           -not $footers[0].content.json.Contains($footerCase.Notice)) {
         throw "Each edition needs exactly one always-visible footer in its own language with the AI notice: $($footerCase.Notice)"
@@ -939,7 +939,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         -not $license.content.query.Contains('| where isnotempty(finding)')) {
       throw 'Reconciliation exception-only filters or unknown-metadata preservation regressed.'
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $recon = @{}; foreach ($item in $editionItems.Items) { $recon[$item.name] = $item.content.query }
       foreach ($check in @(@('fci-host-no-node', 'nodeKey'), @('fci-node-not-declared', 'clusterKey'))) {
         $query = $recon[$check[0]]

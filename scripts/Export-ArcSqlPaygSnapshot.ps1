@@ -102,7 +102,7 @@ function Get-EditionRank {
   else { 0 }
 }
 
-function New-HostRecords {
+function New-HostRecord {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds and returns in-memory pscustomobject records only -- no file, registry, or external resource is changed.')]
   param($Instances, $Machines, $Extensions, $Licenses, [string]$SnapshotLabel, [string]$CapturedAt)
 
@@ -233,7 +233,7 @@ function Invoke-SnapshotMain {
   }
 
   $stamp = (Get-Date).ToUniversalTime()
-  $records = @(New-HostRecords -Instances $data.Instances -Machines $data.Machines -Extensions $data.Extensions -Licenses $data.Licenses -SnapshotLabel $Label -CapturedAt $stamp.ToString('s'))
+  $records = @(New-HostRecord -Instances $data.Instances -Machines $data.Machines -Extensions $data.Extensions -Licenses $data.Licenses -SnapshotLabel $Label -CapturedAt $stamp.ToString('s'))
   $null = New-Item -ItemType Directory -Force -Path $OutDir
   $safe = ($Label -replace '[^A-Za-z0-9._-]', '_')
   $file = Join-Path $OutDir ("snapshot_{0}_{1}.csv" -f $safe, $stamp.ToString('yyyyMMdd_HHmmss'))
