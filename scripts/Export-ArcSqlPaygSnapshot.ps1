@@ -111,15 +111,15 @@ function New-HostRecords {
     $hostId = $g.Name
     $m = $machineBy[$hostId]; $x = $extBy[$hostId]
     $editions = @($g.Group | ForEach-Object { [string]$_.Edition } | Sort-Object -Unique)
-    $versions = @($g.Group | ForEach-Object { ConvertTo-VersionMajor ([string]$_.Version) } | Sort-Object -Unique)
+    $versions = @($g.Group | ForEach-Object { ConvertTo-VersionMajor -Version ([string]$_.Version) } | Sort-Object -Unique)
     $activeRows = @($g.Group | Where-Object InstanceLicenseType -ne 'HADR')
     $rankRows = if ($activeRows.Count) { $activeRows } else { $g.Group }
-    $topRank = ($rankRows | ForEach-Object { Get-EditionRank ([string]$_.Edition) } | Measure-Object -Maximum).Maximum
+    $topRank = ($rankRows | ForEach-Object { Get-EditionRank -Edition ([string]$_.Edition) } | Measure-Object -Maximum).Maximum
     $topEdition = switch ($topRank) { 6 { 'Enterprise' } 5 { 'Standard' } 4 { 'Web' } 3 { 'Express' } 2 { 'Developer' } 1 { 'Evaluation' } default { 'Not identified' } }
     $active = $activeRows.Count
     $freeOnly = @($g.Group | Where-Object { ([string]$_.Edition) -notmatch 'Developer|Evaluation|Express' }).Count -eq 0
     $esuVersion = @($g.Group | Where-Object {
-      (ConvertTo-VersionMajor ([string]$_.Version)) -in 'SQL Server 2014', 'SQL Server 2016' -and
+      (ConvertTo-VersionMajor -Version ([string]$_.Version)) -in 'SQL Server 2014', 'SQL Server 2016' -and
       ([string]$_.Edition) -notmatch '\b(?:Developer|Evaluation|Express|Web)\b'
     }).Count -gt 0
     $serverCal = @($g.Group | Where-Object InstanceLicenseType -eq 'ServerCAL').Count -gt 0
@@ -146,7 +146,7 @@ function New-HostRecords {
     if ($topEdition -in 'Express', 'Developer', 'Evaluation' -or ($active -eq 0 -and -not $hostIsLinux)) { $cores = 0 }
     elseif ($serverCal -or $extState -ne 'Succeeded' -or $pcore -or $topEdition -eq 'Not identified' -or $null -eq $raw -or $raw -le 0) { $cores = $null }
     elseif ($topEdition -eq 'Standard') {
-      $standard2025 = $rankRows | Where-Object { (Get-EditionRank $_.Edition) -eq 5 -and (ConvertTo-VersionMajor $_.Version) -eq 'SQL Server 2025' } | Select-Object -First 1
+      $standard2025 = $rankRows | Where-Object { (Get-EditionRank -Edition $_.Edition) -eq 5 -and (ConvertTo-VersionMajor -Version $_.Version) -eq 'SQL Server 2025' } | Select-Object -First 1
       $stdLimit = if ($standard2025) { 32 } else { 24 }
       $cores = [math]::Max(4, [math]::Min($raw, $stdLimit))
     }

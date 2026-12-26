@@ -162,24 +162,24 @@ if ($Worker) {
   $items = @()
   $arguments = @{ MaxRetries = 0 }
   switch ($Case) {
-    'success' { $items = @(New-Query 'ok') }
-    'empty-success' { $items = @(New-Query 'empty') }
-    'arg-paged' { $items = @(New-Query 'paged') }
-    'arg-retry-page' { $items = @(New-Query 'retry-page'); $arguments.MaxRetries = 1 }
-    'arg-retry-500' { $items = @(New-Query 'retry-500'); $arguments.MaxRetries = 1 }
-    'arg-incomplete' { $items = @(New-Query 'incomplete') }
-    'arg-incomplete-scope' { $items = @(New-Query 'scope-truncated') }
-    'arg-missing-count' { $items = @(New-Query 'missing-count') }
-    'arg-exact-cap' { $items = @(New-Query 'exact-cap') }
-    'arg-repeated-token' { $items = @(New-Query 'repeated-token') }
-    'arg-parameter-incomplete' { $parameters = @(New-Parameter 'Incomplete' 'incomplete') }
+    'success' { $items = @(New-Query -Query 'ok') }
+    'empty-success' { $items = @(New-Query -Query 'empty') }
+    'arg-paged' { $items = @(New-Query -Query 'paged') }
+    'arg-retry-page' { $items = @(New-Query -Query 'retry-page'); $arguments.MaxRetries = 1 }
+    'arg-retry-500' { $items = @(New-Query -Query 'retry-500'); $arguments.MaxRetries = 1 }
+    'arg-incomplete' { $items = @(New-Query -Query 'incomplete') }
+    'arg-incomplete-scope' { $items = @(New-Query -Query 'scope-truncated') }
+    'arg-missing-count' { $items = @(New-Query -Query 'missing-count') }
+    'arg-exact-cap' { $items = @(New-Query -Query 'exact-cap') }
+    'arg-repeated-token' { $items = @(New-Query -Query 'repeated-token') }
+    'arg-parameter-incomplete' { $parameters = @(New-Parameter -Name 'Incomplete' -Query 'incomplete') }
     'cached-query' {
-      $items = @((New-Query 'ok' 'first'), (New-Query 'ok' 'second'))
+      $items = @((New-Query -Query 'ok' -Name 'first'), (New-Query -Query 'ok' -Name 'second'))
       $arguments.CacheQueries = $true
     }
     'burst-cache-rejected' {
       # -Burst runspaces cannot see $queryCache; the combination must fail loudly, not silently report CacheHit=false.
-      $items = @(New-Query 'ok')
+      $items = @(New-Query -Query 'ok')
       $arguments.Burst = $true
       $arguments.CacheQueries = $true
     }
@@ -188,7 +188,7 @@ if ($Worker) {
         name = 'OsFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','
         value = @('value::all'); jsonData = '["windows","linux"]'; typeSettings = @{ selectAllValue = 'All' }
       })
-      $items = @(New-Query 'observe:{OsFilter}')
+      $items = @(New-Query -Query 'observe:{OsFilter}')
       $arguments.FilterCombos = 'Subsets'
     }
     'combo-dependent-recompute' {
@@ -196,19 +196,19 @@ if ($Worker) {
       # recomputed per filter combo, not stuck at the base ("All") value.
       $parameters = @(
         [pscustomobject]@{ name = 'OsFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = '["windows","linux"]'; typeSettings = @{ selectAllValue = 'All' } },
-        (New-Parameter 'DerivedSummary' 'derive:{OsFilter}')
+        (New-Parameter -Name 'DerivedSummary' -Query 'derive:{OsFilter}')
       )
-      $items = @(New-Query 'observe:{DerivedSummary}')
+      $items = @(New-Query -Query 'observe:{DerivedSummary}')
       $arguments.FilterCombos = 'OneFactor'
     }
     'combo-dependency-chain' {
       $parameters = @(
         [pscustomobject]@{ name = 'OsFilter'; type = 2; quote = "'"; value = @('windows'); jsonData = '["linux"]' },
-        (New-Parameter 'Derived' 'derive:{OsFilter}'),
-        (New-Parameter 'Final' 'derive:resolved {Derived}'),
-        (New-Parameter 'Manual' 'fail-{OsFilter}')
+        (New-Parameter -Name 'Derived' -Query 'derive:{OsFilter}'),
+        (New-Parameter -Name 'Final' -Query 'derive:resolved {Derived}'),
+        (New-Parameter -Name 'Manual' -Query 'fail-{OsFilter}')
       )
-      $items = @(New-Query 'observe:{Final}/{Manual}')
+      $items = @(New-Query -Query 'observe:{Final}/{Manual}')
       $arguments.FilterCombos = 'OneFactor'
       $arguments.SetParam = @{ Manual = 'manual' }
     }
@@ -220,13 +220,13 @@ if ($Worker) {
         [pscustomobject]@{ name = 'OsFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = $optionsJson; typeSettings = @{ selectAllValue = 'All' } },
         [pscustomobject]@{ name = 'StatusFilter'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; value = @('value::all'); jsonData = $optionsJson; typeSettings = @{ selectAllValue = 'All' } }
       )
-      $items = @(New-Query 'observe:ok')
+      $items = @(New-Query -Query 'observe:ok')
       $arguments.FilterCombos = 'Full'
     }
     'nested-language' {
       $items = @([pscustomobject]@{
         type = 12; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'EN' }
-        content = @{ items = @(New-Query 'fail-hidden') }
+        content = @{ items = @(New-Query -Query 'fail-hidden') }
       })
       $arguments.Language = 'PT'
     }
@@ -236,9 +236,9 @@ if ($Worker) {
       $items = @([pscustomobject]@{
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'MockTab' }
         content = @{ items = @(
-          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'PT' }; content = @{ parameters = @(New-Parameter 'Greeting' $null 'Oi') } },
-          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'EN' }; content = @{ parameters = @(New-Parameter 'Greeting' $null 'Hello') } },
-          (New-Query 'observe:{Greeting}')
+          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'PT' }; content = @{ parameters = @(New-Parameter -Name 'Greeting' -Query $null -Value 'Oi') } },
+          [pscustomobject]@{ type = 9; conditionalVisibility = @{ parameterName = 'Language'; comparison = 'isEqualTo'; value = 'EN' }; content = @{ parameters = @(New-Parameter -Name 'Greeting' -Query $null -Value 'Hello') } },
+          (New-Query -Query 'observe:{Greeting}')
         ) }
       })
       $arguments.Language = 'PT'
@@ -252,7 +252,7 @@ if ($Worker) {
       })
     }
     { $_ -like 'arm-paging-*' } {
-      $query = New-ArmQuery '/catalog'
+      $query = New-ArmQuery -Path '/catalog'
       if ($Case -ne 'arm-paging-get') {
         $query = $query.Replace('"GET"', '"GETARRAY"')
         if ($Case -ne 'arm-paging-envelope') { $query = $query.Replace('"tablePath":"$.value"', '"tablePath":"$[*]"') }
@@ -260,17 +260,17 @@ if ($Worker) {
       $items = @([pscustomobject]@{ type = 3; name = 'arm'; content = @{ queryType = 12; query = $query } })
     }
     'arm-array-single-page' {
-      $query = (New-ArmQuery '/single').Replace('"GET"', '"GETARRAY"').Replace('"tablePath":"$.value"', '"tablePath":"$[*]"')
-      $parameters = @(New-Parameter 'Catalog' $query '' 12)
-      $items = @(New-Query 'observe:{Catalog}')
+      $query = (New-ArmQuery -Path '/single').Replace('"GET"', '"GETARRAY"').Replace('"tablePath":"$.value"', '"tablePath":"$[*]"')
+      $parameters = @(New-Parameter -Name 'Catalog' -Query $query -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Catalog}')
     }
     { $_ -in 'arm-array-aggregate','arm-array-paged-aggregate' } {
-      $query = New-ArmQuery $(if ($Case -eq 'arm-array-paged-aggregate') { '/catalog' } else { '/single' }) | ConvertFrom-Json -Depth 20
+      $query = New-ArmQuery -Path $(if ($Case -eq 'arm-array-paged-aggregate') { '/catalog' } else { '/single' }) | ConvertFrom-Json -Depth 20
       $query.method = 'GETARRAY'
       $query.transformers[0].settings.tablePath = '$'
       $query.transformers[0].settings.columns[0].path = '$[*].properties.version'
-      $parameters = @(New-Parameter 'Catalog' ($query | ConvertTo-Json -Depth 20 -Compress) '' 12)
-      $items = @(New-Query 'observe:{Catalog}')
+      $parameters = @(New-Parameter -Name 'Catalog' -Query ($query | ConvertTo-Json -Depth 20 -Compress) -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Catalog}')
     }
     'arm-nested-column' {
       # $.value[*].properties.publisher must read "publisher", not hardcode "version" like a sibling column path.
@@ -278,18 +278,18 @@ if ($Worker) {
         method = 'GET'; path = '/nested'; urlParams = @()
         transformers = @(@{ settings = @{ tablePath = '$'; columns = @(@{ path = '$.value[*].properties.publisher'; columnid = 'value' }) } })
       } | ConvertTo-Json -Depth 10 -Compress
-      $parameters = @(New-Parameter 'Catalog' $query '' 12)
-      $items = @(New-Query 'observe:{Catalog}')
+      $parameters = @(New-Parameter -Name 'Catalog' -Query $query -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Catalog}')
     }
     'arm-nonarray-value' {
-      $query = (New-ArmQuery '/notarray').Replace('"GET"', '"GETARRAY"')
-      $parameters = @(New-Parameter 'BadArray' $query $null 12)
-      $items = @(New-Query 'observe:{BadArray}')
+      $query = (New-ArmQuery -Path '/notarray').Replace('"GET"', '"GETARRAY"')
+      $parameters = @(New-Parameter -Name 'BadArray' -Query $query -Value $null -QueryType 12)
+      $items = @(New-Query -Query 'observe:{BadArray}')
     }
     'arm-missing-value' {
-      $query = New-ArmQuery '/missingvalue'
-      $parameters = @(New-Parameter 'MissingValue' $query $null 12)
-      $items = @(New-Query 'observe:{MissingValue}')
+      $query = New-ArmQuery -Path '/missingvalue'
+      $parameters = @(New-Parameter -Name 'MissingValue' -Query $query -Value $null -QueryType 12)
+      $items = @(New-Query -Query 'observe:{MissingValue}')
     }
     'version-filter-semantic' {
       # Judgment call: the agentVersion >= filter must compare semantically (1.10 >= 1.9), not as text.
@@ -297,8 +297,8 @@ if ($Worker) {
         method = 'GET'; path = '/versionfilter'; urlParams = @()
         transformers = @(@{ settings = @{ tablePath = "`$.value[?(@.agentVersion >= '1.9')]"; columns = @(@{ path = '$.agentVersion'; columnid = 'value' }) } })
       } | ConvertTo-Json -Depth 10 -Compress
-      $parameters = @(New-Parameter 'Filtered' $query '' 12)
-      $items = @(New-Query 'observe:{Filtered}')
+      $parameters = @(New-Parameter -Name 'Filtered' -Query $query -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Filtered}')
     }
     'arm-urlencode' {
       $query = @{
@@ -306,105 +306,105 @@ if ($Worker) {
         urlParams = @(@{ key = 'api-version'; value = '2026-09-01' }, @{ key = 'filter'; value = 'a&b' })
         transformers = @(@{ settings = @{ tablePath = '$.value'; columns = @(@{ path = '$.value'; columnid = 'value' }) } })
       } | ConvertTo-Json -Depth 10 -Compress
-      $parameters = @(New-Parameter 'Encoded' $query '' 12)
-      $items = @(New-Query 'observe:{Encoded}')
+      $parameters = @(New-Parameter -Name 'Encoded' -Query $query -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Encoded}')
     }
     'quote-escaping' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'apostrophe'; queryType = 1; quote = "'" })
-      $items = @(New-Query 'observe:{Choice}')
+      $items = @(New-Query -Query 'observe:{Choice}')
     }
     'multiselect-selected-rows' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; query = 'multi-selected'; queryType = 1; typeSettings = @{ selectAllValue = 'All' } })
-      $items = @(New-Query 'observe:{Choice}')
+      $items = @(New-Query -Query 'observe:{Choice}')
     }
     'empty-rows-select-all' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; multiSelect = $true; quote = "'"; delimiter = ','; query = 'empty'; queryType = 1; typeSettings = @{ selectAllValue = 'All' } })
-      $items = @(New-Query 'observe:{Choice}')
+      $items = @(New-Query -Query 'observe:{Choice}')
     }
-    'failed-query' { $items = @(New-Query 'fail-query') }
-    'failed-query-whitespace' { $items = @(New-Query 'fail-whitespace') }
-    'unresolved-dry' { $items = @(New-Query '{Missing}'); $arguments.DryRun = $true }
-    'unresolved-live' { $items = @(New-Query '{Missing}') }
-    'operator-limit-dry' { $items = @(New-Query ('T | join (A) on k | join (B) on k | join (C) on k | join (D) on k')); $arguments.DryRun = $true }
+    'failed-query' { $items = @(New-Query -Query 'fail-query') }
+    'failed-query-whitespace' { $items = @(New-Query -Query 'fail-whitespace') }
+    'unresolved-dry' { $items = @(New-Query -Query '{Missing}'); $arguments.DryRun = $true }
+    'unresolved-live' { $items = @(New-Query -Query '{Missing}') }
+    'operator-limit-dry' { $items = @(New-Query -Query ('T | join (A) on k | join (B) on k | join (C) on k | join (D) on k')); $arguments.DryRun = $true }
     'operator-limit-let-union' {
       # A union right after "let x =" must still count toward the join/union limit.
-      $items = @(New-Query 'let x = union A, B; x | join (C) on k | join (D) on k | join (E) on k')
+      $items = @(New-Query -Query 'let x = union A, B; x | join (C) on k | join (D) on k | join (E) on k')
       $arguments.DryRun = $true
     }
     'arg-mv-apply-panel' {
-      $items = @(New-Query 'resources | mv-apply x = y on (summarize count())')
+      $items = @(New-Query -Query 'resources | mv-apply x = y on (summarize count())')
       $arguments.DryRun = $true
     }
     'arg-mv-apply-parameter' {
-      $parameters = @(New-Parameter 'Unsupported' 'resources | mv-apply x = y on (summarize count())')
+      $parameters = @(New-Parameter -Name 'Unsupported' -Query 'resources | mv-apply x = y on (summarize count())')
       $arguments.DryRun = $true
     }
     { $_ -in 'combined-limit-dry', 'combined-limit-burst', 'combined-limit-parameter' } {
       $text = 'union A, B | join (C) on k | union (D) | join (E) on k'
-      if ($Case -eq 'combined-limit-parameter') { $parameters = @(New-Parameter 'OverLimit' $text) }
-      else { $items = @(New-Query $text) }
+      if ($Case -eq 'combined-limit-parameter') { $parameters = @(New-Parameter -Name 'OverLimit' -Query $text) }
+      else { $items = @(New-Query -Query $text) }
       $arguments.DryRun = $Case -eq 'combined-limit-dry'
       $arguments.Burst = $Case -eq 'combined-limit-burst'
     }
     'operator-limit-ok' {
       $text = ('T | where x == "{0}" // | union (B)' -f '| join | union | join | join | mv-apply') + "`n| join (A) on k | union (B) | union (C) | mv-expand y"
-      $items = @(New-Query $text)
+      $items = @(New-Query -Query $text)
       $arguments.DryRun = $true
     }
-    'unresolved-burst' { $items = @(New-Query '{Missing}'); $arguments.Burst = $true }
+    'unresolved-burst' { $items = @(New-Query -Query '{Missing}'); $arguments.Burst = $true }
     'override-dependent' {
       $parameters = @(
-        (New-Parameter 'LatestOverride' $null '1.69'),
-        (New-Parameter 'Derived' 'derive:{LatestOverride}')
+        (New-Parameter -Name 'LatestOverride' -Query $null -Value '1.69'),
+        (New-Parameter -Name 'Derived' -Query 'derive:{LatestOverride}')
       )
-      $items = @(New-Query 'observe:{Derived}')
+      $items = @(New-Query -Query 'observe:{Derived}')
       $arguments.SetParam = @{ LatestOverride = '1.70' }
     }
     'scalar-arg' {
-      $parameters = @(New-Parameter 'Derived' 'derive:1.69')
-      $items = @(New-Query 'observe:{Derived}')
+      $parameters = @(New-Parameter -Name 'Derived' -Query 'derive:1.69')
+      $items = @(New-Query -Query 'observe:{Derived}')
     }
     'language-casing-normalized' {
       # -SetParam @{Language='pt'} must not leak lowercase into {Language}; KQL's == is case-sensitive.
-      $items = @(New-Query 'observe:{Language}')
+      $items = @(New-Query -Query 'observe:{Language}')
       $arguments.SetParam = @{ Language = 'pt' }
     }
     'scalar-arm' {
-      $parameters = @(New-Parameter 'Derived' (New-ArmQuery '/ok') $null 12)
-      $items = @(New-Query 'observe:{Derived}')
+      $parameters = @(New-Parameter -Name 'Derived' -Query (New-ArmQuery -Path '/ok') -Value $null -QueryType 12)
+      $items = @(New-Query -Query 'observe:{Derived}')
     }
     'selected-dropdown' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'choices'; queryType = 1 })
-      $items = @(New-Query 'observe:{Choice}')
+      $items = @(New-Query -Query 'observe:{Choice}')
     }
     'ordinal-dropdown' {
       $parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'ordinal-dropdown'; queryType = 1 })
-      $items = @(New-Query 'observe:{Choice}')
+      $items = @(New-Query -Query 'observe:{Choice}')
     }
     'lazy-selected-dropdown' {
       $items = @([pscustomobject]@{
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; comparison = 'isEqualTo'; value = 'MockTab' }
         content = @{ items = @(
           [pscustomobject]@{ type = 9; content = @{ parameters = @([pscustomobject]@{ name = 'Choice'; type = 2; query = 'choices'; queryType = 1 }) } },
-          (New-Query 'observe:{Choice}')
+          (New-Query -Query 'observe:{Choice}')
         ) }
       })
     }
-    'global-arg-failure' { $parameters = @(New-Parameter 'GlobalFailure' 'fail-global') }
-    'global-arm-failure' { $parameters = @(New-Parameter 'GlobalFailure' (New-ArmQuery '/fail-global') $null 12) }
+    'global-arg-failure' { $parameters = @(New-Parameter -Name 'GlobalFailure' -Query 'fail-global') }
+    'global-arm-failure' { $parameters = @(New-Parameter -Name 'GlobalFailure' -Query (New-ArmQuery -Path '/fail-global') -Value $null -QueryType 12) }
     'parameter-dependency-failure' {
       $parameters = @(
-        (New-Parameter 'GlobalFailure' 'fail-global'),
-        (New-Parameter 'Dependent' 'derive:{GlobalFailure}')
+        (New-Parameter -Name 'GlobalFailure' -Query 'fail-global'),
+        (New-Parameter -Name 'Dependent' -Query 'derive:{GlobalFailure}')
       )
-      $items = @(New-Query 'observe:{Dependent}')
+      $items = @(New-Query -Query 'observe:{Dependent}')
     }
     { $_ -in 'selection-default-multi', 'selection-default-single', 'selection-unknown' } {
-      $selection = New-Query 'ok' 'selection-source'
+      $selection = New-Query -Query 'ok' -Name 'selection-source'
       if ($Case -eq 'selection-default-single') {
         $selection.content.exportParameterName = 'ClickedBuild'
         $selection.content.exportFieldName = 'Version'
-        $parameters = @(New-Parameter 'Waiting' 'derive:{ClickedBuild}')
+        $parameters = @(New-Parameter -Name 'Waiting' -Query 'derive:{ClickedBuild}')
       } else {
         $selection.content.exportedParameters = @(
           @{ fieldName = 'Region'; parameterName = 'ClickedRegion' },
@@ -412,12 +412,12 @@ if ($Worker) {
         )
         $query = 'derive:{ClickedRegion}/{ClickedPublisher}'
         if ($Case -eq 'selection-unknown') { $query += '/{Missing}' }
-        $parameters = @(New-Parameter 'Waiting' $query)
+        $parameters = @(New-Parameter -Name 'Waiting' -Query $query)
       }
       $items = @($selection)
     }
     { $_ -in 'selection-lazy-default', 'selection-drill-success', 'selection-drill-failure', 'selection-drill-unresolved' } {
-      $selection = New-Query 'extensions' 'extensions'
+      $selection = New-Query -Query 'extensions' -Name 'extensions'
       $selection.content.exportedParameters = @(
         @{ fieldName = 'Location'; parameterName = 'ExtLocation' },
         @{ fieldName = 'Publisher'; parameterName = 'ExtPublisher' },
@@ -433,8 +433,8 @@ if ($Worker) {
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'Extensions' }
         content = @{ items = @(
           [pscustomobject]@{ type = 9; content = @{ parameters = @(
-            (New-Parameter 'ExtAvailable' (New-ArmQuery $path) $null 12),
-            (New-Parameter 'ExtAvailableJson' (New-ArmQuery $path) $null 12)
+            (New-Parameter -Name 'ExtAvailable' -Query (New-ArmQuery -Path $path) -Value $null -QueryType 12),
+            (New-Parameter -Name 'ExtAvailableJson' -Query (New-ArmQuery -Path $path) -Value $null -QueryType 12)
           ) } },
           $selection
         ) }
@@ -450,13 +450,13 @@ if ($Worker) {
     }
     { $_ -in 'lazy-arg-failure', 'lazy-arm-failure', 'lazy-override' } {
       $parameter = if ($Case -eq 'lazy-arm-failure') {
-        New-Parameter 'LazyFailure' (New-ArmQuery '/fail-lazy') $null 12
-      } else { New-Parameter 'LazyFailure' 'fail-lazy' }
+        New-Parameter -Name 'LazyFailure' -Query (New-ArmQuery -Path '/fail-lazy') -Value $null -QueryType 12
+      } else { New-Parameter -Name 'LazyFailure' -Query 'fail-lazy' }
       $items = @([pscustomobject]@{
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'MockTab' }
         content = @{ items = @(
           [pscustomobject]@{ type = 9; content = @{ parameters = @($parameter) } },
-          (New-Query 'observe:{LazyFailure}')
+          (New-Query -Query 'observe:{LazyFailure}')
         ) }
       })
       if ($Case -eq 'lazy-override') { $arguments.SetParam = @{ LazyFailure = 'manual' } }
@@ -466,10 +466,10 @@ if ($Worker) {
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'Extensions' }
         content = @{ items = @(
           [pscustomobject]@{ type = 9; content = @{ parameters = @(
-            (New-Parameter 'ExtAvailable' (New-ArmQuery '/fail-drill') $null 12),
-            (New-Parameter 'ExtAvailableJson' (New-ArmQuery '/fail-drill') $null 12)
+            (New-Parameter -Name 'ExtAvailable' -Query (New-ArmQuery -Path '/fail-drill') -Value $null -QueryType 12),
+            (New-Parameter -Name 'ExtAvailableJson' -Query (New-ArmQuery -Path '/fail-drill') -Value $null -QueryType 12)
           ) } },
-          (New-Query 'extensions' 'extensions')
+          (New-Query -Query 'extensions' -Name 'extensions')
         ) }
       })
       $arguments.ExtensionDrill = 1
@@ -633,23 +633,23 @@ try {
       }
       if ($problems.Count) {
         $failed++
-        Write-Host "FAIL $($test.Name): $($problems -join '; ')" -ForegroundColor Red
-      } else { Write-Host "PASS $($test.Name)" -ForegroundColor Green }
+        Write-Host -Object "FAIL $($test.Name): $($problems -join '; ')" -ForegroundColor Red
+      } else { Write-Host -Object "PASS $($test.Name)" -ForegroundColor Green }
       if ($test.Name -like 'workbook-*') {
         $summary = ($rows | Group-Object Status | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join '; '
-        Write-Host "  exit=$($process.ExitCode); $summary"
+        Write-Host -Object "  exit=$($process.ExitCode); $summary"
       }
     } finally { $process.Dispose() }
   }
 } finally {
   Remove-Item -LiteralPath $root -Recurse -Force
 }
-Write-Host "$($cases.Count - $failed)/$($cases.Count) mock tests passed."
+Write-Host -Object "$($cases.Count - $failed)/$($cases.Count) mock tests passed."
 if ($failed) { exit 1 }
 function Get-WorkbookItems($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item.type -eq 12) { Get-WorkbookItems $item.content.items }
+    if ($item.type -eq 12) { Get-WorkbookItems -Items $item.content.items }
   }
 }
 foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resource-reconciliation') {
@@ -677,7 +677,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
   foreach ($edition in @(@{ Lang = 'EN'; Raw = $raw }, @{ Lang = 'PT'; Raw = $ptRaw })) {
     $language = $edition.Lang
     $editionWorkbook = $edition.Raw | ConvertFrom-Json -Depth 100
-    $editionItems = @(Get-WorkbookItems $editionWorkbook.items)
+    $editionItems = @(Get-WorkbookItems -Items $editionWorkbook.items)
     $editionParameters = @($editionItems | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
     $globalBlock = $editionWorkbook.items[0]
     $lang = @($editionParameters | Where-Object name -eq 'Language')
@@ -735,7 +735,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       if ($match.Groups[1].Value -cnotin $names) { throw "Undefined parameter in $project/${language}: $($match.Value)" }
     }
   }
-  $items = @(Get-WorkbookItems $workbook.items)
+  $items = @(Get-WorkbookItems -Items $workbook.items)
   $parameters = @($items | Where-Object type -eq 9 | ForEach-Object { $_.content.parameters })
   $version = $template.contentVersion -replace '\.0$',''
   $projectDir = Join-Path $PSScriptRoot "..\workbooks\$project"
@@ -754,18 +754,18 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     $count = 0
     foreach ($item in $Group) {
       if ($item.type -eq 3 -and $item.content.query) { $count++ }
-      elseif ($item.type -eq 12) { $count += Get-QueryCount $item.content.items }
+      elseif ($item.type -eq 12) { $count += Get-QueryCount -Group $item.content.items }
     }
     $count
   }
   foreach ($group in $workbook.items | Where-Object { $_.type -eq 12 -and $_.conditionalVisibility.parameterName -eq 'SelectedTab' }) {
-    $queryCount = Get-QueryCount $group.content.items
+    $queryCount = Get-QueryCount -Group $group.content.items
     if ($queryCount -gt 10) { throw "Tab '$($group.conditionalVisibility.value)' in $project has $queryCount queries (limit 10, Resource Graph throttling)." }
   }
   foreach ($query in $items | Where-Object { $_.type -eq 3 -and $_.content.query }) {
     $length = $query.content.query.Length
     if ($length -gt 15000) { throw "Query '$($query.name)' in $project has $length characters (failed in the portal at 15-17k)." }
-    if ($length -gt 12000) { Write-Host "WARN query over ~12,000 characters in ${project}: $($query.name) ($length)" }
+    if ($length -gt 12000) { Write-Host -Object "WARN query over ~12,000 characters in ${project}: $($query.name) ($length)" }
   }
   if ($project -eq 'arc-agent-support') {
     $catalog = ($parameters | Where-Object name -eq 'ExtAvailable').query | ConvertFrom-Json -Depth 50
@@ -836,7 +836,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "Diagnostic color rules must not present unassessed health as success: $name"
       }
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $agent = @{}; foreach ($item in $editionItems.Items) { $agent[$item.name] = $item.content.query }
       foreach ($param in $editionItems.Items.content.parameters | Where-Object name -in 'ExtAvailable','ExtAvailableJson') {
         if (($param.query | ConvertFrom-Json).path -cnotlike '/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/*') {
@@ -865,7 +865,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "SQL capacity regression: $($item.name)"
       }
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $payg = @{}; foreach ($item in $editionItems.Items) { $payg[$item.name] = $item.content.query }
       foreach ($name in 'summary_metrics','license_matrix','review_table','firstwave_table','full_inventory','architecture_options','official_billable_connected') {
         $query = $payg[$name]
@@ -901,7 +901,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     foreach ($footerCase in @(
         @{ Raw = $raw; Notice = 'Created with AI assistance; AI-generated content may be inaccurate.'; Other = 'footer-pt' },
         @{ Raw = $ptRaw; Notice = [regex]::Unescape('Conte\u00fado criado com assist\u00eancia de IA; o conte\u00fado gerado por IA pode conter imprecis\u00f5es.'); Other = 'footer-en' })) {
-      $footers = @(Get-WorkbookItems ($footerCase.Raw | ConvertFrom-Json -Depth 100).items | Where-Object { $_.type -eq 1 -and $_.name -like 'footer-*' })
+      $footers = @(Get-WorkbookItems -Items ($footerCase.Raw | ConvertFrom-Json -Depth 100).items | Where-Object { $_.type -eq 1 -and $_.name -like 'footer-*' })
       if ($footers.Count -ne 1 -or $footers[0].conditionalVisibilities -or $footers[0].name -ceq $footerCase.Other -or
           -not $footers[0].content.json.Contains($footerCase.Notice)) {
         throw "Each edition needs exactly one always-visible footer in its own language with the AI notice: $($footerCase.Notice)"
@@ -934,7 +934,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         -not $license.content.query.Contains('| where isnotempty(finding)')) {
       throw 'Reconciliation exception-only filters or unknown-metadata preservation regressed.'
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItems -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $recon = @{}; foreach ($item in $editionItems.Items) { $recon[$item.name] = $item.content.query }
       foreach ($check in @(@('fci-host-no-node', 'nodeKey'), @('fci-node-not-declared', 'clusterKey'))) {
         $query = $recon[$check[0]]
@@ -952,6 +952,6 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       }
     }
   }
-  Write-Host "PASS workbook invariants: $project"
+  Write-Host -Object "PASS workbook invariants: $project"
 }
 exit 0

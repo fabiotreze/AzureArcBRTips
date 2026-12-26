@@ -135,14 +135,14 @@ function Get-SpecSet {
   $result = $null
   foreach ($track in 'stable', 'preview') {
     $dir = "$($script:SpecRoot[$Service])/$track/$Version"
-    try { $listing = Get-HttpText "https://api.github.com/repos/Azure/azure-rest-api-specs/contents/$dir" | ConvertFrom-Json }
+    try { $listing = Get-HttpText -Url "https://api.github.com/repos/Azure/azure-rest-api-specs/contents/$dir" | ConvertFrom-Json }
     catch [Microsoft.PowerShell.Commands.HttpResponseException] {
       if ([int]$_.Exception.Response.StatusCode -eq 404) { continue }
       throw
     }
     $files = [Collections.Hashtable]::new()
     foreach ($entry in @($listing | Where-Object { $_.type -eq 'file' -and $_.name -like '*.json' })) {
-      $files[$entry.name] = Get-HttpText $entry.download_url | ConvertFrom-Json -AsHashtable -Depth 100
+      $files[$entry.name] = Get-HttpText -Url $entry.download_url | ConvertFrom-Json -AsHashtable -Depth 100
     }
     if ($files.Count) { $result = [pscustomobject]@{ Service = $Service; Version = $Version; Track = $track; Files = $files }; break }
   }
@@ -294,8 +294,8 @@ function Test-InNonCodeSpan {
 
 function Get-QueryPropertyPaths {
   param([string]$Query)
-  $Query = Expand-QueryPropertyAliases $Query
-  $spans = Get-QueryNonCodeSpans $Query
+  $Query = Expand-QueryPropertyAliases -Query $Query
+  $spans = Get-QueryNonCodeSpans -Query $Query
   $paths = [Collections.Generic.List[object]]::new()
   $segment = @'
 \.([A-Za-z_]\w*)|\[(?:'([^']+)'|"([^"]+)")\]
@@ -334,20 +334,20 @@ function Get-ChangeMapKeyLiterals {
 function Get-QueryEnumChecks {
   # Heuristic: literals compared directly with a property (or with an alias assigned from it).
   param([string]$Query)
-  $Query = Expand-QueryPropertyAliases $Query
-  $spans = Get-QueryNonCodeSpans $Query
+  $Query = Expand-QueryPropertyAliases -Query $Query
+  $spans = Get-QueryNonCodeSpans -Query $Query
   $checks = [Collections.Generic.List[object]]::new()
   $keys = [Collections.Hashtable]::new()
   foreach ($m in [regex]::Matches($Query, "(?<![\w])properties(?:\.[A-Za-z_]\w*)+")) {
-    if (-not (Test-InNonCodeSpan $m.Index $spans)) { $keys[$m.Value] = $m.Value }
+    if (-not (Test-InNonCodeSpan -Index $m.Index -Spans $spans)) { $keys[$m.Value] = $m.Value }
   }
   foreach ($m in [regex]::Matches($Query, "([A-Za-z_]\w*)\s*=\s*(?:tostring|tolower|toupper)?\(?\s*(properties(?:\.[A-Za-z_]\w*)+)")) {
-    if (-not $keys.ContainsKey($m.Groups[1].Value) -and -not (Test-InNonCodeSpan $m.Index $spans)) { $keys[$m.Groups[1].Value] = $m.Groups[2].Value }
+    if (-not $keys.ContainsKey($m.Groups[1].Value) -and -not (Test-InNonCodeSpan -Index $m.Index -Spans $spans)) { $keys[$m.Groups[1].Value] = $m.Groups[2].Value }
   }
   foreach ($k in $keys.Keys) {
     $pat = "(?<![\w\.])(?<fn>tostring\(|tolower\(|toupper\()?$([regex]::Escape($k))\)?\s*(?<op>==|=~|!=|!~|in~|in)\s*(?<lits>\([^)]*\)|'[^']*')"
     foreach ($m in [regex]::Matches($Query, $pat)) {
-      if (Test-InNonCodeSpan $m.Index $spans) { continue }
+      if (Test-InNonCodeSpan -Index $m.Index -Spans $spans) { continue }
       # KQL == / != / bare "in" are case-sensitive; =~ / !~ / "in~" and any tolower()/toupper() wrapper are not.
       $caseSensitive = $m.Groups['op'].Value -notmatch '~' -and $m.Groups['fn'].Value -notmatch 'tolower|toupper'
       foreach ($lit in [regex]::Matches($m.Groups['lits'].Value, "'([^']*)'")) {
@@ -361,7 +361,7 @@ function Get-QueryEnumChecks {
 function Get-ArgTableMap {
   $tables = @{}
   $current = $null
-  foreach ($line in ((Get-HttpText $script:ArgDocUrl) -split "`r?`n")) {
+  foreach ($line in ((Get-HttpText -Url $script:ArgDocUrl) -split "`r?`n")) {
     if ($line -match '^##\s+([a-z0-9]+)\s*$') { $current = $Matches[1].ToLowerInvariant(); $tables[$current] = [Collections.Generic.HashSet[string]]::new(); continue }
     if ($current -and $line -match '^-\s+(microsoft\.[^\s]+)') { [void]$tables[$current].Add($Matches[1].ToLowerInvariant()) }
   }
@@ -376,7 +376,7 @@ function Get-QueryFirstLine {
 
 function Get-QueryTable {
   param([string]$Query)
-  $first = Get-QueryFirstLine $Query
+  $first = Get-QueryFirstLine -Query $Query
   if ($first -match '^([A-Za-z]+)\b') { return $Matches[1].ToLowerInvariant() }
   $null
 }
@@ -458,12 +458,12 @@ function Invoke-ContractCheck {
       }
 
       # ARG query
-      $table = Get-QueryTable $text
+      $table = Get-QueryTable -Query $text
       if (-not $table -or -not $argTables.ContainsKey($table)) {
-        if ($table -and (Get-QueryFirstLine $text) -match '^[A-Za-z]+\s*(\||$)') { & $add 'ARG-table' $wbName $q.Name 'FAIL' "table '$table' is not in the Learn supported-tables list" }
+        if ($table -and (Get-QueryFirstLine -Query $text) -match '^[A-Za-z]+\s*(\||$)') { & $add 'ARG-table' $wbName $q.Name 'FAIL' "table '$table' is not in the Learn supported-tables list" }
         continue
       }
-      $types = Get-QueryTypes $text
+      $types = Get-QueryTypes -Query $text
       if ($table -eq 'resourcechanges') {
         # Type literals are the changed (target) resource types, and properties.* is the change record, not the target resource schema.
         foreach ($t in $types) {
@@ -471,8 +471,8 @@ function Invoke-ContractCheck {
           if ($listed) { & $add 'ARG-type' $wbName "$($q.Name): $t" 'OK' "target type, listed under: $($listed -join ', ')" }
           else { & $add 'ARG-type' $wbName "$($q.Name): $t" 'FAIL' 'target type is not listed under any Learn table' }
         }
-        $changeKeys = @(Get-ChangeMapKeyLiterals $text)
-        foreach ($pth in (Get-QueryPropertyPaths $text | Where-Object { -not $_.InLiteral -or $_.Text -cin $changeKeys } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
+        $changeKeys = @(Get-ChangeMapKeyLiterals -Query $text)
+        foreach ($pth in (Get-QueryPropertyPaths -Query $text | Where-Object { -not $_.InLiteral -or $_.Text -cin $changeKeys } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
           $src = Get-SourceNote -PathText $pth.Text -Types @('resourcechanges')
           if (-not $src -and $pth.Text -cin $changeKeys) {
             $settingSource = Get-SourceNote -PathText $pth.Text -Types $types
@@ -494,7 +494,7 @@ function Invoke-ContractCheck {
       $uncovered = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -match 'microsoft\.(advisor|policyinsights|authorization|resources)/' })
       $other = @($types | Where-Object { -not $script:TypeMap.ContainsKey($_) -and $_ -notin $uncovered })
       $statusRank = @{ Found = 3; CaseOnly = 2; Freeform = 1 }
-      foreach ($pth in (Get-QueryPropertyPaths $text | Where-Object { -not $_.InLiteral } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
+      foreach ($pth in (Get-QueryPropertyPaths -Query $text | Where-Object { -not $_.InLiteral } | Sort-Object Text, Unparsed -Unique -CaseSensitive)) {
         if ($pth.Unparsed) {
           & $add 'Property' $wbName "$($q.Name): $($pth.Text)" 'UNVERIFIED' 'syntax not analyzed beyond this point (e.g. a numeric/variable array index)'
           continue
@@ -539,7 +539,7 @@ function Invoke-ContractCheck {
         }
       }
 
-      foreach ($chk in (Get-QueryEnumChecks $text | Sort-Object Path, Literal, CaseSensitive -Unique -CaseSensitive)) {
+      foreach ($chk in (Get-QueryEnumChecks -Query $text | Sort-Object Path, Literal, CaseSensitive -Unique -CaseSensitive)) {
         $segs = $chk.Path -split '\.'
         $enum = @()
         $enumTypes = @()
@@ -550,7 +550,7 @@ function Invoke-ContractCheck {
             if (-not $def) { continue }
             $r = Find-SchemaPath -Root $def.Schema -File $def.File -Spec $spec -Segments $segs
             if ($r.Status -in 'Found', 'CaseOnly') {
-              $values = @(Get-EnumValues $r.Leaf)
+              $values = @(Get-EnumValues -Leaf $r.Leaf)
               if ($values.Count) { $enum += $values; $enumTypes += $t }
             }
           }
@@ -598,8 +598,8 @@ function Invoke-LiveCheck {
   foreach ($wbPath in $Workbooks) {
     foreach ($q in (Get-WorkbookQueries -Path $wbPath).Queries) {
       if ($q.Query.Trim().StartsWith('{')) { continue }
-      $types = Get-QueryTypes $q.Query | Where-Object { $script:TypeMap.ContainsKey($_) }
-      $paths = Get-QueryPropertyPaths $q.Query
+      $types = Get-QueryTypes -Query $q.Query | Where-Object { $script:TypeMap.ContainsKey($_) }
+      $paths = Get-QueryPropertyPaths -Query $q.Query
       foreach ($t in $types) {
         foreach ($p in $paths) {
           if (-not $byType.ContainsKey($t)) { $byType[$t] = @{} }
@@ -611,7 +611,7 @@ function Invoke-LiveCheck {
   foreach ($t in $byType.Keys) {
     $segList = @($byType[$t].Keys | Sort-Object)
     if (-not $segList) { continue }
-    $cols = for ($i = 0; $i -lt $segList.Count; $i++) { "c$i=countif(isnotnull($(Get-PropertyAccessExpression $byType[$t][$segList[$i]])))" }
+    $cols = for ($i = 0; $i -lt $segList.Count; $i++) { "c$i=countif(isnotnull($(Get-PropertyAccessExpression -Segments $byType[$t][$segList[$i]])))" }
     $query = "resources | where type =~ '$t' | summarize total=count(), $($cols -join ', ')"
     $result = Invoke-ArcGraphQuery -Query $query -Subs $Subs -RowLimit 1
     if ($result.Truncated -or $result.Rows.Count -ne 1 -or $null -eq $result.Rows[0].total) {

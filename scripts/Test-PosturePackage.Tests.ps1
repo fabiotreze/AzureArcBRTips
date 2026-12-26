@@ -38,7 +38,7 @@ function Test-Bom([string]$Path) {
 function Get-WorkbookItems($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item['type'] -eq 12 -and $item['content']) { Get-WorkbookItems $item['content']['items'] }
+    if ($item['type'] -eq 12 -and $item['content']) { Get-WorkbookItems -Items $item['content']['items'] }
   }
 }
 function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
@@ -46,11 +46,11 @@ function Get-WorkbookQuerySignatures($Items, [string]$Parent = '') {
     $name = "$Parent/$($item['name'])"
     $c = $item['content']
     if (-not $c) { continue }
-    if ($c['query'] -or $item['type'] -eq 10) { New-WorkbookQuerySignature $name $c $item }
+    if ($c['query'] -or $item['type'] -eq 10) { New-WorkbookQuerySignature -Name $name -Content $c -Item $item }
     foreach ($p in $c['parameters']) {
-      if ($p['query']) { New-WorkbookQuerySignature "$name/$($p['name'])" $p $item }
+      if ($p['query']) { New-WorkbookQuerySignature -Name "$name/$($p['name'])" -Content $p -Item $item }
     }
-    if ($item['type'] -eq 12) { Get-WorkbookQuerySignatures $c['items'] $name }
+    if ($item['type'] -eq 12) { Get-WorkbookQuerySignatures -Items $c['items'] -Parent $name }
   }
 }
 function New-WorkbookQuerySignature([string]$Name, $Content, $Item) {
@@ -89,23 +89,23 @@ function Get-NewestVersioned([string]$Dir, [string]$Pattern) {
 }
 
 $wbPattern = '^azure-security-posture-and-exposure-workbook-v(\d+\.\d+\.\d+)-compact-(?:en-us|pt-br)\.json$'
-$workbooks = @(Get-NewestVersioned (Join-Path $root 'workbooks') $wbPattern)
+$workbooks = @(Get-NewestVersioned -Dir (Join-Path $root 'workbooks') -Pattern $wbPattern)
 if ($workbooks.Count -eq 0) { Write-Host 'FAIL no versioned Posture compact workbook found in workbooks/'; Write-Host '0 passed, 1 failed.'; exit 1 }
 $version = $workbooks[0].Version.ToString()
 Write-Host "Posture version from file names: $version"
 
-$deployments = @(Get-NewestVersioned (Join-Path $root 'templates') '^azure-security-posture-and-exposure-v(\d+\.\d+\.\d+)-(?:en-us|pt-br)-azuredeploy\.json$')
-$exporters = @(Get-NewestVersioned (Join-Path $root 'scripts') '^Export-AzureWorkbookData-v(\d+\.\d+\.\d+)\.ps1$')
+$deployments = @(Get-NewestVersioned -Dir (Join-Path $root 'templates') -Pattern '^azure-security-posture-and-exposure-v(\d+\.\d+\.\d+)-(?:en-us|pt-br)-azuredeploy\.json$')
+$exporters = @(Get-NewestVersioned -Dir (Join-Path $root 'scripts') -Pattern '^Export-AzureWorkbookData-v(\d+\.\d+\.\d+)\.ps1$')
 $older = @(($workbooks + $deployments + $exporters) | Where-Object { $_.Version.ToString() -ne $version } | ForEach-Object Name)
-Assert-True ($older.Count -eq 0) 'only the current Posture release is shipped' ($older -join ', ')
+Assert-True -Condition ($older.Count -eq 0) -Name 'only the current Posture release is shipped' -Detail ($older -join ', ')
 
 $exporter = $exporters | Select-Object -First 1
-Assert-True ($null -ne $exporter) 'exporter script found in scripts/'
+Assert-True -Condition ($null -ne $exporter) -Name 'exporter script found in scripts/'
 $exporterText = if ($exporter) { [IO.File]::ReadAllText($exporter.Path, $utf8) } else { '' }
 if ($exporter) {
-  Assert-True ($exporter.Version.ToString() -eq $version) "exporter file version is $version" $exporter.Name
+  Assert-True -Condition ($exporter.Version.ToString() -eq $version) -Name "exporter file version is $version" -Detail $exporter.Name
   $release = [regex]::Match($exporterText, '\[string\]\$Release\s*=\s*''([0-9.]+)''')
-  Assert-True ($release.Success -and $release.Groups[1].Value -eq $version) "exporter -Release defaults to $version" $release.Groups[1].Value
+  Assert-True -Condition ($release.Success -and $release.Groups[1].Value -eq $version) -Name "exporter -Release defaults to $version" -Detail $release.Groups[1].Value
 }
 $allowlist = @{}
 foreach ($m in [regex]::Matches($exporterText, '(?m)^\s*''(azure-security-posture-and-exposure-workbook-v[0-9.]+-compact-(?:en-us|pt-br)\.json)''\s*=\s*@\(([^)]*)\)')) {
@@ -115,7 +115,7 @@ foreach ($m in [regex]::Matches($exporterText, '(?m)^\s*''(azure-security-postur
 $changelogPath = Join-Path $projectDir 'CHANGELOG.md'
 $topHeading = @(Get-Content -LiteralPath $changelogPath -Encoding utf8 | Where-Object { $_ -like '## *' }) | Select-Object -First 1
 $heading = [regex]::Match([string]$topHeading, '^## (\d+\.\d+\.\d+) \u2014 \d{4}-\d{2}-\d{2}\s*$')
-Assert-True ($heading.Success -and $heading.Groups[1].Value -eq $version) "CHANGELOG top heading is '## $version - <yyyy-mm-dd>' (em dash)" ([string]$topHeading)
+Assert-True -Condition ($heading.Success -and $heading.Groups[1].Value -eq $version) -Name "CHANGELOG top heading is '## $version - <yyyy-mm-dd>' (em dash)" -Detail ([string]$topHeading)
 
 $bomFiles = @($changelogPath)
 if ($exporter) { $bomFiles += $exporter.Path }
@@ -129,8 +129,8 @@ foreach ($language in $guides.Keys) {
   $guidePath = Join-Path $projectDir $guides[$language]
   $haveWb = Test-Path -LiteralPath $wbPath
   $haveTpl = Test-Path -LiteralPath $tplPath
-  Assert-True $haveWb "compact workbook exists: $wbName"
-  Assert-True $haveTpl "template exists: $tplName"
+  Assert-True -Condition $haveWb -Name "compact workbook exists: $wbName"
+  Assert-True -Condition $haveTpl -Name "template exists: $tplName"
   $bomFiles += @($wbPath, $tplPath, $guidePath) | Where-Object { Test-Path -LiteralPath $_ }
   if (-not ($haveWb -and $haveTpl)) { continue }
 
@@ -140,58 +140,58 @@ foreach ($language in $guides.Keys) {
   $template = $tplText | ConvertFrom-Json -AsHashtable -Depth 200
   $resource = @($template['resources'] | Where-Object { [string]$_['type'] -ieq 'microsoft.insights/workbooks' }) | Select-Object -First 1
   $serialized = if ($resource) { [string]$resource['properties']['serializedData'] } else { $null }
-  Assert-True ($null -ne $serialized -and $serialized -ceq $wbText) "$language template serializedData equals the compact workbook byte for byte"
+  Assert-True -Condition ($null -ne $serialized -and $serialized -ceq $wbText) -Name "$language template serializedData equals the compact workbook byte for byte"
 
   $tplBytes = [Text.Encoding]::UTF8.GetByteCount($tplText)
-  Assert-True ($tplBytes -lt 2000000) "$language template is below 2,000,000 bytes" "$tplBytes bytes"
+  Assert-True -Condition ($tplBytes -lt 2000000) -Name "$language template is below 2,000,000 bytes" -Detail "$tplBytes bytes"
 
-  Assert-True ([string]$template['contentVersion'] -ceq "$version.0") "$language template contentVersion is $version.0" ([string]$template['contentVersion'])
+  Assert-True -Condition ([string]$template['contentVersion'] -ceq "$version.0") -Name "$language template contentVersion is $version.0" -Detail ([string]$template['contentVersion'])
 
   $workbook = $wbText | ConvertFrom-Json -AsHashtable -Depth 200
-  $parameters = @(Get-WorkbookItems $workbook['items'] | Where-Object { $_['type'] -eq 9 } | ForEach-Object { $_['content']['parameters'] })
+  $parameters = @(Get-WorkbookItems -Items $workbook['items'] | Where-Object { $_['type'] -eq 9 } | ForEach-Object { $_['content']['parameters'] })
   $badge = @($parameters | Where-Object { $_['name'] -ceq 'VersaoWorkbook' }) | Select-Object -First 1
   $history = @($parameters | Where-Object { $_['name'] -ceq 'ChangeLog' }) | Select-Object -First 1
-  Assert-True ($badge -and [string]$badge['value'] -ceq $version) "$language in-workbook version (VersaoWorkbook) is $version" $(if ($badge) { [string]$badge['value'] })
-  Assert-True ($history -and [string]$history['value'] -match "^VERS(?:ION|\u00c3O) $([regex]::Escape($version))\b") "$language in-workbook history (ChangeLog) starts with VERSION/VERSAO $version"
-  Assert-True ([regex]::Matches([string]$history['value'], '(?m)^VERS(?:ION|\u00c3O) \d+\.\d+\.\d+').Count -eq 5) "$language workbook history includes five releases"
+  Assert-True -Condition ($badge -and [string]$badge['value'] -ceq $version) -Name "$language in-workbook version (VersaoWorkbook) is $version" -Detail $(if ($badge) { [string]$badge['value'] })
+  Assert-True -Condition ($history -and [string]$history['value'] -match "^VERS(?:ION|\u00c3O) $([regex]::Escape($version))\b") -Name "$language in-workbook history (ChangeLog) starts with VERSION/VERSAO $version"
+  Assert-True -Condition ([regex]::Matches([string]$history['value'], '(?m)^VERS(?:ION|\u00c3O) \d+\.\d+\.\d+').Count -eq 5) -Name "$language workbook history includes five releases"
 
-  $items = @(Get-WorkbookItems $workbook['items'])
-  $querySignatures[$language] = @(Get-WorkbookQuerySignatures $workbook['items'])
+  $items = @(Get-WorkbookItems -Items $workbook['items'])
+  $querySignatures[$language] = @(Get-WorkbookQuerySignatures -Items $workbook['items'])
   $evidenceNames = @('dados_configuracao', 'dados_rede', 'dados_defender', 'dados_planos', 'dados_rbac', 'dados_policy', 'dados_isencoes', 'dados_advisor', 'dados_guardrails')
   $withoutId = @(foreach ($name in $evidenceNames) {
     $item = $items | Where-Object { $_['name'] -ceq $name } | Select-Object -First 1
     if (-not $item -or $item['content']['query'] -cnotmatch '\|\s*project\s+[^|]+\bSubscriptionId=tostring\(subscriptionId\)') { $name }
   })
-  Assert-True ($withoutId.Count -eq 0) "$language all nine Plan evidence queries expose SubscriptionId" ($withoutId -join ', ')
+  Assert-True -Condition ($withoutId.Count -eq 0) -Name "$language all nine Plan evidence queries expose SubscriptionId" -Detail ($withoutId -join ', ')
   $byName = @{}; foreach ($item in $items) { if ($item['name']) { $byName[$item['name']] = $item['content'] } }
-  Assert-True ($byName['mcsb1']['query'] -cmatch '\bby Padrao, Familia\b' -and
-    $byName['mcsb2']['query'] -cmatch '\bby Benchmark=Padrao, Controle=') "$language MCSB results do not combine different standards"
-  Assert-True ($byName['rs_lg']['query'] -cmatch 'countif\(isnull\(d\)\)' -and
+  Assert-True -Condition ($byName['mcsb1']['query'] -cmatch '\bby Padrao, Familia\b' -and
+    $byName['mcsb2']['query'] -cmatch '\bby Benchmark=Padrao, Controle=') -Name "$language MCSB results do not combine different standards"
+  Assert-True -Condition ($byName['rs_lg']['query'] -cmatch 'countif\(isnull\(d\)\)' -and
     $byName['exr']['query'] -cmatch 'tostring\(WSKnown\)' -and
-    $byName['m2_7_wscfg']['query'] -cmatch "Ing =~ 'Enabled' or Qry =~ 'Enabled'") "$language retention rollups distinguish unknown settings and either public endpoint differs from the ideal"
-  Assert-True ($byName['app_secret']['query'] -cmatch 'by AADTenantId, Id, ObjetoId=' -and
+    $byName['m2_7_wscfg']['query'] -cmatch "Ing =~ 'Enabled' or Qry =~ 'Enabled'") -Name "$language retention rollups distinguish unknown settings and either public endpoint differs from the ideal"
+  Assert-True -Condition ($byName['app_secret']['query'] -cmatch 'by AADTenantId, Id, ObjetoId=' -and
     $byName['app_secret']['query'] -cmatch '\bEventos=count\(\)' -and
     $byName['soc_rep']['query'] -cmatch 'by TenantId, AlertName, Identificacao, HostId, SystemAlertId' -and
-    $byName['soc_rep']['query'] -cmatch '\bAlertasDistintos=count\(\)') "$language audit and repeated alert counts deduplicate native activity IDs"
-  Assert-True ($byName['dados_defender']['query'] -cmatch '\|\s*project\s+IdItem,\s*AssessmentKey,' -and $byName['d5']['query'] -cmatch '\bAlertId=tostring\(id\)' -and $byName['apid']['query'] -cmatch '\bAttackPathId=tostring\(id\)') "$language detail grids project native evidence keys"
+    $byName['soc_rep']['query'] -cmatch '\bAlertasDistintos=count\(\)') -Name "$language audit and repeated alert counts deduplicate native activity IDs"
+  Assert-True -Condition ($byName['dados_defender']['query'] -cmatch '\|\s*project\s+IdItem,\s*AssessmentKey,' -and $byName['d5']['query'] -cmatch '\bAlertId=tostring\(id\)' -and $byName['apid']['query'] -cmatch '\bAttackPathId=tostring\(id\)') -Name "$language detail grids project native evidence keys"
   $queryPanels = @($items | Where-Object { $_['type'] -eq 3 -and $_['content']['queryType'] -in @(0, 1) })
   $extended = @($queryPanels | Where-Object { $_['content']['query'] -cmatch '\bproperties\.extended\b' })
-  Assert-True ($extended.Count -gt 0 -and @($extended | Where-Object {
+  Assert-True -Condition ($extended.Count -gt 0 -and @($extended | Where-Object {
     $_['content']['title'] -cnotmatch 'Preview \((?:checked on|verificado em) \d{4}-\d{2}-\d{2}\)'
-  }).Count -eq 0) "$language Resource Graph extended-property panels label their preview dependency"
+  }).Count -eq 0) -Name "$language Resource Graph extended-property panels label their preview dependency"
   $withoutOpen = @($queryPanels | Where-Object { $_['content']['showAnalytics'] -ne $true } | ForEach-Object { $_['name'] })
-  Assert-True ($queryPanels.Count -gt 0 -and $withoutOpen.Count -eq 0) "$language all Logs/ARG panels enable the native query action" ($withoutOpen -join ', ')
+  Assert-True -Condition ($queryPanels.Count -gt 0 -and $withoutOpen.Count -eq 0) -Name "$language all Logs/ARG panels enable the native query action" -Detail ($withoutOpen -join ', ')
   # mv-apply is valid KQL for Log Analytics/Sentinel/ADX but is NOT in Azure Resource Graph's
   # supported tabular-operator list (https://learn.microsoft.com/azure/governance/resource-graph/concepts/query-language);
   # an ARG panel using it fails outright. Use mv-expand (+ summarize to re-aggregate) instead.
   $argPanels = @($queryPanels | Where-Object { $_['content']['queryType'] -eq 1 })
   $argPanelsWithMvApply = @($argPanels | Where-Object { $_['content']['query'] -cmatch '\bmv-apply\b' } | ForEach-Object { $_['name'] })
-  Assert-True ($argPanels.Count -gt 0 -and $argPanelsWithMvApply.Count -eq 0) "$language no Resource Graph (queryType 1) panel uses the unsupported mv-apply operator" ($argPanelsWithMvApply -join ', ')
+  Assert-True -Condition ($argPanels.Count -gt 0 -and $argPanelsWithMvApply.Count -eq 0) -Name "$language no Resource Graph (queryType 1) panel uses the unsupported mv-apply operator" -Detail ($argPanelsWithMvApply -join ', ')
   $parentLabel = if ($language -ceq 'en-us') { 'Parent processes' } else { 'Processos pai' }
   $encLabels = @($byName['exe_enc']['gridSettings']['labelSettings'] | Where-Object { $_['columnId'] -ceq 'Pais' })
-  Assert-True ($encLabels.Count -eq 1 -and $encLabels[0]['label'] -ceq $parentLabel) "$language encoded PowerShell panel labels parent processes, not geography"
+  Assert-True -Condition ($encLabels.Count -eq 1 -and $encLabels[0]['label'] -ceq $parentLabel) -Name "$language encoded PowerShell panel labels parent processes, not geography"
   $shellQuery = $byName['exe_shell']['query']
-  Assert-True ($shellQuery -cmatch 'let fimBase = agora - janela;\s*let inicioBase = fimBase - base;' -and
+  Assert-True -Condition ($shellQuery -cmatch 'let fimBase = agora - janela;\s*let inicioBase = fimBase - base;' -and
     $shellQuery -cmatch 'TimeGenerated >= inicioBase and TimeGenerated < fimBase' -and
     $shellQuery -cmatch 'Intervalo24h=bin_at\(TimeGenerated, 1d, inicioBase\)\s*\|\s*summarize [^\r\n]*DiasComProcessos=count\(\)' -and
     $shellQuery -cmatch 'Execucoes=countif\(TimeGenerated >= fimBase\), EventosBase=countif\(TimeGenerated < fimBase\)' -and
@@ -199,60 +199,60 @@ foreach ($language in $guides.Keys) {
     $shellQuery -cmatch '(?m)^\| where Execucoes > 0\r?\n\| extend VistoAntes=EventosBase > 0$' -and
     $shellQuery -cmatch 'DiasComProcessos = coalesce\(DiasComProcessos, 0\)' -and
     $shellQuery -cmatch 'BaseSuficiente = DiasComProcessos > 0 and PrimeiroProcesso < inicioBase \+ 1d and DiasComProcessos >= diasBase \* 0\.9' -and
-    $shellQuery -cmatch 'Historico = case\(coalesce\(VistoAntes, false\), [^,]+, not\(BaseSuficiente\),') "$language shell classification uses exact aligned buckets, not localized labels or future events"
+    $shellQuery -cmatch 'Historico = case\(coalesce\(VistoAntes, false\), [^,]+, not\(BaseSuficiente\),') -Name "$language shell classification uses exact aligned buckets, not localized labels or future events"
   $overviewQuery = $byName['visao_kpi_trafego']['query']
-  Assert-True ($overviewQuery -cmatch 'distinct DeviceId;' -and
+  Assert-True -Condition ($overviewQuery -cmatch 'distinct DeviceId;' -and
     $overviewQuery -cmatch 'summarize Sucesso=countif\(ActionType == ''ConnectionSuccess''\) by DeviceId' -and
     $overviewQuery -cmatch 'ServidoresObservados=count\(\), ComSaida=countif\(Sucesso > 0\), SemSucesso=countif\(Sucesso == 0\)' -and
-    $overviewQuery -cnotmatch 'join|dcount|make_set') "$language traffic KPI counts observed devices without unused per-device details"
+    $overviewQuery -cnotmatch 'join|dcount|make_set') -Name "$language traffic KPI counts observed devices without unused per-device details"
   $mitreQuery = $byName['m8_2_mitre_rec']['query']
-  Assert-True ($mitreQuery -cmatch "where tostring\(properties.metadata.severity\) =~ 'High' \| extend Recomendacao" -and
+  Assert-True -Condition ($mitreQuery -cmatch "where tostring\(properties.metadata.severity\) =~ 'High' \| extend Recomendacao" -and
     $mitreQuery -cmatch "where tostring\(properties.metadata.severity\) =~ 'Medium' \| extend Recomendacao" -and
     $mitreQuery -cmatch "where tostring\(properties.metadata.severity\) !~ 'High' and tostring\(properties.metadata.severity\) !~ 'Medium' \| extend Recomendacao" -and
-    $mitreQuery -cmatch '\| take 600' -and $mitreQuery -cmatch '\| take 250' -and $mitreQuery -cmatch '\| take 150') "$language MITRE severity filtering precedes aggregation and retains branch limits"
-  Assert-True ($byName['soc_rep']['query'] -cmatch 'arg_max\(TimeGenerated, Entities, AlertName, AlertSeverity, Status\) by TenantId, SystemAlertId' -and
-    $byName['exe_enc']['query'] -cmatch 'order by Execucoes desc, Servidor asc, DeviceId asc') "$language repeated alerts retain required fields and encoded PowerShell uses stable tie-breakers"
+    $mitreQuery -cmatch '\| take 600' -and $mitreQuery -cmatch '\| take 250' -and $mitreQuery -cmatch '\| take 150') -Name "$language MITRE severity filtering precedes aggregation and retains branch limits"
+  Assert-True -Condition ($byName['soc_rep']['query'] -cmatch 'arg_max\(TimeGenerated, Entities, AlertName, AlertSeverity, Status\) by TenantId, SystemAlertId' -and
+    $byName['exe_enc']['query'] -cmatch 'order by Execucoes desc, Servidor asc, DeviceId asc') -Name "$language repeated alerts retain required fields and encoded PowerShell uses stable tie-breakers"
   $requiredTables = @{ wid1 = 'AADRiskyServicePrincipals'; wid2 = 'AADServicePrincipalRiskEvents'; ado1 = 'AzureDevOpsAuditing'; dv3 = 'AADServicePrincipalSignInLogs'; app_secret = 'AuditLogs' }
   foreach ($name in $requiredTables.Keys) {
     $source = $requiredTables[$name]
-    Assert-True ($byName[$name]['query'] -cmatch "^$source\b" -and $byName[$name]['noDataMessage'] -clike "*$source*") "$language $name does not substitute empty rows for an unavailable source"
+    Assert-True -Condition ($byName[$name]['query'] -cmatch "^$source\b" -and $byName[$name]['noDataMessage'] -clike "*$source*") -Name "$language $name does not substitute empty rows for an unavailable source"
   }
   $nows = $items | Where-Object { $_['name'] -ceq 'nows_signins_and_risk' } | Select-Object -First 1
-  Assert-True ($nows['conditionalVisibility']['parameterName'] -ceq 'Workspace' -and
+  Assert-True -Condition ($nows['conditionalVisibility']['parameterName'] -ceq 'Workspace' -and
     $nows['conditionalVisibility']['comparison'] -ceq 'isEqualTo' -and $nows['conditionalVisibility']['value'] -ceq '' -and
     $byName['sig1']['query'].StartsWith('union isfuzzy=true (SigninLogs') -and
-    $byName['act1']['query'] -cmatch 'union isfuzzy=true \(AzureActivity') "$language sign-in panels distinguish no workspace and missing sources from a valid empty result"
+    $byName['act1']['query'] -cmatch 'union isfuzzy=true \(AzureActivity') -Name "$language sign-in panels distinguish no workspace and missing sources from a valid empty result"
   $promptName = if ($language -ceq 'en-us') { 'COPILOT-PROMPT.md' } else { 'COPILOT-PROMPT.pt-BR.md' }
-  $prompt = Get-LfText (Join-Path $projectDir $promptName)
+  $prompt = Get-LfText -Path (Join-Path $projectDir $promptName)
   $route = [regex]::Match($prompt, '(?m)^ {3}6 [^\r\n]+').Value
   $missingTeams = @('Security', 'Platform', 'AI and data', 'Data', 'Applications' | Where-Object { $route -cnotmatch "(?<![A-Za-z])$([regex]::Escape($_))(?![A-Za-z])" })
   $flag = if ($language -ceq 'en-us') { 'Yes' } else { 'Sim' }
-  Assert-True ($missingTeams.Count -eq 0 -and $byName['kvap']['query'] -cmatch "'$flag',''" -and $prompt -cmatch '\bYes\b' -and $prompt -cmatch '\bSim\b') "$language prompt routes all configuration teams to step 6 and handles the localized Key Vault flags" ($missingTeams -join ', ')
+  Assert-True -Condition ($missingTeams.Count -eq 0 -and $byName['kvap']['query'] -cmatch "'$flag',''" -and $prompt -cmatch '\bYes\b' -and $prompt -cmatch '\bSim\b') -Name "$language prompt routes all configuration teams to step 6 and handles the localized Key Vault flags" -Detail ($missingTeams -join ', ')
 
-  $sha = Get-Sha256Hex $wbBytes
-  Assert-True ($allowlist.ContainsKey($wbName) -and $allowlist[$wbName] -ccontains $sha) "$language compact workbook SHA-256 is in the exporter allowlist" $sha
+  $sha = Get-Sha256Hex -Bytes $wbBytes
+  Assert-True -Condition ($allowlist.ContainsKey($wbName) -and $allowlist[$wbName] -ccontains $sha) -Name "$language compact workbook SHA-256 is in the exporter allowlist" -Detail $sha
 
   $head = (Get-Content -LiteralPath $guidePath -Encoding utf8 -TotalCount 12) -join "`n"
   $m = [regex]::Match($head, '\*\*(?:Current version|Vers\u00e3o atual):?\*{0,2}\s*(\d+\.\d+\.\d+)')
-  Assert-True ($m.Success -and $m.Groups[1].Value -eq $version) "$($guides[$language]) header version is $version" $m.Groups[1].Value
+  Assert-True -Condition ($m.Success -and $m.Groups[1].Value -eq $version) -Name "$($guides[$language]) header version is $version" -Detail $m.Groups[1].Value
 
-  $guideText = Get-LfText $guidePath
+  $guideText = Get-LfText -Path $guidePath
   $buttons = @([regex]::Matches($guideText, '\(https://portal\.azure\.com/#create/Microsoft\.Template/uri/([^)\s]+)\)') | ForEach-Object { $_.Groups[1].Value })
   $targets = @(foreach ($encoded in $buttons) { [Uri]::UnescapeDataString($encoded) })
-  Assert-True ($buttons.Count -gt 0) "$($guides[$language]) has a Deploy to Azure button"
+  Assert-True -Condition ($buttons.Count -gt 0) -Name "$($guides[$language]) has a Deploy to Azure button"
   $badButtons = @(for ($i = 0; $i -lt $buttons.Count; $i++) {
       $target = $targets[$i]
       $relative = if ($target.StartsWith($rawBase, [StringComparison]::Ordinal)) { $target.Substring($rawBase.Length) } else { $null }
       if ([Uri]::EscapeDataString($target) -cne $buttons[$i] -or -not $relative -or -not (Test-Path -LiteralPath (Join-Path $root $relative))) { $target }
     })
-  Assert-True ($badButtons.Count -eq 0) "$($guides[$language]) Deploy buttons are URL-encoded raw URLs of existing files" ($badButtons -join ', ')
-  Assert-True ($targets -ccontains ($rawBase + "templates/$tplName")) "$($guides[$language]) Deploy button points to $tplName"
+  Assert-True -Condition ($badButtons.Count -eq 0) -Name "$($guides[$language]) Deploy buttons are URL-encoded raw URLs of existing files" -Detail ($badButtons -join ', ')
+  Assert-True -Condition ($targets -ccontains ($rawBase + "templates/$tplName")) -Name "$($guides[$language]) Deploy button points to $tplName"
 }
 
 $enSignatures = @($querySignatures['en-us']); $ptSignatures = @($querySignatures['pt-br'])
 $differences = @(Compare-Object $enSignatures $ptSignatures -Property Name, Signature -CaseSensitive)
-Assert-True ($enSignatures.Count -gt 0 -and $enSignatures.Count -eq $ptSignatures.Count -and $differences.Count -eq 0) `
-  "EN and PT share the structure, scope and visibility of $($enSignatures.Count) query and metric definitions" (($differences.Name | Sort-Object -Unique) -join ', ')
+Assert-True -Condition ($enSignatures.Count -gt 0 -and $enSignatures.Count -eq $ptSignatures.Count -and $differences.Count -eq 0) `
+  -Name "EN and PT share the structure, scope and visibility of $($enSignatures.Count) query and metric definitions" -Detail (($differences.Name | Sort-Object -Unique) -join ', ')
 
 $now = [datetime]::new(2026, 12, 23, 18, 30, 0, [DateTimeKind]::Utc)
 foreach ($period in @([timespan]::FromDays(1), [timespan]::FromDays(7))) {
@@ -261,19 +261,19 @@ foreach ($period in @([timespan]::FromDays(1), [timespan]::FromDays(7))) {
   $gaps = @(0..25 | ForEach-Object { $start.AddDays($_) })
   $minimum = @(0..26 | ForEach-Object { $start.AddDays($_) })
   $late = @(1..29 | ForEach-Object { $start.AddDays($_) })
-  $fullResult = Get-FixtureBaseline $now $period $complete
-  $gapResult = Get-FixtureBaseline $now $period $gaps
-  $minimumResult = Get-FixtureBaseline $now $period $minimum
-  $lateResult = Get-FixtureBaseline $now $period $late
-  $noResult = Get-FixtureBaseline $now $period @($end, $end.AddSeconds(1))
-  Assert-True ($fullResult.Days -eq 30 -and $fullResult.Sufficient -and
+  $fullResult = Get-FixtureBaseline -Now $now -Period $period -Events $complete
+  $gapResult = Get-FixtureBaseline -Now $now -Period $period -Events $gaps
+  $minimumResult = Get-FixtureBaseline -Now $now -Period $period -Events $minimum
+  $lateResult = Get-FixtureBaseline -Now $now -Period $period -Events $late
+  $noResult = Get-FixtureBaseline -Now $now -Period $period -Events @($end, $end.AddSeconds(1))
+  Assert-True -Condition ($fullResult.Days -eq 30 -and $fullResult.Sufficient -and
     $gapResult.Days -eq 26 -and -not $gapResult.Sufficient -and $minimumResult.Days -eq 27 -and $minimumResult.Sufficient -and
     $lateResult.Days -eq 29 -and -not $lateResult.Sufficient -and $noResult.Days -eq 0 -and -not $noResult.Sufficient) `
-    "synthetic 30-day baseline handles boundaries, gaps, late telemetry, and absent telemetry at period $period"
+    -Name "synthetic 30-day baseline handles boundaries, gaps, late telemetry, and absent telemetry at period $period"
 }
 
 foreach ($file in $bomFiles | Select-Object -Unique) {
-  Assert-True (-not (Test-Bom $file)) "no UTF-8 BOM: $([IO.Path]::GetRelativePath($root, $file))"
+  Assert-True -Condition (-not (Test-Bom -Path $file)) -Name "no UTF-8 BOM: $([IO.Path]::GetRelativePath($root, $file))"
 }
 
 Write-Host "$script:pass passed, $script:fail failed."

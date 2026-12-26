@@ -263,28 +263,28 @@ function Get-QueryParameterValue {
   if ($Param.type -eq 2) {
     $selected = @($Rows | Where-Object { $_.selected -eq $true })
     if ($selected.Count) {
-      $col = Get-ParamRowColumn $selected[0]
+      $col = Get-ParamRowColumn -Row $selected[0]
       $selectedValues = @($selected | ForEach-Object { [string]$_.$col })
-      if ($Param.multiSelect) { return Format-ParamValue $Param $selectedValues }
-      return Format-ParamValue $Param @($selectedValues[0])
+      if ($Param.multiSelect) { return Format-ParamValue -Param $Param -Values $selectedValues }
+      return Format-ParamValue -Param $Param -Values @($selectedValues[0])
     }
     if ($Param.multiSelect -and $Param.typeSettings.selectAllValue) {
-      return Format-ParamValue $Param @([string]$Param.typeSettings.selectAllValue)
+      return Format-ParamValue -Param $Param -Values @([string]$Param.typeSettings.selectAllValue)
     }
     if (-not $Rows.Count) { return '' }
-    $col = Get-ParamRowColumn $Rows[0]
+    $col = Get-ParamRowColumn -Row $Rows[0]
     $values = @($Rows | ForEach-Object { [string]$_.$col })
-    if ($Param.multiSelect) { return Format-ParamValue $Param $values }
-    return Format-ParamValue $Param @($values[0])
+    if ($Param.multiSelect) { return Format-ParamValue -Param $Param -Values $values }
+    return Format-ParamValue -Param $Param -Values @($values[0])
   }
   if (-not $Rows.Count) { return '' }
-  $col = Get-ParamRowColumn $Rows[0]
+  $col = Get-ParamRowColumn -Row $Rows[0]
   [string]$Rows[0].$col
 }
 
 function Invoke-ParameterQuery {
   param($Param, [hashtable]$P, [string[]]$Subs, [switch]$AllowSelectionSkip)
-  $query = Expand-Tokens $Param.query $P
+  $query = Expand-Tokens -Text $Param.query -P $P
   $unresolved = @([regex]::Matches($query, '\{([A-Za-z][A-Za-z0-9_]*)\}') | ForEach-Object Value | Select-Object -Unique)
   if ($unresolved.Count) {
     $unknown = @($unresolved | Where-Object { -not $selectionParameters.ContainsKey($_.Substring(1, $_.Length - 2)) })
@@ -296,7 +296,7 @@ function Invoke-ParameterQuery {
   }
   $isArm = $Param.queryType -eq 12
   if (-not $isArm) {
-    $limitError = Get-ArgOperatorLimitError $query
+    $limitError = Get-ArgOperatorLimitError -Query $query
     if ($limitError) { return [pscustomobject]@{ Ok = $false; Value = $null; N429 = 0; Retries = 0; Error = $limitError } }
   }
   $key = "parameter|$($Param.queryType)|$($Subs -join ',')|$query"
@@ -333,7 +333,7 @@ function Resolve-Parameters {
   $P['Language'] = $Language
   foreach ($k in $Override.Keys) { $P[$k] = [string]$Override[$k] }
   $options = @{}     # param name -> all option values (for filter combos)
-  foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and (Test-Visible $_.Item $P -IgnoreParameterNames 'SelectedTab') })) {
+  foreach ($pi in (Get-Flat -Items $wb.items | Where-Object { $_.Item.type -eq 9 -and (Test-Visible -Item $_.Item -P $P -IgnoreParameterNames 'SelectedTab') })) {
     foreach ($prm in $pi.Item.content.parameters) {
       $name = $prm.name
       if ($Override.ContainsKey($name)) { continue }
@@ -348,20 +348,20 @@ function Resolve-Parameters {
         $vals = @(if ($first) { $rows | ForEach-Object { [string]$_.$first } })
         Write-Host ('  parameter {0}: {1} value(s)' -f $name, $vals.Count)
         if ($prm.type -eq 2) { $options[$name] = $vals }
-        $P[$name] = Get-QueryParameterValue $prm $rows
+        $P[$name] = Get-QueryParameterValue -Param $prm -Rows $rows
       } elseif ($prm.type -eq 2 -and $prm.jsonData) {
         $opts = @($prm.jsonData | ConvertFrom-Json) | ForEach-Object { if ($_.PSObject.Properties['value']) { [string]$_.value } else { [string]$_ } }
         $options[$name] = $opts
         $cur = @($prm.value)
         if ($cur -contains 'value::all') {
-          $P[$name] = if ($prm.typeSettings.selectAllValue) { Format-ParamValue $prm @([string]$prm.typeSettings.selectAllValue) } else { Format-ParamValue $prm $opts }
-        } else { $P[$name] = Format-ParamValue $prm ($cur | ForEach-Object { [string]$_ }) }
+          $P[$name] = if ($prm.typeSettings.selectAllValue) { Format-ParamValue -Param $prm -Values @([string]$prm.typeSettings.selectAllValue) } else { Format-ParamValue -Param $prm -Values $opts }
+        } else { $P[$name] = Format-ParamValue -Param $prm -Values ($cur | ForEach-Object { [string]$_ }) }
       } else {
         $v = if ($null -ne $prm.value) { @($prm.value) } else { @() }
         if ($v -contains 'value::all' -and $prm.typeSettings.selectAllValue) {
           # Query-backed params fall here during -DryRun (their query is never run offline); resolve the same
           # "select all" marker the live path would, instead of leaking the literal 'value::all' into the query.
-          $P[$name] = Format-ParamValue $prm @([string]$prm.typeSettings.selectAllValue)
+          $P[$name] = Format-ParamValue -Param $prm -Values @([string]$prm.typeSettings.selectAllValue)
         } else {
           $P[$name] = ($v | ForEach-Object { [string]$_ }) -join ','
         }
@@ -376,12 +376,12 @@ function Invoke-OneItem {
   $c = $Item.content; $name = $Item.name
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $isArm = ($c.queryType -eq 12)
-  $q = Expand-Tokens $c.query $P
+  $q = Expand-Tokens -Text $c.query -P $P
   $unresolved = [regex]::Matches($q, '\{([A-Za-z][A-Za-z0-9_]*)\}') | ForEach-Object { $_.Value } | Select-Object -Unique
   $rec = [ordered]@{ Scenario = $Scenario; Tab = $Tab; Item = $name; Kind = $(if ($isArm) { 'ARM' } else { 'ARG' }); QueryChars = $q.Length
                      Status = 'Skipped'; Rows = $null; Truncated = $false; DurationMs = 0; N429 = 0; Retries = 0; CacheHit = $false; Unresolved = ($unresolved -join ' '); Error = '' }
   if (-not $isArm) {
-    $limitError = Get-ArgOperatorLimitError $q
+    $limitError = Get-ArgOperatorLimitError -Query $q
     if ($limitError) {
       $rec.Status = 'FAILED'; $rec.Error = $limitError
       $results.Add([pscustomobject]$rec); return
@@ -423,21 +423,21 @@ function Invoke-Tab {
   param([string]$Tab, $Flat, [hashtable]$P, [string[]]$Subs, [string]$Scenario)
   $P['SelectedTab'] = $Tab
   # lazy (in-tab) parameters
-  foreach ($pi in ($Flat | Where-Object { $Tab -ne 'Always' -and $_.Tab -eq $Tab -and $_.Item.type -eq 9 -and (Test-Visible $_.Item $P) })) {
+  foreach ($pi in ($Flat | Where-Object { $Tab -ne 'Always' -and $_.Tab -eq $Tab -and $_.Item.type -eq 9 -and (Test-Visible -Item $_.Item -P $P) })) {
     foreach ($prm in $pi.Item.content.parameters) {
       if ($DryRun -or -not $prm.query -or $SetParam.ContainsKey($prm.name)) { continue }
       $res = Invoke-ParameterQuery -Param $prm -P $P -Subs $Subs -AllowSelectionSkip
-      if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue $prm @($res.Value) }
+      if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue -Param $prm -Rows @($res.Value) }
       else { $P.Remove($prm.name); Add-ParameterIssue -Param $prm -Result $res -Tab $Tab -Scenario $Scenario }
     }
   }
-  $queue = @($Flat | Where-Object { ($_.Tab -eq 'Always' -or $_.Tab -eq $Tab) -and $_.Item.type -eq 3 -and (Test-Visible $_.Item $P) })
+  $queue = @($Flat | Where-Object { ($_.Tab -eq 'Always' -or $_.Tab -eq $Tab) -and $_.Item.type -eq 3 -and (Test-Visible -Item $_.Item -P $P) })
   if ($Burst -and -not $DryRun) {
     $items = @(
       foreach ($q in $queue) {
-        $text = Expand-Tokens $q.Item.content.query $P
+        $text = Expand-Tokens -Text $q.Item.content.query -P $P
         $isArm = $q.Item.content.queryType -eq 12
-        if ($text -match '\{([A-Za-z][A-Za-z0-9_]*)\}' -or (-not $isArm -and (Get-ArgOperatorLimitError $text))) {
+        if ($text -match '\{([A-Za-z][A-Za-z0-9_]*)\}' -or (-not $isArm -and (Get-ArgOperatorLimitError -Query $text))) {
           [void](Invoke-OneItem -Tab $Tab -Item $q.Item -P $P -Subs $Subs -Scenario ($Scenario + '|burst'))
         } else {
           [pscustomobject]@{ Name = $q.Item.name; IsArm = $isArm; Text = $text }
@@ -517,7 +517,7 @@ if ($DryRun) {
   foreach ($parameterItem in ($flat | Where-Object { $_.Item.type -eq 9 })) {
     foreach ($prm in $parameterItem.Item.content.parameters) {
       if (-not $prm.query -or $prm.queryType -eq 12 -or $SetParam.ContainsKey($prm.name)) { continue }
-      $limitError = Get-ArgOperatorLimitError $prm.query
+      $limitError = Get-ArgOperatorLimitError -Query $prm.query
       if ($limitError) {
         $failure = [pscustomobject]@{ N429 = 0; Retries = 0; Error = $limitError }
         Add-ParameterIssue -Param $prm -Result $failure -Tab $parameterItem.Tab -Scenario 'parameters'
@@ -538,8 +538,8 @@ if (-not $tabs) { $tabs = @('Always') }
 if ($DryRun) {
   foreach ($block in ($flat | Where-Object { $_.Item.type -eq 9 })) {
     foreach ($prm in ($block.Item.content.parameters | Where-Object { $_.query -and $_.queryType -eq 1 })) {
-      $issue = Get-ArgOperatorLimitError $prm.query
-      if ($issue) { Add-ParameterIssue $prm @{ Error = $issue } $block.Tab 'dry-parameters' }
+      $issue = Get-ArgOperatorLimitError -Query $prm.query
+      if ($issue) { Add-ParameterIssue -Param $prm -Result @{ Error = $issue } -Tab $block.Tab -Scenario 'dry-parameters' }
     }
   }
 }
@@ -556,18 +556,18 @@ if ($FilterCombos -ne 'None') {
     $P = $base.P.Clone(); $label = ($Combo.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';'
     foreach ($k in $Combo.Keys) {
       $definition = $flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } | Where-Object name -eq $k | Select-Object -First 1
-      $P[$k] = Format-ParamValue $definition @($Combo[$k])
+      $P[$k] = Format-ParamValue -Param $definition -Values @($Combo[$k])
     }
     # Recompute 'Always'-tab query-backed parameters that read one of the filters just overridden (e.g.
     # LatestSummary reads {OsFilter}/{StatusFilter}/...), so dependents do not keep the base ("All") result.
     if (-not $DryRun) {
       $changed = @{}; foreach ($k in $Combo.Keys) { $changed[$k] = $true }
-      foreach ($pi in ($flat | Where-Object { $_.Item.type -eq 9 -and $_.Tab -eq 'Always' -and (Test-Visible $_.Item $P) })) {
+      foreach ($pi in ($flat | Where-Object { $_.Item.type -eq 9 -and $_.Tab -eq 'Always' -and (Test-Visible -Item $_.Item -P $P) })) {
         foreach ($prm in $pi.Item.content.parameters) {
           if (-not $prm.query -or $SetParam.ContainsKey($prm.name) -or $Combo.ContainsKey($prm.name) -or
               -not @($changed.Keys | Where-Object { $prm.query -like "*{$_}*" }).Count) { continue }
           $res = Invoke-ParameterQuery -Param $prm -P $P -Subs $Subscriptions -AllowSelectionSkip
-          if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue $prm @($res.Value) }
+          if ($res.Ok) { $P[$prm.name] = Get-QueryParameterValue -Param $prm -Rows @($res.Value) }
           else { $P.Remove($prm.name); Add-ParameterIssue -Param $prm -Result $res -Tab 'Always' -Scenario "combo:$label" }
           $changed[$prm.name] = $true
         }
@@ -615,8 +615,8 @@ if ($FilterCombos -ne 'None') {
 if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
-    $drillQuery = Expand-Tokens $extItem.content.query $base.P
-    $limitError = Get-ArgOperatorLimitError $drillQuery
+    $drillQuery = Expand-Tokens -Text $extItem.content.query -P $base.P
+    $limitError = Get-ArgOperatorLimitError -Query $drillQuery
     if ($limitError) { throw $limitError }
     $drillResult = Invoke-ArcGraphQuery -Query $drillQuery -Subs $Subscriptions -RowLimit 10000 -MaxRetries $MaxRetries
     if ($drillResult.Truncated) { throw 'Incomplete extension selection list.' }
@@ -633,7 +633,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
         else { $P.Remove($n); Add-ParameterIssue -Param $pdef -Result $x -Tab 'Extensions' -Scenario "drill:$($P['ExtType'])" }
       }
       $targets = @()
-      foreach ($q in ($flat | Where-Object { $_.Tab -eq 'Extensions' -and $_.Item.type -eq 3 -and (Test-Visible $_.Item $P) })) {
+      foreach ($q in ($flat | Where-Object { $_.Tab -eq 'Extensions' -and $_.Item.type -eq 3 -and (Test-Visible -Item $_.Item -P $P) })) {
         $selectionResult = Invoke-OneItem -Tab 'Extensions' -Item $q.Item -P $P -Subs $Subscriptions -Scenario "drill:$($P['ExtLocation']):$($P['ExtType'])"
         if ($AllExtensionTargets -and $q.Item.name -eq 'ext-available' -and $selectionResult.Ok) {
           $targets = @($selectionResult.Value.Rows | ForEach-Object Version | Where-Object { $_ -match '^\d+(?:\.\d+)*$' } | Select-Object -Unique)
@@ -641,7 +641,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       }
       foreach ($target in $targets) {
         $P['ExtTargetVersion'] = [string]$target
-        foreach ($q in ($flat | Where-Object { $_.Item.name -eq 'ext-detail' -and (Test-Visible $_.Item $P) })) {
+        foreach ($q in ($flat | Where-Object { $_.Item.name -eq 'ext-detail' -and (Test-Visible -Item $_.Item -P $P) })) {
           [void](Invoke-OneItem -Tab 'Extensions' -Item $q.Item -P $P -Subs $Subscriptions -Scenario "target:$($P['ExtLocation']):$($P['ExtType']):$target")
         }
       }
