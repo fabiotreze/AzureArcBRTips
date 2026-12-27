@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 5.4.9** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
+**Versão atual: 5.4.10** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json)
 
@@ -114,7 +114,7 @@ As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiV
 | 2026-12-20 | Candidato local, offline | Templates, filtros, consultas e navegação comparados com a base. |
 | 2026-12-21 | 5.4.3, publicada, PT e EN | Duas edições implantadas pelo usuário. Navegação amostrada em laboratório (Visão geral → Inventário, escopo All). |
 
-Esta revisão foi verificada offline nos dois idiomas, sem consultas ou navegação no Azure. A validação histórica foi amostral. Veja o [histórico](CHANGELOG.md).
+Consulta de extensões verificada offline em PT e EN. Falta testar no portal: selecionar extensão, trocar alvo, voltar a `latest` e conferir o catálogo. Veja o [histórico](CHANGELOG.md).
 
 ## Documentação oficial
 

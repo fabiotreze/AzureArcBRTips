@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 5.4.9** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
+**Current version: 5.4.10** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
@@ -114,7 +114,7 @@ The queries use api-versions without `-preview` (`ApiVersion` 2025-01-13, `ExtAp
 | 2026-12-20 | Local candidate, offline (historical, before publication) | Compared the edition's ARM, scope and filter defaults, queries, icons and routes with the baseline. |
 | 2026-12-21 | 5.4.3, published, EN and PT | Deployed by the user from each edition's own public **Deploy to Azure** button; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Overview → Inventory, scope kept at All); not exhaustive. |
 
-This revision was checked offline in both languages; no live queries or portal clicks. Historical validation was sampled. See the [changelog](CHANGELOG.md).
+The extension query was checked offline in PT and EN. Portal checks pending: select an extension, change the target, return to `latest`, and verify the catalog. See the [changelog](CHANGELOG.md).
 
 ## Official documentation
 

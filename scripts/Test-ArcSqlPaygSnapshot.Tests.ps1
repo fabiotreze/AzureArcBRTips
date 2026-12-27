@@ -19,6 +19,13 @@ function Assert-Equal {
   else { $script:fail++; Write-Host "FAIL $Name : expected '$Expected' got '$Actual'" }
 }
 
+function Assert-Fails {
+  param([scriptblock]$Action, [string]$Pattern, [string]$Name)
+  $failure = $null
+  try { $null = & $Action } catch { $failure = $_ }
+  Assert-Equal -Actual ($failure.Exception.Message -match $Pattern) -Expected $true -Name $Name
+}
+
 $sub = '00000000-0000-0000-0000-000000000001'
 function Hid([string]$n) { "/subscriptions/$sub/resourcegroups/rg/providers/microsoft.hybridcompute/machines/$n" }
 function Inst($n, $ed, $ver, $lic = '') { [pscustomobject]@{ HostId = (Hid -n $n); Edition = $ed; Version = $ver; InstanceLicenseType = $lic; LastInstanceInventory = '2026-11-01T00:00:00Z' } }
@@ -136,8 +143,12 @@ function Invoke-AzRestMethod {
   param($Method, $Path, $Payload, $ErrorAction)
   $request = $Payload | ConvertFrom-Json
   if ($Method -ne 'POST' -or $Path -notlike '/providers/Microsoft.ResourceGraph/resources?*' -or
-      $request.subscriptions.Count -ne 1 -or $request.subscriptions[0] -ne $sub) { throw 'Unexpected snapshot request' }
-  $page = @{ data = @($instances[0]); count = 1; totalRecords = 1001; resultTruncated = 'true' }
+      -not $request.subscriptions.Count -or
+      (-not $emptySnapshot -and ($request.subscriptions.Count -ne 1 -or $request.subscriptions[0] -ne $sub))) {
+    throw 'Unexpected snapshot request'
+  }
+  $page = if ($emptySnapshot) { @{ data = @(); count = 0; totalRecords = 0; resultTruncated = 'false' } }
+  else { @{ data = @($instances[0]); count = 1; totalRecords = 1001; resultTruncated = 'true' } }
   [pscustomobject]@{ StatusCode = 200; Content = ($page | ConvertTo-Json -Depth 10) }
 }
 $snapshotDir = Join-Path ([IO.Path]::GetTempPath()) "arc-snapshot-incomplete-$([guid]::NewGuid().ToString('N'))"
@@ -149,6 +160,47 @@ try {
   Assert-Equal -Actual (Test-Path -LiteralPath $snapshotDir) -Expected $false -Name 'snapshot publishes no output for incomplete data'
 } finally {
   if (Test-Path -LiteralPath $snapshotDir) { Remove-Item -LiteralPath $snapshotDir -Recurse -Force }
+}
+
+$emptySnapshot = $true
+function Get-Date {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Fixes the clock for the output name collision regression.')]
+  param()
+  [datetime]::new(2026, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+}
+$ioRoot = Join-Path ([IO.Path]::GetTempPath()) "arc-snapshot-io-$([guid]::NewGuid().ToString('N'))"
+$exporter = Join-Path $PSScriptRoot 'Export-ArcSqlPaygSnapshot.ps1'
+$comparator = Join-Path $PSScriptRoot 'Compare-ArcSqlPaygSnapshot.ps1'
+try {
+  $emptyBefore = & $exporter -Label Before -Subscriptions 'scope-a', 'scope-b' -OutDir $ioRoot 3>$null 6>$null
+  $emptyAfter = & $exporter -Label After -Subscriptions 'SCOPE-B', 'scope-a' -OutDir $ioRoot 3>$null 6>$null
+  $otherScope = & $exporter -Label After -Subscriptions 'scope-a' -OutDir $ioRoot 3>$null 6>$null
+  $diff = & $comparator -Before $emptyBefore -After $emptyAfter -OutDir $ioRoot -WarningAction Stop 6>$null
+  $nextDiff = & $comparator -Before $emptyBefore -After $emptyAfter -OutDir $ioRoot -WarningAction Stop 6>$null
+  Assert-Equal -Actual ((Get-Content -LiteralPath $emptyBefore) -match '^"Snapshot","CapturedAtUtc","HostId"') -Expected $true -Name 'empty snapshot preserves its CSV header'
+  Assert-Equal -Actual (Get-Content -LiteralPath $diff -Raw).Trim() -Expected '"Change","HostId","MachineName","Field","Before","After"' -Name 'equal empty snapshots produce a header-only diff'
+  Assert-Equal -Actual ($diff -ne $nextDiff -and (Test-Path -LiteralPath $diff)) -Expected $true -Name 'repeating comparison keeps both reports'
+  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $otherScope -OutDir $ioRoot } -Pattern 'scopes differ' -Name 'different requested scopes block comparison even with no visible hosts'
+
+  $legacy = Join-Path $ioRoot 'legacy.csv'
+  $rows | Export-Csv -LiteralPath $legacy -Encoding utf8NoBOM
+  $legacyResult = & $comparator -Before $legacy -After $emptyAfter -OutDir $ioRoot -WarningVariable scopeWarnings 3>$null 6>$null
+  Assert-Equal -Actual (("$scopeWarnings" -match 'scopes could not be verified') -and @(Import-Csv -LiteralPath $legacyResult | Where-Object Change -eq 'Removed').Count -eq $rows.Count) -Expected $true -Name 'legacy snapshot compares against empty snapshot with a scope warning'
+
+  $invalid = Join-Path $ioRoot 'invalid.csv'
+  $rows | Select-Object -Property * -ExcludeProperty LicenseType | Export-Csv -LiteralPath $invalid -Encoding utf8NoBOM
+  Assert-Fails -Action { & $comparator -Before $legacy -After $invalid -OutDir $ioRoot } -Pattern 'missing required columns: LicenseType' -Name 'cropped snapshots cannot produce comparison verdicts'
+
+  $plan = Join-Path $ioRoot 'plan.csv'
+  Set-Content -LiteralPath $plan -Value @('WrongColumn', 'Example')
+  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName column' -Name 'planned CSV with the wrong header is refused before any verdict'
+  Set-Content -LiteralPath $plan -Value @('HostId,MachineName', ',')
+  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName value' -Name 'planned row with both keys empty is refused'
+
+  Copy-Item -LiteralPath "$otherScope.scope.json" -Destination "$legacy.scope.json"
+  Assert-Fails -Action { & $comparator -Before $legacy -After $emptyAfter -OutDir $ioRoot } -Pattern 'CSV hash mismatch' -Name 'scope metadata cannot be silently reused for a different CSV'
+} finally {
+  if (Test-Path -LiteralPath $ioRoot) { Remove-Item -LiteralPath $ioRoot -Recurse -Force }
 }
 
 Write-Host "$script:pass passed, $script:fail failed."

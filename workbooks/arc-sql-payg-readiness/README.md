@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md)
 
-**Current version: 2.11.2** (local candidate; last published and portal-validated: 2.6.3) · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
+**Current version: 2.11.3** · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -47,7 +47,7 @@ How ready **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go 
 
 ## Deployment and import
 
-- The **Deploy to Azure** button above uses the [English ARM template](../../templates/arc-sql-payg-readiness-azuredeploy.json). This edition is independent; it requires no other deployment and has no language switch.
+- **Deploy to Azure** uses the [English ARM template](../../templates/arc-sql-payg-readiness-azuredeploy.json) from `main`. Availability does not imply portal validation. This edition is independent, with no language switch.
 - Portal: **Monitor** (or **Azure Arc**) → **Workbooks** → **New** → **Advanced Editor** (`</>`) → **Gallery Template** → paste [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json) → **Apply** → **Save**.
 
 **Update with ARM:** reuse this edition’s GUID, or [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) creates another workbook. Back up first; pin remote templates to a reviewed commit. A GitHub push does not update a deployed workbook.
@@ -74,7 +74,7 @@ az deployment group create --resource-group <resource-group> --template-file tem
 
 ## Optional steps
 
-**Before/after snapshot.** `resourcechanges` keeps 14 days of history ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), checked 2026-12-19) and may miss entries. To record a PAYG or physical core license change, run the read-only [exporter](../../scripts/Export-ArcSqlPaygSnapshot.ps1) before and after, then the offline [comparator](../../scripts/Compare-ArcSqlPaygSnapshot.ps1), from the repository root in PowerShell 7 with Az.Accounts:
+**Before/after snapshots.** `resourcechanges` keeps 14 days and may miss entries ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), checked 2026-12-19). To record PAYG or pCore changes, use the read-only [exporter](../../scripts/Export-ArcSqlPaygSnapshot.ps1) and offline [comparator](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) from the repository root (PowerShell 7, Az.Accounts):
 
 ```powershell
 $subscriptionId = '<subscription-id>'
@@ -84,7 +84,9 @@ $after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $su
 ./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
 ```
 
-Compare the configured `LicenseType` and review each *ATTENTION* host. `-PlannedHostsCsv <file>` checks observed PAYG configuration, not actual billing or a historical transition. Use `HostId` to disambiguate `AMBIGUOUS_AFTER`; a pCore result without an active matching PAYG plan needs review. The CSVs contain environment IDs; keep them private.
+Keep each snapshot CSV and its `.csv.scope.json` private. Different requested scopes block comparison; missing metadata triggers a warning. Matching scopes do not verify visibility. `Added`/`Removed` indicate presence in only one capture. Empty snapshots or comparisons contain headers only.
+
+Compare `LicenseType` and review *ATTENTION* hosts. `-PlannedHostsCsv <file>` requires `HostId` or `MachineName` per host. It checks observed configuration, not billing or transitions. Use `HostId` for `AMBIGUOUS_AFTER`; review pCore without a matching active PAYG plan.
 
 **Run the query checks yourself.** Start with offline lint, then run queries against this edition (HTTP 429 is retried):
 

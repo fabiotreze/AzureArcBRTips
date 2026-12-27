@@ -1,5 +1,10 @@
 # Changelog — Azure Arc SQL Server PAYG Readiness
 
+## 2.11.3 — 2026-12-27
+
+- Shortened `review_table` and `full_inventory` in both editions by keeping only the edition's labels, without changing the filters, columns, or calculations. Both queries are below 12,000 characters offline. The guides distinguish availability for deployment from portal validation; this revision was not tested in the portal.
+- **Português:** reduzidas `review_table` e `full_inventory` nos dois idiomas, mantendo só os rótulos da edição, sem alterar filtros, colunas ou cálculos. Ambas ficaram abaixo de 12.000 caracteres offline. Os guias distinguem disponibilidade para implantação de validação no portal; esta revisão não foi testada no portal.
+
 ## 2.11.2 — 2026-12-26
 
 - Strengthened the "What it answers" and Limits independence wording for *Script would select (ARG)*: explicitly states this workbook does not execute, call, or depend on the official `manage-payg-transition.ps1` script, and that the panel is this workbook's own, independent, cross-reference-only approximation that can diverge from it. Text only; no query or column changed.

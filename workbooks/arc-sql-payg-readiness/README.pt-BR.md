@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.11.2** (candidata local; última publicada e validada no portal: 2.6.3) · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.11.3** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
@@ -47,7 +47,7 @@ O quanto as **instâncias do SQL Server habilitadas pelo Azure Arc** estão pron
 
 ## Implantação e importação
 
-- O botão **Deploy to Azure** acima usa o [template ARM em português](../../templates/arc-sql-payg-readiness-pt-br-azuredeploy.json). Esta edição funciona de forma independente; não requer outra implantação nem permite trocar de idioma.
+- **Deploy to Azure** usa o [template ARM em português](../../templates/arc-sql-payg-readiness-pt-br-azuredeploy.json) de `main`. Disponibilidade não implica validação no portal. Esta edição é independente, sem troca de idioma.
 - Portal: **Monitor** (ou **Azure Arc**) → **Workbooks** → **Novo** → **Editor avançado** (`</>`) → **Modelo da galeria** → cole [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json) → **Aplicar** → **Salvar**.
 
 **Atualizar via ARM:** reutilize o GUID desta edição; sem ele, [`newGuid()`](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) cria outro workbook. Faça backup antes; fixe templates remotos em um commit revisado. Um push no GitHub não atualiza um workbook implantado.
@@ -74,7 +74,7 @@ az deployment group create --resource-group <resource-group> --template-file tem
 
 ## Etapas opcionais
 
-**Snapshot antes/depois.** `resourcechanges` guarda 14 dias de histórico ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), verificado em 2026-12-19) e pode omitir registros. Para registrar uma mudança para PAYG ou licença de núcleos físicos, execute o [exportador](../../scripts/Export-ArcSqlPaygSnapshot.ps1) somente leitura antes e depois e, em seguida, o [comparador](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) offline, a partir da raiz do repositório, no PowerShell 7 com Az.Accounts:
+**Snapshots antes/depois.** `resourcechanges` guarda 14 dias e pode omitir registros ([Learn](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes), verificado em 2026-12-19). Para registrar mudanças PAYG ou pCore, use o [exportador](../../scripts/Export-ArcSqlPaygSnapshot.ps1) somente leitura e o [comparador](../../scripts/Compare-ArcSqlPaygSnapshot.ps1) offline na raiz do repositório (PowerShell 7, Az.Accounts):
 
 ```powershell
 $subscriptionId = '<subscription-id>'
@@ -84,9 +84,11 @@ $after = ./scripts/Export-ArcSqlPaygSnapshot.ps1 -Label After -Subscriptions $su
 ./scripts/Compare-ArcSqlPaygSnapshot.ps1 -Before $before -After $after
 ```
 
-Compare `LicenseType` e revise cada host *ATTENTION*. `-PlannedHostsCsv <arquivo>` verifica configuração PAYG observada, não a cobrança nem a transição histórica. Use `HostId` para resolver `AMBIGUOUS_AFTER`; pCore sem plano PAYG ativo coincidente exige revisão. Mantenha os CSVs privados.
+Mantenha privados o CSV e seu `.csv.scope.json`. Escopos solicitados diferentes bloqueiam a comparação; metadados ausentes geram aviso. Escopos iguais não verificam visibilidade. `Added`/`Removed` indicam presença em apenas uma captura. CSVs vazios mantêm o cabeçalho.
 
-**Execute as verificações de consulta.** Comece pelo lint offline e rode as consultas desta edição (HTTP 429 tem nova tentativa):
+Compare `LicenseType` e revise hosts *ATTENTION*. `-PlannedHostsCsv <arquivo>` exige `HostId` ou `MachineName` por host. Verifica configuração observada, não cobrança nem transições. Use `HostId` para `AMBIGUOUS_AFTER`; revise pCore sem plano PAYG ativo coincidente.
+
+**Verificações de consulta.** Comece pelo lint offline (HTTP 429 tem nova tentativa):
 
 ```powershell
 $wb = './workbooks/arc-sql-payg-readiness-workbook-pt-br.json'
@@ -95,7 +97,7 @@ $wb = './workbooks/arc-sql-payg-readiness-workbook-pt-br.json'
 ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath $wb -Subscriptions <subscription-id> -Burst -Language PT
 ```
 
-Confira: "No failed queries or parameter failures." e código de saída `0`. Os resultados ficam em `./workbook-test-results/` (mantenha privados).
+Confira "No failed queries or parameter failures." e saída `0`. Mantenha `./workbook-test-results/` privado.
 
 ## Recursos em preview
 
