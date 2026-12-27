@@ -16,6 +16,8 @@
     Use HostId instead of MachineName for duplicate names. This checks the after state, not when a change happened.
   Timing note: the ARG state can lag behind the change; run the AFTER snapshot after the change has propagated
   (how long it takes is not verified).
+  Requested scopes must match when both snapshots have .scope.json metadata. With older snapshots,
+  comparison continues with a warning. Matching scope does not establish that the same data was visible.
   Cores are estimates, not billing. This script does not prove billing, entitlement or compliance.
 
 .NOTES
@@ -45,9 +47,68 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArcSqlPaygSnapshotSupport.ps1')
 
 $script:CompareFields = 'MachineName', 'Scenario', 'Check', 'Findings', 'LicenseType', 'UsePhysicalCoreLicense', 'PhysicalCoreLicensePlans', 'EnableESU', 'ArcStatus', 'ExtensionState', 'ExtensionVersion', 'Instances', 'TopEdition', 'Versions', 'CoreEstimateNotBilling'
 $script:PaygScenarios = 'DirectPAYG', 'PhysicalCoreLicense'
+
+function Get-PaygCsvHeader {
+  param([string]$Path)
+  $first = Get-Content -LiteralPath $Path -TotalCount 1 -Encoding utf8
+  if (-not $first) { return }
+  # A synthetic row lets the CSV parser expose the column names even when the file has no data rows.
+  $headerRow = ConvertFrom-Csv -InputObject "$first`n__header__"
+  $headerRow.PSObject.Properties.Name
+}
+
+function Import-PaygSnapshot {
+  param([string]$Path, [string]$Label)
+  $headers = @(Get-PaygCsvHeader -Path $Path)
+  $missing = @(@('HostId', 'CapturedAtUtc') + $script:CompareFields | Where-Object { $_ -notin $headers })
+  if ($missing.Count) { throw "$Label snapshot is missing required columns: $($missing -join ', ')." }
+  $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  $record = 0
+  foreach ($row in (Import-Csv -LiteralPath $Path -Encoding utf8)) {
+    $record++
+    foreach ($column in 'HostId', 'Scenario', 'LicenseType', 'Check') {
+      if ([string]::IsNullOrWhiteSpace($row.$column)) { throw "$Label snapshot record $record is missing $column." }
+    }
+    if (-not $seen.Add($row.HostId)) { throw "$Label snapshot record $record has a duplicate HostId." }
+    $row
+  }
+}
+
+function Get-PaygSnapshotScope {
+  param([string]$Path)
+  $metadataPath = "$Path.scope.json"
+  if (-not (Test-Path -LiteralPath $metadataPath)) { return }
+  $metadata = Get-Content -LiteralPath $metadataPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+  if ($metadata -isnot [Collections.IDictionary] -or $metadata.RequestedScopeSha256 -isnot [string] -or
+      $metadata.RequestedScopeSha256 -notmatch '^[0-9a-f]{64}$' -or
+      $metadata.SnapshotSha256 -ne (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash) {
+    throw "Invalid scope metadata or CSV hash mismatch: $metadataPath."
+  }
+  $metadata.RequestedScopeSha256
+}
+
+function Import-PaygPlannedHosts {
+  param([string]$Path)
+  $headers = @(Get-PaygCsvHeader -Path $Path)
+  if ('HostId' -notin $headers -and 'MachineName' -notin $headers) {
+    throw 'Planned hosts CSV needs a HostId or MachineName column.'
+  }
+  $planned = @(Import-Csv -LiteralPath $Path -Encoding utf8)
+  if (-not $planned.Count) { throw 'Planned hosts CSV has no host records.' }
+  for ($i = 0; $i -lt $planned.Count; $i++) {
+    if ([string]::IsNullOrWhiteSpace($planned[$i].HostId)) {
+      if ([string]::IsNullOrWhiteSpace($planned[$i].MachineName)) {
+        throw "Planned hosts CSV record $($i + 1) needs a HostId or MachineName value."
+      }
+      if ('HostId' -in $headers) { $planned[$i].HostId = '' }
+    }
+  }
+  $planned
+}
 
 function Compare-Snapshot {
   param($BeforeRows, $AfterRows)
@@ -101,15 +162,20 @@ function Invoke-CompareMain {
   if (-not $Before -or -not $After) { throw 'Provide -Before and -After (CSV files from Export-ArcSqlPaygSnapshot.ps1).' }
   $bf = @(Resolve-Path $Before -ErrorAction Stop | Select-Object -Last 1)[0].Path
   $af = @(Resolve-Path $After -ErrorAction Stop | Select-Object -Last 1)[0].Path
-  $beforeRows = @(Import-Csv -Path $bf -Encoding utf8)
-  $afterRows = @(Import-Csv -Path $af -Encoding utf8)
-  foreach ($set in @(@('Before', $beforeRows), @('After', $afterRows))) {
-    if ($set[1].Count -eq 0 -or -not $set[1][0].PSObject.Properties['HostId'] -or -not $set[1][0].PSObject.Properties['Scenario']) { throw "$($set[0]) file is empty or is not a snapshot (needs HostId and Scenario)." }
+  $beforeRows = @(Import-PaygSnapshot -Path $bf -Label 'Before')
+  $afterRows = @(Import-PaygSnapshot -Path $af -Label 'After')
+  $beforeScope = Get-PaygSnapshotScope -Path $bf
+  $afterScope = Get-PaygSnapshotScope -Path $af
+  if ($beforeScope -and $afterScope) {
+    if ($beforeScope -ne $afterScope) { throw 'Requested subscription scopes differ between the before and after snapshots.' }
+  } else {
+    Write-Warning 'Requested subscription scopes could not be verified (missing .scope.json). Added/Removed means present in only one file; confirm that the captures used the same scope.'
   }
+  $planned = if ($PlannedHostsCsv) { @(Import-PaygPlannedHosts -Path $PlannedHostsCsv) }
 
   $changes = @(Compare-Snapshot -BeforeRows $beforeRows -AfterRows $afterRows)
-  Write-Host "Before: $bf  ($($beforeRows.Count) hosts, $(($beforeRows[0]).CapturedAtUtc) UTC)"
-  Write-Host "After:  $af  ($($afterRows.Count) hosts, $(($afterRows[0]).CapturedAtUtc) UTC)"
+  Write-Host "Before: $bf  ($($beforeRows.Count) hosts) $(if ($beforeRows.Count) { "$($beforeRows[0].CapturedAtUtc) UTC" })"
+  Write-Host "After:  $af  ($($afterRows.Count) hosts) $(if ($afterRows.Count) { "$($afterRows[0].CapturedAtUtc) UTC" })"
 
   Write-Host "`nScenario transitions (hosts present in both):"
   $bById = @{}; foreach ($r in $beforeRows) { $bById[[string]$r.HostId] = $r }
@@ -128,16 +194,15 @@ function Invoke-CompareMain {
     Sort-Object Count -Descending | ForEach-Object { Write-Host ("  first finding {0,-26} {1}" -f $_.Name, $_.Count) }
 
   $null = New-Item -ItemType Directory -Force -Path $OutDir
-  $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd_HHmmss')
+  $stamp = '{0}_{1}' -f (Get-Date).ToUniversalTime().ToString('yyyyMMdd_HHmmss_fffffff'), [guid]::NewGuid().ToString('N')
   $out = Join-Path $OutDir "compare_$stamp.csv"
-  $changes | Export-Csv -Path $out -Encoding utf8NoBOM
+  Export-PaygCsv -Path $out -Rows $changes -Columns 'Change', 'HostId', 'MachineName', 'Field', 'Before', 'After'
   Write-Host "`nChanges CSV: $out"
 
   if ($PlannedHostsCsv) {
-    $planned = @(Import-Csv -Path $PlannedHostsCsv -Encoding utf8)
     $verdicts = @(Get-PlannedVerdict -Planned $planned -AfterRows $afterRows)
     $vout = Join-Path $OutDir "planned_$stamp.csv"
-    $verdicts | Export-Csv -Path $vout -Encoding utf8NoBOM
+    Export-PaygCsv -Path $vout -Rows $verdicts -Columns 'Planned', 'Verdict', 'ScenarioAfter', 'LicenseTypeAfter', 'CheckAfter', 'FindingsAfter'
     Write-Host "`nPlanned hosts ($($verdicts.Count)):"
     $verdicts | Group-Object Verdict | Sort-Object Name | ForEach-Object { Write-Host ("  {0,-26} {1}" -f $_.Name, $_.Count) }
     Write-Host "Planned verdicts CSV: $vout"

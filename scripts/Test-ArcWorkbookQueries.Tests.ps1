@@ -438,7 +438,6 @@ if ($Worker) {
         type = 12; conditionalVisibility = @{ parameterName = 'SelectedTab'; value = 'Extensions' }
         content = @{ items = @(
           [pscustomobject]@{ type = 9; content = @{ parameters = @(
-            (New-Parameter -Name 'ExtAvailable' -Query (New-ArmQuery -Path $path) -Value $null -QueryType 12),
             (New-Parameter -Name 'ExtAvailableJson' -Query (New-ArmQuery -Path $path) -Value $null -QueryType 12)
           ) } },
           $selection
@@ -562,11 +561,11 @@ $cases = @(
   @{ Name = 'drill-failure'; Exit = 1; Parameter = 'ExtAvailable'; Scenario = 'drill:MockType' },
   @{ Name = 'selection-default-multi'; Exit = 0; Skipped = 1; Forbidden = '<Red>' },
   @{ Name = 'selection-default-single'; Exit = 0; Skipped = 1; Forbidden = '<Red>' },
-  @{ Name = 'selection-lazy-default'; Exit = 0; Skipped = 2; Forbidden = '<Red>' },
+  @{ Name = 'selection-lazy-default'; Exit = 0; Skipped = 1; Forbidden = '<Red>' },
   @{ Name = 'selection-unknown'; Exit = 1; Parameter = 'Waiting' },
-  @{ Name = 'selection-drill-success'; Exit = 0; Skipped = 2; Required = 'ARM_PATH=/subscriptions/00000000-0000-0000-0000-000000000001/selected/MockLocation/MockPublisher/MockType'; RequiredCount = 2; Forbidden = '<Red>' },
-  @{ Name = 'selection-drill-failure'; Exit = 1; Skipped = 2; Parameter = 'ExtAvailable'; Scenario = 'drill:MockType' },
-  @{ Name = 'selection-drill-unresolved'; Exit = 1; Skipped = 2; Parameter = 'ExtAvailable'; Scenario = 'drill:MockType' },
+  @{ Name = 'selection-drill-success'; Exit = 0; Skipped = 1; Required = 'ARM_PATH=/subscriptions/00000000-0000-0000-0000-000000000001/selected/MockLocation/MockPublisher/MockType'; RequiredCount = 1; Forbidden = "ARG_CALL=$([Environment]::NewLine)" },
+  @{ Name = 'selection-drill-failure'; Exit = 1; Skipped = 1; Parameter = 'ExtAvailableJson'; Scenario = 'drill:MockType' },
+  @{ Name = 'selection-drill-unresolved'; Exit = 1; Skipped = 1; Parameter = 'ExtAvailableJson'; Scenario = 'drill:MockType' },
   @{ Name = 'workbook-agent-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-agent-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-agent-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
@@ -689,6 +688,26 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     if ($lang.Count -ne 1 -or $lang[0].value -cne $language -or $lang[0].type -ne 1 -or
         -not $lang[0].isHiddenWhenLocked -or $lang[0].jsonData) {
       throw "Expected a fixed hidden Language value in $project/$language"
+    }
+    $compactGrids = switch ($project) {
+      'arc-agent-support' { 'ext-detail' }
+      'arc-sql-payg-readiness' { 'review_table'; 'full_inventory' }
+    }
+    foreach ($grid in $compactGrids) {
+      $query = ($editionItems | Where-Object name -ceq $grid).content.query
+      if (-not $query -or $query.Contains('{Language}') -or $query.Length -gt 12000) {
+        throw "Expected $project/$language/$grid to use one language and stay within 12,000 characters."
+      }
+      if ($grid -eq 'ext-detail') {
+        $sampleCatalog = (1..30 | ForEach-Object { "1.$_.10.1" }) -join ','
+        $expanded = $query.Replace('{ExtAvailableJson}', $sampleCatalog).Replace('{ExtPublisher}', 'Microsoft.Azure.Monitor').
+          Replace('{ExtType}', 'AzureMonitorWindowsAgent').Replace('{ExtLocation}', 'brazilsouth').
+          Replace('{ExtTargetVersion}', '1.30.10.1').Replace('{OsFilter}', "'windows','linux'").
+          Replace('{StatusFilter}', "'Connected','Disconnected'").Replace('{AutoUpgradeFilter}', "'Enabled','Disabled'")
+        if ($expanded -match '\{[A-Za-z][A-Za-z0-9_]*\}' -or $expanded.Length -gt 12000) {
+          throw "Extension detail exceeded the offline sample budget ($($expanded.Length) characters) or has unresolved input in $language."
+        }
+      }
     }
     $otherLanguage = if ($language -eq 'PT') { 'EN' } else { 'PT' }
     $crossEdition = @($editionItems | Where-Object {

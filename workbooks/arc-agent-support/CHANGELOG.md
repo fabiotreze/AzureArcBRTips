@@ -1,5 +1,10 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.10 — 2026-12-27
+
+- Shortened `ext-detail` in both editions by using the edition's labels and reusing the target version input. Catalog and diagnostic rules are unchanged. The 12,000-character target was met offline with sample inputs; portal refresh and larger catalogs were not verified.
+- **Português:** reduzida `ext-detail` nas duas edições com rótulos do idioma e reaproveitamento do valor da versão-alvo. As regras de catálogo e diagnóstico não mudaram. A meta de 12.000 caracteres foi atendida offline com entradas de exemplo; atualização no portal e catálogos maiores não foram verificados.
+
 ## 5.4.9 — 2026-12-26
 
 - **Reliability (Extensions tab):** removed the redundant `ExtAvailable` parameter — it called the exact same Extension Metadata API `/versions` endpoint as `ExtAvailableJson` purely to feed the same string concatenation, so cutting it to one hidden call reduces the chance of the two racing. Added a caveat next to *Comparison target*: if every row in *Published by Azure* or *Per server vs target* suddenly shows *Not returned*/*Unknown (no versions returned)* right after selecting a target, the catalog fetch did not refresh for that render (not a finding about the environment) — click the same row again to clear back to `latest`, or collapse and reopen the section to force a fresh fetch.

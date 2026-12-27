@@ -20,7 +20,8 @@
   Core values are estimates (same rules as the PAYG workbook), not billing.
 
   Run it once BEFORE the change (-Label Before) and once AFTER (-Label After), then use Compare-ArcSqlPaygSnapshot.ps1.
-  The CSV can contain subscription IDs and host names: keep it out of the repository (it is git-ignored by default path).
+  Keep the CSV with its .scope.json file, which records hashes of the requested subscription set and CSV.
+  Keep both private and out of the repository (the default path is ignored by Git).
 
 .NOTES
   Personal and independent project without institutional endorsement by Microsoft.
@@ -49,6 +50,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ArcQuerySupport.ps1')
+. (Join-Path $PSScriptRoot 'ArcSqlPaygSnapshotSupport.ps1')
 
 $script:Queries = [ordered]@{
   Instances = @"
@@ -236,10 +238,15 @@ function Invoke-SnapshotMain {
   $records = @(New-HostRecord -Instances $data.Instances -Machines $data.Machines -Extensions $data.Extensions -Licenses $data.Licenses -SnapshotLabel $Label -CapturedAt $stamp.ToString('s'))
   $null = New-Item -ItemType Directory -Force -Path $OutDir
   $safe = ($Label -replace '[^A-Za-z0-9._-]', '_')
-  $file = Join-Path $OutDir ("snapshot_{0}_{1}.csv" -f $safe, $stamp.ToString('yyyyMMdd_HHmmss'))
-  $records | Export-Csv -Path $file -Encoding utf8NoBOM
+  $file = Join-Path $OutDir ("snapshot_{0}_{1}_{2}.csv" -f $safe, $stamp.ToString('yyyyMMdd_HHmmss_fffffff'), [guid]::NewGuid().ToString('N'))
+  Export-PaygCsv -Path $file -Rows $records -Columns $script:PaygSnapshotColumns
+  @{
+    RequestedScopeSha256 = Get-PaygScopeHash -Subscriptions $subs
+    SnapshotSha256 = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+  } | ConvertTo-Json | Set-Content -LiteralPath "$file.scope.json" -Encoding utf8NoBOM
 
   Write-Host "Snapshot: $file"
+  Write-Host "Requested scope metadata: $file.scope.json"
   Write-Host "Hosts with SQL instances: $($records.Count)"
   $records | Group-Object Scenario | Sort-Object Name | ForEach-Object { Write-Host ("  {0,-20} {1}" -f $_.Name, $_.Count) }
   Write-Host "Check ATTENTION: $(@($records | Where-Object Check -eq 'ATTENTION').Count)  (cores are estimates, not billing)"

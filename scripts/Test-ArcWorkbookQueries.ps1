@@ -619,6 +619,9 @@ if ($FilterCombos -ne 'None') {
 if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
+    $catalogParams = @($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } |
+      Where-Object name -in 'ExtAvailable', 'ExtAvailableJson')
+    if (-not $catalogParams.Count) { throw 'Extension drill requires an extension catalog parameter in the workbook.' }
     $drillQuery = Expand-Token -Text $extItem.content.query -P $base.P
     $limitError = Get-ArgOperatorLimitError -Query $drillQuery
     if ($limitError) { throw $limitError }
@@ -629,9 +632,9 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       $P = $base.P.Clone(); $P['SelectedTab'] = 'Extensions'
       $P['ExtPublisher'] = [string]$r.Publisher; $P['ExtType'] = [string]$r.ExtensionType; $P['ExtLocation'] = [string]$r.Location; $P['ExtTargetVersion'] = 'latest'
       $P['ExtSubscription'] = [string]$r.CatalogSubscription
-      foreach ($n in 'ExtAvailable','ExtAvailableJson') {
+      foreach ($pdef in $catalogParams) {
+        $n = $pdef.name
         if ($SetParam.ContainsKey($n)) { continue }
-        $pdef = ($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } | Where-Object name -eq $n | Select-Object -First 1)
         $x = Invoke-ParameterQuery -Param $pdef -P $P -Subs $Subscriptions
         if ($x.Ok) { $P[$n] = (@($x.Value | ForEach-Object { $_.value; $_.v }) | Where-Object { $_ }) -join ',' }
         else { $P.Remove($n); Add-ParameterIssue -Param $pdef -Result $x -Tab 'Extensions' -Scenario "drill:$($P['ExtType'])" }
