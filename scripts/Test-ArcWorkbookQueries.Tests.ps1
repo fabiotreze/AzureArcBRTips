@@ -773,11 +773,13 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     if ($length -gt 12000) { Write-Host -Object "WARN query over ~12,000 characters in ${project}: $($query.name) ($length)" }
   }
   if ($project -eq 'arc-agent-support') {
-    $catalog = ($parameters | Where-Object name -eq 'ExtAvailable').query | ConvertFrom-Json -Depth 50
+    if ($parameters | Where-Object name -eq 'ExtAvailable') {
+      throw 'ExtAvailable is redundant with ExtAvailableJson (duplicate Extension Metadata API call feeding the same catalog string); keep only one.'
+    }
     $catalogJson = ($parameters | Where-Object name -eq 'ExtAvailableJson').query | ConvertFrom-Json -Depth 50
-    if ($catalog.transformers[0].settings.tablePath -ne '$[*]' -or
+    if ($catalogJson.transformers[0].settings.tablePath -ne '$' -or
         $catalogJson.transformers[0].settings.columns[0].path -ne '$[*].properties.version') {
-      throw 'Extension GETARRAY transformers must read the root array.'
+      throw 'Extension GETARRAY transformer must read the root array.'
     }
     $detailQuery = ($items | Where-Object name -eq 'ext-detail').content.query
     if (-not $detailQuery.Contains("availCount == 0, 'Unknown") -or $detailQuery.Contains('Auto-upgrade will move it')) {
