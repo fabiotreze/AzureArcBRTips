@@ -25,12 +25,16 @@ Qualquer uso opcional de IA durante a execução de um projeto é descrito no gu
 
 Projetos ordenados pela última revisão, da mais recente para a mais antiga. **Criado em** é a data do primeiro commit do projeto. **Última revisão** é a data da entrada mais recente do changelog e leva a ele.
 
+<!-- catalog:start -->
+
 | Recurso | O que ajuda a revisar | Observação | Criado em | Última revisão |
 |---|---|---|---|---|
 | 🔄 [Azure Arc Connected Machine Agent Versions](workbooks/arc-agent-support/README.pt-BR.md) | Versões do agente, atualizações automáticas, Azure Advisor, Azure Policy e extensões | Comparar versões não determina suporte. O inventário do Configuration Manager fica separado da telemetria do agente. | 2026-02-27 | [2026-12-26](workbooks/arc-agent-support/CHANGELOG.md) |
 | 🛡️ [Azure Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.pt-BR.md) | Inventário, sinais de postura e exposição e cobertura de telemetria | Exportação opcional em PowerShell e uso do Copilot no Excel para preparar um plano de verificação. | 2026-12-17 | [2026-12-26](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
 | 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.pt-BR.md) | Relacionamentos, conectividade, integridade da extensão e metadados de licenciamento | Confirme as divergências na fonte. | 2026-11-07 | [2026-12-26](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 | 💳 [Azure Arc SQL Server PAYG Readiness](workbooks/arc-sql-payg-readiness/README.pt-BR.md) | Licenciamento, ESU, consentimento CSP e conectividade | Não determina direitos de licenciamento nem cobrança. | 2026-11-02 | [2026-12-26](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
+
+<!-- catalog:end -->
 
 <a name="get-started"></a>
 
@@ -55,6 +59,14 @@ As consultas dos workbooks leem dados do Azure. Salvar ou implantar um workbook 
 | Documentação da raiz | Apresentação do repositório, licenças, aviso legal e política de segurança |
 
 Os diretórios agrupam os arquivos por tipo de artefato. Use o catálogo para encontrar o guia de cada projeto, com seus arquivos, permissões e limitações. Versões anteriores ficam no histórico do Git e no changelog do projeto.
+
+### Sincronização do catálogo do perfil
+
+O [workflow](.github/workflows/sync-profile-catalog.yml) usa os catálogos de `main` como fonte para os dois READMEs do [perfil](https://github.com/fabiotreze/fabiotreze). Ele altera somente as tabelas, converte os links para URLs absolutas e pode reconhecer a tabela existente para inserir os marcadores na primeira sincronização.
+
+1. Instale uma GitHub App somente no repositório do perfil, com permissão **Contents: Read and write**. No AzureArcBRTips, cadastre o ID em `PROFILE_SYNC_APP_ID` (variável) e a chave privada em `PROFILE_SYNC_APP_PRIVATE_KEY` (segredo) nas configurações do Actions.
+2. Depois que o workflow estiver em `main`, execute **Sync profile catalog** com `publish` desmarcado e confira o diff. A prévia não usa a chave nem grava no perfil.
+3. Defina `PROFILE_SYNC_ENABLED=true` (variável) e execute com `publish` marcado para a primeira gravação. Mudanças futuras no catálogo em `main` sincronizam automaticamente. Remova a variável ou defina `false` para voltar ao modo de prévia.
 
 <a name="validation-and-optional-snapshots"></a>
 

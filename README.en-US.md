@@ -21,12 +21,16 @@ Any optional use of AI when running a project is described in its guide. Automat
 
 Projects are listed by last revision, newest first. **Created** is the date of the project's first commit. **Last revision** is the date of the newest changelog entry and links to it.
 
+<!-- catalog:start -->
+
 | Resource | What it helps review | Note | Created | Last revision |
 |---|---|---|---|---|
 | 🔄 [Azure Arc Connected Machine Agent Versions](workbooks/arc-agent-support/README.md) | Agent versions, automatic upgrades, Azure Advisor, Azure Policy and extensions | Version comparisons do not determine support. Configuration Manager inventory is separate from agent telemetry. | 2026-02-27 | [2026-12-26](workbooks/arc-agent-support/CHANGELOG.md) |
 | 🛡️ [Azure Security Posture and Exposure](workbooks/azure-security-posture-and-exposure/README.md) | Inventory, posture and exposure signals, and telemetry coverage | Optional PowerShell export and Copilot in Excel workflow to prepare a verification plan. | 2026-12-17 | [2026-12-26](workbooks/azure-security-posture-and-exposure/CHANGELOG.md) |
 | 🔗 [Azure Arc SQL Resource Reconciliation](workbooks/arc-sql-resource-reconciliation/README.md) | Relationships, connectivity, extension health and licensing metadata | Confirm discrepancies at the source. | 2026-11-07 | [2026-12-26](workbooks/arc-sql-resource-reconciliation/CHANGELOG.md) |
 | 💳 [Azure Arc SQL Server PAYG Readiness](workbooks/arc-sql-payg-readiness/README.md) | Licensing, ESU, CSP consent and connectivity | Does not determine license entitlement or billing. | 2026-11-02 | [2026-12-26](workbooks/arc-sql-payg-readiness/CHANGELOG.md) |
+
+<!-- catalog:end -->
 
 ## Get started
 
@@ -47,6 +51,14 @@ Workbook queries read Azure data. Saving or deploying a workbook creates or upda
 | Root documentation | Repository overview, licenses, disclaimer and security policy |
 
 Directories group files by artifact type. Start at the project guide in the catalog to find its files, permissions and limitations. Earlier versions remain in Git history and the project changelog.
+
+### Profile catalog synchronization
+
+The [workflow](.github/workflows/sync-profile-catalog.yml) uses the catalogs on `main` as the source for both [profile](https://github.com/fabiotreze/fabiotreze) READMEs. It changes only the tables, converts links to absolute URLs and can recognize the existing table to insert markers on the first sync.
+
+1. Install a GitHub App only on the profile repository with **Contents: Read and write**. In AzureArcBRTips, set `PROFILE_SYNC_APP_ID` (variable) and `PROFILE_SYNC_APP_PRIVATE_KEY` (secret) in Actions settings.
+2. Once the workflow is on `main`, run **Sync profile catalog** with `publish` unchecked and inspect the diff. A preview does not use the key or write to the profile.
+3. Set `PROFILE_SYNC_ENABLED=true` (variable) and run with `publish` checked for the first write. Future catalog changes on `main` sync automatically. Remove the variable or set it to `false` to return to preview mode.
 
 ### Validation and optional snapshots
 
