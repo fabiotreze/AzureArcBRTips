@@ -4,6 +4,8 @@
 
 - Shortened `review_table` and `full_inventory` in both editions by keeping only the edition's labels, without changing the filters, columns, or calculations. Both queries are below 12,000 characters offline. The guides distinguish availability for deployment from portal validation; this revision was not tested in the portal.
 - **Português:** reduzidas `review_table` e `full_inventory` nos dois idiomas, mantendo só os rótulos da edição, sem alterar filtros, colunas ou cálculos. Ambas ficaram abaixo de 12.000 caracteres offline. Os guias distinguem disponibilidade para implantação de validação no portal; esta revisão não foi testada no portal.
+- Clarified the Microsoft script's candidate filter, pCore setting, request status, and CSP tag and consent guidance without changing the queries.
+- **Português:** esclarecidos o filtro de candidatos do script Microsoft, a configuração de pCore, o status da solicitação e as orientações sobre tags e consentimento CSP, sem alterar as consultas.
 
 ## 2.11.2 — 2026-12-26
 
