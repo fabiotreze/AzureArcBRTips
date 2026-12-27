@@ -1,0 +1,82 @@
+name: Sync profile catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - README.en-US.md
+      - 'workbooks/*/CHANGELOG.md'
+      - .github/workflows/sync-profile-catalog.yml
+      - scripts/sync_profile_catalog.py
+      - scripts/test_sync_profile_catalog.py
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Update the profile instead of showing a preview
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-profile-catalog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the current main catalogs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Test catalog synchronization
+        run: python3 -B -m unittest discover -s scripts -p test_sync_profile_catalog.py
+
+      - name: Render and show the profile diff
+        id: render
+        run: |
+          profile="$RUNNER_TEMP/profile"
+          output="$RUNNER_TEMP/profile-catalog-render"
+          git clone --depth 1 --branch main https://github.com/fabiotreze/fabiotreze.git "$profile"
+          python3 -B scripts/sync_profile_catalog.py --source-root . --profile-root "$profile" --output-dir "$output"
+          cp "$output/readme.md" "$output/README.pt-BR.md" "$profile/"
+          git -C "$profile" diff --check
+          git -C "$profile" diff -- readme.md README.pt-BR.md
+          changes="$(git -C "$profile" status --porcelain -- readme.md README.pt-BR.md)"
+          if [ -n "$changes" ]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report preview
+        if: steps.render.outputs.changed == 'true' && (vars.PROFILE_SYNC_ENABLED != 'true' || (github.event_name == 'workflow_dispatch' && !inputs.publish))
+        run: echo 'Preview only; the profile repository was not changed.'
+
+      - name: Create a token scoped to the profile
+        if: steps.render.outputs.changed == 'true' && vars.PROFILE_SYNC_ENABLED == 'true' && (github.event_name == 'push' || inputs.publish)
+        id: profile-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.PROFILE_SYNC_APP_ID }}
+          private-key: ${{ secrets.PROFILE_SYNC_APP_PRIVATE_KEY }}
+          owner: fabiotreze
+          repositories: fabiotreze
+          permission-contents: write
+
+      - name: Publish both catalogs in one commit
+        if: steps.profile-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.profile-token.outputs.token }}
+        working-directory: ${{ runner.temp }}/profile
+        run: |
+          gh auth setup-git --hostname github.com
+          git add -- readme.md README.pt-BR.md
+          git -c user.name='Catalog Sync Bot' -c user.email='catalog-sync@users.noreply.github.com' \
+            commit -m 'Sync AzureArcBRTips profile catalog'
+          git push origin HEAD:refs/heads/main
