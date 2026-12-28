@@ -168,6 +168,23 @@ foreach ($language in $guides.Keys) {
   })
   Assert-True -Condition ($withoutId.Count -eq 0) -Name "$language all nine Plan evidence queries expose SubscriptionId" -Detail ($withoutId -join ', ')
   $byName = @{}; foreach ($item in $items) { if ($item['name']) { $byName[$item['name']] = $item['content'] } }
+  if ($language -ceq 'en-us') {
+    $blockingCopy = 'Observed Deny/DenyAction (counted together) does not prove blocking: check the Blocking column in the "Azure Policy: compliance by assignment" panel below'
+    Assert-True -Condition ($byName['pol2']['query'].Contains(", '$blockingCopy') | project")) `
+      -Name 'policy summary directs readers to the Blocking column below for observed Deny and DenyAction'
+  }
+  $dayNote = $items | Where-Object { $_['name'] -ceq 'sel_int4_dia' } | Select-Object -First 1
+  $dayGates = @((@($dayNote['conditionalVisibility']) + @($dayNote['conditionalVisibilities'])) | Where-Object { $_ })
+  $excludedDays = @(foreach ($gate in $dayGates) {
+    if ($gate['parameterName'] -ceq 'SelDiaMud' -and $gate['comparison'] -ceq 'isNotEqualTo') { [string]$gate['value'] }
+  })
+  $itemNames = @($items | ForEach-Object { $_['name'] })
+  $dayNoteIndex = [array]::IndexOf($itemNames, 'sel_int4_dia')
+  Assert-True -Condition ($dayNote['content']['json'].Contains('{SelDiaMud}') -and
+    $dayNoteIndex -gt [array]::IndexOf($itemNames, 'int4_tot') -and $dayNoteIndex -gt [array]::IndexOf($itemNames, 'int4') -and
+    $dayGates.Count -eq 2 -and $excludedDays -ccontains '' -and $excludedDays -ccontains '*' -and
+    $byName['int4_tot']['title'] -cnotlike '*{SelDiaMud}*' -and $byName['int4']['title'] -cnotlike '*{SelDiaMud}*') `
+    -Name "$language change panels show the selected day below the grids and hide it for empty or all days"
   Assert-True -Condition ($byName['mcsb1']['query'] -cmatch '\bby Padrao, Familia\b' -and
     $byName['mcsb2']['query'] -cmatch '\bby Benchmark=Padrao, Controle=') -Name "$language MCSB results do not combine different standards"
   Assert-True -Condition ($byName['rs_lg']['query'] -cmatch 'countif\(isnull\(d\)\)' -and
