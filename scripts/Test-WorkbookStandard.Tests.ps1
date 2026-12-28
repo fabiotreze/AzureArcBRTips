@@ -14,6 +14,7 @@
   - no "EN / PT" titles, tab labels, parameter labels or no-data messages;
   - always-visible header with the single name and footer with the independence sentence and the AI notice;
   - formatters bound to columns the query emits (best effort: final project clause, identifier present in the query);
+  - Posture Markdown blocks over 500 characters must have a justified Rule 5 exception in the edition's style guide;
   - guides: H1 with the single name, AI notice and independence sentence at the top, "Current version" line;
     CHANGELOG H1 and top heading "## X.Y.Z - YYYY-MM-DD" (em dash); in-workbook history row;
   - templates: single name, contentVersion X.Y.Z.0, below 2,000,000 bytes, serializedData equal to the corresponding workbook JSON;
@@ -77,6 +78,33 @@ function Get-WorkbookItem($Items, [object[]]$Conditions = @(), [bool]$Top = $tru
     [pscustomobject]@{ Item = $item; Conditions = $all; Top = $Top }
     if ($item.type -eq 12) { Get-WorkbookItem -Items $item.content.items -Conditions $all -Top $false }
   }
+}
+function Test-PostureRule5([object[]]$Entries, [string]$Language, [string]$Label) {
+  $guide = if ($Language -ceq 'PT') { 'STYLE-GUIDE.pt-BR.md' } else { 'STYLE-GUIDE.md' }
+  $guideText = Get-LfText -Path (Join-Path $root "workbooks/azure-security-posture-and-exposure/$guide")
+  $rule = [regex]::Match($guideText, '(?ms)^## 5\.[^\n]*\n.*?(?=^## |\z)')
+  $approved = @([regex]::Matches($rule.Value, '(?m)^\|[ \t]*`(?<name>[^`|\n]+)`[ \t]*\|[ \t]*[^|\s][^|\n]*\|[ \t]*$') |
+    ForEach-Object { $_.Groups['name'].Value })
+  $overBudget = @(foreach ($entry in $Entries) {
+    if ($entry.Item.type -ne 1) { continue }
+    $length = @(([string]$entry.Item.content.json).EnumerateRunes()).Count
+    if ($length -gt 500) { [pscustomobject]@{ Name = [string]$entry.Item.name; Length = $length } }
+  })
+  $actual = @($overBudget | ForEach-Object Name)
+  $issues = @(foreach ($diff in (Compare-Object -ReferenceObject $approved -DifferenceObject $actual -CaseSensitive)) {
+    $id = $diff.InputObject
+    if ($diff.SideIndicator -ceq '=>') {
+      $lengths = @($overBudget | Where-Object { $_.Name -ceq $id } | ForEach-Object Length) -join ', '
+      "unlisted block '$id' ($lengths characters)"
+    } else {
+      "unused or duplicate exception '$id'"
+    }
+  })
+  if (-not $rule.Success) { $issues += "Rule 5 is missing in $guide" }
+  if (@($approved | Sort-Object -Unique -CaseSensitive).Count -ne $approved.Count) { $issues += "duplicate exception names in $guide" }
+  Assert-True -Condition ($issues.Count -eq 0) `
+    -Name "${Label}: Rule 5 documents exactly $($overBudget.Count) Markdown blocks over 500 characters" `
+    -Detail ($issues -join '; ')
 }
 function Get-Formatter($Item) {
   foreach ($f in @($Item.content.gridSettings.formatters)) { if ($f) { [pscustomobject]@{ Column = [string]$f.columnMatch; Formatter = $f } } }
@@ -205,6 +233,7 @@ function Test-Workbook([string]$Project, [string]$Name, [string]$Path, [string[]
     if ($raw.Contains('(ideal:')) {
       Assert-True -Condition ($raw.Contains($notice["Ideal$language"])) -Name "${label} ($language): '(ideal: ...)' columns come with the ideal sentence"
     }
+    if ($Project -ceq 'azure-security-posture-and-exposure') { Test-PostureRule5 -Entries $entries -Language $language -Label $label }
   }
   if ($Project -ne 'azure-security-posture-and-exposure') {
     $row = "(?m)^\|\s*v?$([regex]::Escape($Version))\s*\|"

@@ -1,5 +1,10 @@
 # Changelog — Azure Security Posture and Exposure
 
+## 1.0.21 — 2026-12-28
+
+- The English `pol2` guidance directs readers to the Blocking column below for observed Deny and DenyAction. The change grids show the selected day in a shared note for a specific date. Seven long notes now fit the 500-character target per edition. Reference tables, copyable KQL and the standard footer remain intact. No other query text or logic changed.
+- **Português:** A orientação em inglês de `pol2` aponta para a coluna Bloqueio abaixo ao observar Deny ou DenyAction. As grades de mudanças mostram o dia selecionado em uma nota compartilhada quando há uma data específica. Sete notas por edição agora cabem na meta de 500 caracteres. As tabelas de referência, o KQL para copiar e o rodapé padrão foram preservados. Nenhum outro texto ou lógica de consulta mudou.
+
 ## 1.0.20 — 2026-12-26
 
 - **Clarified the AI cost subsection's reading order** (Cost · Cost Management, item `p_iacusto` and siblings). The user got lost navigating the live section — unclear how the `Period (cost · billing)` selector (current/previous month, current week), the Subscriptions → account click-through, the fixed last-14-days creation/deletion panels, the Activity Log's separate global `Period`, and the Daily cost / Management group cost panels at the bottom related to each other. Two fixes: (1) added an always-visible `Reading order` note right after the `Cost · Cost Management` heading — not gated behind `Guidance=On`, same tier as the existing 14-day/period-mismatch caveats, since it addresses a demonstrated point of confusion rather than supplementary detail; (2) moved the `selnote_selsubia` ("Selected: subscription") note to sit immediately after the Subscriptions table, instead of being sandwiched between the current-month and previous-month cost-table variants where it had no logical connection to either. No query, parameter, or `conditionalVisibility` condition changed — pure content reordering plus one new note (+1 item per language).

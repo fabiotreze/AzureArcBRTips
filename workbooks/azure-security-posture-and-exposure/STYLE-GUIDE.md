@@ -31,8 +31,30 @@ Azure Workbooks have a ~2 MB saved-size limit (HTTP 413 above it) — [confirmed
 
 ## 5. Informative text (markdown notes, warnings)
 
-- Target ≤500 characters per block. Longer than that: split into bullets or move to a dedicated section/tab (e.g., Referências) with a short pointer left behind.
+- Limit: 500 characters per Markdown block, including links and line breaks. Split longer text into bullets or move it to a dedicated section with a short pointer.
 - `Orientações = On` adds context to what's already visible — it should not double the amount of text on screen.
+
+### Exceptions
+
+The standard test checks this list against the English edition. If a listed block is removed or shortened to 500 characters or fewer, remove its row.
+
+| Item name | Reason to keep the full block |
+|---|---|
+| `perguntas_onde_responder` | Six-source comparison table with scope, evidence, navigation and interpretation notes. |
+| `waf_legend` | Reference table for all 12 WAF Security codes, their coverage and where to find them. |
+| `orientacao_s_8_1_azure_policy` | Explains Deny and DenyAction, enforcement modes, the compliance denominator and VM insights coverage limits together. |
+| `m8_3_fonte_arm` | Read-only ARM procedure with a copyable command, paging, empty and error responses, and a reference. |
+| `orientacao_s_2_3_key_vault_auditing` | Distinguishes Defender assessments, ARM configuration and received logs, with five source links. |
+| `h_12_api_grants_on` | Copyable endpoints and the differences between application and delegated grants, including paging and authorization limits. |
+| `cr1_n_on` | Literal role patterns, the inspection limit, and why exclusions and effective access require separate review. |
+| `h_idp_on` | Distinguishes user risk from sign-in risk and explains the time filter, export and retention limits. |
+| `h_17_on` | Sign-in signal threshold, drill-down interpretation and source limitations, with four references. |
+| `h_3_8_on` | Separates observed reach, anomalies and control evidence, including what connections and blocks can establish. |
+| `kql_dns_copiavel` | Complete DNS KQL snippet for copying. |
+| `orientacao_s_platform_services_app_service_function_a` | Lists certificate inventory scope, source and binding limits, with five references. |
+| `kql_bits_copiavel` | Complete BITS KQL snippet for copying. |
+| `guia_ativa_remediation` | Two reference tables distinguish interpretation labels from native signals by source. |
+| `rodape_referencias` | Required AI and independence notices must remain verbatim, alongside the disclaimer, guide and history links. |
 
 ## 6. Bold
 
