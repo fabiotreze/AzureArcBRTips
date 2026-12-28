@@ -91,7 +91,7 @@ function Get-PaygSnapshotScope {
   $metadata.RequestedScopeSha256
 }
 
-function Import-PaygPlannedHosts {
+function Import-PaygPlannedHost {
   param([string]$Path)
   $headers = @(Get-PaygCsvHeader -Path $Path)
   if ('HostId' -notin $headers -and 'MachineName' -notin $headers) {
@@ -171,7 +171,7 @@ function Invoke-CompareMain {
   } else {
     Write-Warning 'Requested subscription scopes could not be verified (missing .scope.json). Added/Removed means present in only one file; confirm that the captures used the same scope.'
   }
-  $planned = if ($PlannedHostsCsv) { @(Import-PaygPlannedHosts -Path $PlannedHostsCsv) }
+  $planned = if ($PlannedHostsCsv) { @(Import-PaygPlannedHost -Path $PlannedHostsCsv) }
 
   $changes = @(Compare-Snapshot -BeforeRows $beforeRows -AfterRows $afterRows)
   Write-Host "Before: $bf  ($($beforeRows.Count) hosts) $(if ($beforeRows.Count) { "$($beforeRows[0].CapturedAtUtc) UTC" })"
