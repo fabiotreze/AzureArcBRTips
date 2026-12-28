@@ -19,7 +19,7 @@ function Assert-Equal {
   else { $script:fail++; Write-Host "FAIL $Name : expected '$Expected' got '$Actual'" }
 }
 
-function Assert-Fails {
+function Assert-Failure {
   param([scriptblock]$Action, [string]$Pattern, [string]$Name)
   $failure = $null
   try { $null = & $Action } catch { $failure = $_ }
@@ -180,7 +180,7 @@ try {
   Assert-Equal -Actual ((Get-Content -LiteralPath $emptyBefore) -match '^"Snapshot","CapturedAtUtc","HostId"') -Expected $true -Name 'empty snapshot preserves its CSV header'
   Assert-Equal -Actual (Get-Content -LiteralPath $diff -Raw).Trim() -Expected '"Change","HostId","MachineName","Field","Before","After"' -Name 'equal empty snapshots produce a header-only diff'
   Assert-Equal -Actual ($diff -ne $nextDiff -and (Test-Path -LiteralPath $diff)) -Expected $true -Name 'repeating comparison keeps both reports'
-  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $otherScope -OutDir $ioRoot } -Pattern 'scopes differ' -Name 'different requested scopes block comparison even with no visible hosts'
+  Assert-Failure -Action { & $comparator -Before $emptyBefore -After $otherScope -OutDir $ioRoot } -Pattern 'scopes differ' -Name 'different requested scopes block comparison even with no visible hosts'
 
   $legacy = Join-Path $ioRoot 'legacy.csv'
   $rows | Export-Csv -LiteralPath $legacy -Encoding utf8NoBOM
@@ -189,16 +189,16 @@ try {
 
   $invalid = Join-Path $ioRoot 'invalid.csv'
   $rows | Select-Object -Property * -ExcludeProperty LicenseType | Export-Csv -LiteralPath $invalid -Encoding utf8NoBOM
-  Assert-Fails -Action { & $comparator -Before $legacy -After $invalid -OutDir $ioRoot } -Pattern 'missing required columns: LicenseType' -Name 'cropped snapshots cannot produce comparison verdicts'
+  Assert-Failure -Action { & $comparator -Before $legacy -After $invalid -OutDir $ioRoot } -Pattern 'missing required columns: LicenseType' -Name 'cropped snapshots cannot produce comparison verdicts'
 
   $plan = Join-Path $ioRoot 'plan.csv'
   Set-Content -LiteralPath $plan -Value @('WrongColumn', 'Example')
-  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName column' -Name 'planned CSV with the wrong header is refused before any verdict'
+  Assert-Failure -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName column' -Name 'planned CSV with the wrong header is refused before any verdict'
   Set-Content -LiteralPath $plan -Value @('HostId,MachineName', ',')
-  Assert-Fails -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName value' -Name 'planned row with both keys empty is refused'
+  Assert-Failure -Action { & $comparator -Before $emptyBefore -After $emptyAfter -PlannedHostsCsv $plan -OutDir $ioRoot } -Pattern 'needs a HostId or MachineName value' -Name 'planned row with both keys empty is refused'
 
   Copy-Item -LiteralPath "$otherScope.scope.json" -Destination "$legacy.scope.json"
-  Assert-Fails -Action { & $comparator -Before $legacy -After $emptyAfter -OutDir $ioRoot } -Pattern 'CSV hash mismatch' -Name 'scope metadata cannot be silently reused for a different CSV'
+  Assert-Failure -Action { & $comparator -Before $legacy -After $emptyAfter -OutDir $ioRoot } -Pattern 'CSV hash mismatch' -Name 'scope metadata cannot be silently reused for a different CSV'
 } finally {
   if (Test-Path -LiteralPath $ioRoot) { Remove-Item -LiteralPath $ioRoot -Recurse -Force }
 }
