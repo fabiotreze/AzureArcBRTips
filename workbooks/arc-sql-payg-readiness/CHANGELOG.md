@@ -1,5 +1,21 @@
 # Changelog — Azure Arc SQL Server PAYG Readiness
 
+## 2.11.5 — 2026-12-28
+
+- Separates Database Engine and associated services, deduplicates matching FCI projections in the displayed counts, and counts residual hosts once in the summary checks. Core estimates and backlog selection are unchanged.
+- **Português:** Separa Database Engine de serviços associados, deduplica projeções FCI correspondentes nas contagens exibidas e conta hosts residuais uma única vez nas verificações do Resumo. As estimativas de núcleos e a seleção de Pendências não mudam.
+
+- Adds the hourly HADR detection note, treats unmapped SQL extension versions as informational, suppresses the associated service license finding for hosts without an Arc machine, and corrects accents in the Portuguese Summary. Counts and core estimates are unchanged.
+- **Português:** Acrescenta a nota sobre detecção horária de HADR, trata versão da extensão SQL não mapeada como informação, suprime o sinal de licença de serviços associados em hosts sem máquina Arc e corrige acentos no Resumo. Contagens e estimativas de núcleos inalteradas.
+
+- An unconfirmed release date or missing extension version contributes to informational counts and does not add a host to the grid on its own.
+- **Português:** Versão da extensão sem data confirmada ou não reportada entra nas contagens informativas e não inclui o host na grade por si só.
+
+## 2.11.4 — 2026-12-28
+
+- The connected active host grid excludes Server+CAL and extensions not in Succeeded. Review and Inventory flag Server+CAL on Paid/PAYG hosts, and Inventory shows the latest usage upload per host and the extension upload result.
+- **Português:** A grade de ativos e conectados exclui Server+CAL e extensões fora de Succeeded. Revisão e Inventário sinalizam Server+CAL com host Paid/PAYG, e o Inventário mostra o último envio de uso por host e o resultado do envio da extensão.
+
 ## 2.11.3 — 2026-12-27
 
 - Shortened `review_table` and `full_inventory` in both editions by keeping only the edition's labels, without changing the filters, columns, or calculations. Both queries are below 12,000 characters offline. The guides distinguish availability for deployment from portal validation; this revision was not tested in the portal.

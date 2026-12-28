@@ -895,10 +895,31 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       $payg = @{}; foreach ($item in $editionItems.Items) { $payg[$item.name] = $item.content.query }
       foreach ($name in 'summary_metrics','license_matrix','review_table','firstwave_table','full_inventory','architecture_options','official_billable_connected') {
         $query = $payg[$name]
-        if ($query -notmatch "ActiveStdLimit=max\(iff\(EditionRank == 5 and (?:InstLic|InstanceLicenseType) !~ 'HADR'" -or
-            ($query -match 'EsuVersionInstances=countif' -and $query -notmatch "EsuVersionInstances=countif[^\r\n]+?Edition has_any \('Developer','Evaluation','Express','Web'\)")) {
-          throw "Standard capacity or ESU edition filters diverged in $name."
+        if ($query -notmatch "(?:ActiveLim|ActiveStdLimit)=max\(iff\(EditionRank == 5 and (?:InstLic|InstanceLicenseType) !~ 'HADR'") {
+          throw "Only active Standard instances may set the preferred Standard capacity in $name."
         }
+      }
+      foreach ($name in 'summary_metrics','review_table','firstwave_table','full_inventory','esu_gap') {
+        if ($payg[$name] -notmatch "not\(Edition has_any \('Developer','Evaluation','Express','Web'\)\)") {
+          throw "ESU edition exclusions diverged in $name."
+        }
+      }
+      foreach ($name in 'summary_metrics','chart_version','license_matrix','version_matrix','review_table','firstwave_table',
+          'full_inventory','architecture_options','official_billable_connected','esu_gap') {
+        $query = $payg[$name]
+        if ($query.Length -gt 12000 -or $query.Replace('{Language}', 'PT').Length -gt 12000) {
+          throw "The PAYG query $name exceeded the 12,000-character budget."
+        }
+      }
+      if ($payg['full_inventory'] -cnotmatch '(?m)^\| project .*\bDaysSinceInventory=.*\bEngineInstances,\s*ServiceInstances,\s*Services=.+?,\s*AlwaysOnRoles=.+?,\s*Instances=' -or
+          -not $payg['official_billable_connected'].Contains("ServerCALInstances == 0 and ExtensionState =~ 'Succeeded'")) {
+        throw 'Inventory must export the split instance counts and roles, and the active grid must keep its Server+CAL and extension exclusions.'
+      }
+      $firstwave = $payg['firstwave_table']
+      $selectBacklog = $firstwave.IndexOf("| where HasReviewReason or (ScriptCode != 'MATCH' and Lic != 'PAYG')")
+      $associatedFinding = [regex]::Match($firstwave, 'EngineInstances\s*==\s*0\s+and\s+ServiceInstances\s*>\s*0')
+      if ($selectBacklog -lt 0 -or -not $associatedFinding.Success -or $associatedFinding.Index -lt $selectBacklog) {
+        throw 'Associated service findings must not change which hosts enter the reconciliation backlog.'
       }
       if ($payg['version_matrix'] -match '\bdcount\(' -or $payg['chart_license'] -match '\bdcount\(' -or
           -not $payg['pcore_alignment'].Contains("set_has_element(RgPlans, strcat(tolower(resourceGroup),'|',toupper(HostLicenseType)))")) {
@@ -915,7 +936,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       if ($raw.Contains($token)) { throw "The PAYG workbook must not compute or show its own priority scale: $token" }
     }
     $backlogQuery = ($items | Where-Object name -eq 'firstwave_table').content.query
-    if (-not $backlogQuery.Contains('| extend HasReviewReason = isnotempty(ReviewReasons)') -or
+    if ($backlogQuery -cnotmatch '(?m)^\| extend HasReviewReason\s*=\s*isnotempty\(ReviewReasons\)' -or
         -not $backlogQuery.Contains("| where HasReviewReason or (ScriptCode != 'MATCH' and Lic != 'PAYG')")) {
       throw 'Reconciliation backlog must keep the factual review-reason filter.'
     }

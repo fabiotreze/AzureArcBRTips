@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md)
 
-**Current version: 2.11.3** · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
+**Current version: 2.11.5** · **Language:** English · **Mode:** read-only queries (Azure Resource Graph). Deploying or saving creates or updates a workbook resource; servers and licensing are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-sql-payg-readiness-workbook.json`](../arc-sql-payg-readiness-workbook.json)
 
@@ -31,7 +31,7 @@ How ready **SQL Server instances enabled by Azure Arc** are for **pay-as-you-go 
 | Tab | Use it for |
 |---|---|
 | How to use | 8-step path and buttons |
-| Summary | SQL hosts versus Arc machines, connection, extension, license mix, versions, support |
+| Summary | SQL hosts versus Arc machines, connection, extension, licenses, versions and support. Shows informational host counts for unreported extension versions and unconfirmed release dates. |
 | PAYG review | Per-host facts, script selection, conversion risk, next action; reconciliation backlog |
 | Inventory | Per-host evidence, search, export |
 | Architecture and cores | VM versus physical, cores, pCore, unlimited virtualization |
@@ -60,7 +60,10 @@ az deployment group create --resource-group <resource-group> --template-file tem
 
 - **No own priority or score.** Rows are ordered by *CoreEstimateNotBilling* (highest first), then *MachineName*.
 - **Icons** (text always next to the icon): *success* = expected state (`Connected`, `Succeeded`, no risk signal, documented requirement met); *warning* = differs from the expected state or a documented requirement is not met; *critical* = failure reported by the source (`Failed`); *info* = recorded fact; *unknown* = no data or not visible.
-- **ReviewReasons** lists the facts found for a host: no Arc machine, Arc connection not confirmed, SQL extension missing or not Succeeded, conversion with risk, HA/DR, free/test edition, LicenseType not set, SQL discovery not true, SQL 2014/2016 without ESU, other-cloud VM, Server+CAL. The *Reconciliation backlog* lists hosts with a review reason plus hosts the script would not select that are not PAYG.
+- **ReviewReasons** records findings such as connection, extension or license issues. The *Reconciliation backlog* also includes non-PAYG hosts the script would not select.
+- **Connected active hosts:** the grid excludes Server+CAL and requires `Succeeded`. PAYG review, Reconciliation backlog and Inventory flag [Server+CAL](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#server-cal) on `Paid` or `PAYG` hosts.
+- **Usage uploads in Inventory:** `LastUsageUpload` is the latest observed upload per host (UTC), regardless of license. `UsageUploadResult` and `UsageUploadDay` come from the [extension message](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension#query-unhealthy-extensions-using-azure-resource-graph). The [24-hour PAYG check](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements) stays in Platform support.
+- **Instances:** Counts separate Database Engine from [associated services](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#manage-sql-server-associated-services). Inventory flags conflicting FCI projections and retains the prior core estimate.
 - **Core estimate** (not billing):
 
 | Host | Estimate |
@@ -103,14 +106,14 @@ Check: "No failed queries or parameter failures." and exit code `0`. Results go 
 
 | Item | Where it is used | Source | Status |
 |---|---|---|---|
-| Azure Extension for SQL Server on Linux | Inventory and Validations include Linux extension evidence | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-25) |
+| Azure Extension for SQL Server on Linux | Inventory and Validations include Linux extension evidence | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-28) |
 
 ## Validation performed
 
-- Published 2.6.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (How to use → Inventory, scope kept at All, Arc SQL host rows returned); not exhaustive.
-- Historical, before publication — local candidate: offline comparison of template embedding, filters, navigation, queries and icons against the baseline. Earlier checks covered the harness in dry-run and mock mode and showed the *Reconciliation backlog* filter selected the same rows as 2.5.3 in the offline emulation.
+- For 2.6.3 (2026-12-21), the user deployed both editions with **Deploy to Azure**. A lab spot check opened Inventory from How to use with scope All and returned Arc SQL hosts.
+- Earlier offline checks covered templates, filters, navigation, queries and icons. In simulation the *Reconciliation backlog* returned the same rows as 2.5.3.
 - The shared [harness](../../scripts/Test-ArcWorkbookQueries.ps1) runs the queries read-only; **INCOMPLETE** results fail. A small lab does not prove behavior at scale.
-- This revision was checked offline in both languages. Live queries, deployment and portal behavior were not re-verified.
+- Both editions passed offline validation. Lab upload status, live queries and portal deployment remain unverified.
 
 ## Official documentation
 
