@@ -469,7 +469,7 @@
     {
       "type": 1,
       "content": {
-        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.7 · read-only queries · scope: {Subscription:label} · permissions: Reader"
+        "json": "**Azure Arc SQL Resource Reconciliation** · v1.3.9 · read-only queries · scope: {Subscription:label} · permissions: Reader"
       },
       "name": "header-EN",
       "conditionalVisibility": {
@@ -570,7 +570,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Only missing or unexpected relationships are listed (known Azure VM containers are excluded). An empty grid can also mean insufficient scope or permission."
+              "json": "Only missing or unexpected relationships are listed (known Azure VM containers are excluded). An empty grid can also mean insufficient scope or permission.\n\nAn instance status of Connected is not reliable when its machine is absent from ARG. Use the last inventory date and `DaysSinceInventory`.\n"
             },
             "name": "relationships-note-EN",
             "conditionalVisibility": {
@@ -602,7 +602,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| where tolower(tostring(properties.containerResourceId)) !contains '/providers/microsoft.compute/virtualmachines/'\n| extend expectedId=tolower(tostring(properties.containerResourceId))\n| extend containerKind=case(isempty(expectedId),'Missing',expectedId contains '/providers/microsoft.hybridcompute/machines/','Arc Machine','Other')\n| join kind=leftouter (Resources | where type in~ ('microsoft.hybridcompute/machines') | project expectedId=tolower(id),foundId=id) on expectedId\n| where isempty(foundId) or containerKind in ('Missing','Other')\n| extend findingStatus=iff(containerKind=='Missing',iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='Container',resourceName=name,serviceType=tostring(properties.serviceType),sqlVersion=tostring(properties.version),edition=tostring(properties.edition),sqlStatus=tostring(properties.status),provisioningState=tostring(properties.provisioningState),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime),inventoryAgeDays=datetime_diff('day',now(),todatetime(properties.lastInventoryUploadTime)),resourceId=id,parentResourceId=expectedId,containerKind,finding=case(containerKind=='Missing',iff('{Language}'=='PT','containerResourceId ausente','Missing containerResourceId'),containerKind=='Other',iff('{Language}'=='PT','Tipo de contêiner desconhecido','Unknown container type'),iff('{Language}'=='PT','Contêiner ausente do ARG','Container absent from ARG')),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=iff(isnotempty(expectedId),strcat('https://portal.azure.com/#resource',expectedId),'')\n| order by resourceId asc",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| where tolower(tostring(properties.containerResourceId)) !contains '/providers/microsoft.compute/virtualmachines/'\n| extend expectedId=tolower(tostring(properties.containerResourceId))\n| extend containerKind=case(isempty(expectedId),'Missing',expectedId contains '/providers/microsoft.hybridcompute/machines/','Arc Machine','Other')\n| join kind=leftouter (Resources | where type in~ ('microsoft.hybridcompute/machines') | project expectedId=tolower(id),foundId=id) on expectedId\n| where isempty(foundId) or containerKind in ('Missing','Other')\n| extend findingStatus=iff(containerKind=='Missing',iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='Container',resourceName=name,serviceType=tostring(properties.serviceType),sqlVersion=tostring(properties.version),edition=tostring(properties.edition),sqlStatus=tostring(properties.status),provisioningState=tostring(properties.provisioningState),lastInventoryUploadTime=todatetime(properties.lastInventoryUploadTime),lastUsageUploadTime=todatetime(properties.lastUsageUploadTime),DaysSinceInventory=datetime_diff('day',now(),todatetime(properties.lastInventoryUploadTime)),resourceId=id,parentResourceId=expectedId,containerKind,finding=case(containerKind=='Missing',iff('{Language}'=='PT','containerResourceId ausente','Missing containerResourceId'),containerKind=='Other',iff('{Language}'=='PT','Tipo de contêiner desconhecido','Unknown container type'),iff('{Language}'=='PT','Contêiner ausente do ARG','Container absent from ARG')),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=iff(isnotempty(expectedId),strcat('https://portal.azure.com/#resource',expectedId),'')\n| order by resourceId asc",
               "size": 0,
               "title": "{T_rel_instance_container}",
               "timeContext": {
@@ -979,7 +979,7 @@
           {
             "type": 1,
             "content": {
-              "json": "SQL instances with a status other than Connected or on an Arc machine not Connected, instances whose host has no SQL extension, and SQL extensions with health or upload problems. Connection mode is not judged. SQL extension on Linux: [Preview (checked on 2026-12-25)](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview)."
+              "json": "Review instance connectivity, missing SQL extensions and extension health separately from the [24-hour PAYG upload alert](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements). SQL extension on Linux: [Preview (checked on 2026-12-28)](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview).\n\nFor `uploadCause`, explicit evidence in the message takes precedence over the HTTP code. For example, BadRequest with text referring to a proxy is classified as Proxy.\n"
             },
             "name": "connectivity-note-EN",
             "conditionalVisibility": {
@@ -991,7 +991,7 @@
           {
             "type": 1,
             "content": {
-              "json": "The inventory upload time is shown as context only and is not judged. Extension health follows the Microsoft definition ([Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension), verified on 2026-11-13): provisioning not Succeeded, status message without `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or last `timestampUTC` absent or older than 3 days. Plugin statuses inside an otherwise Healthy message are not judged. Connection mode (direct, proxy, Private Link, gateway) is not treated as an exception. Instances whose Arc machine is absent appear in Relationships."
+              "json": "The inventory upload time is shown as context only and is not judged. Extension health follows the Microsoft definition ([Troubleshoot Azure extension for SQL Server](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension), verified on 2026-11-13): provisioning not Succeeded, status message without `SQL Server Extension Agent: Healthy`, no `uploadStatus : OK`, or last `timestampUTC` absent or older than 3 days. Plugin statuses inside an otherwise Healthy message are not judged. Connection mode (direct, proxy, Private Link, gateway) is not treated as an exception. Instances whose Arc machine is absent appear in Relationships.\n\nFor Arc hosts with SQL instances and a PAYG SQL extension, the alert uses the latest usage upload observed across the host’s instances. Overdue means more than 24 h. No data means no timestamp was available. This does not verify billing. `uploadCause` gives hints from the full extension status message without changing severity. See [telemetry troubleshooting](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-telemetry-endpoint) for status codes and logs."
             },
             "name": "connectivity-guidance-EN",
             "conditionalVisibilities": [
@@ -1100,7 +1100,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ 'Microsoft.AzureData' and tostring(properties.type) in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n| extend cut=indexof(tolower(id),'/extensions/')\n| extend parentResourceId=iff(cut>=0,substring(id,0,cut),'')\n| extend provisioningState=tostring(properties.provisioningState),statusMessage=tostring(properties.instanceView.status.message)\n| extend notHealthy=statusMessage !contains 'SQL Server Extension Agent: Healthy'\n| extend uploadIssue=statusMessage !contains 'uploadStatus : OK'\n| extend lastUploadDay=todatetime(strcat(replace_string(extract(@'timestampUTC\\s*:\\s*(\\d{4}\\W\\d{2}\\W\\d{2})', 1, statusMessage), '/', '-'), 'T00:00:00Z'))\n| extend staleUpload=isnull(lastUploadDay) or not(lastUploadDay >= startofday(now() - 3d) and lastUploadDay <= startofday(now()))\n| where provisioningState !~ 'Succeeded' or notHealthy or uploadIssue or staleUpload\n| extend findingStatus=case(provisioningState =~ 'Failed',iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),isempty(provisioningState) or isempty(statusMessage),iff('{Language}'=='PT','Sem dado','No data'),provisioningState !~ 'Succeeded' or notHealthy or uploadIssue,iff('{Language}'=='PT','Exceção técnica','Technical exception'),isnull(lastUploadDay),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,id,category='SQLExtensionHealth',resourceName=name,extensionType=tostring(properties.type),extensionVersion=tostring(properties.typeHandlerVersion),provisioningState,statusSnippet=substring(statusMessage,0,300),resourceId=id,parentResourceId,finding=case(provisioningState !~ 'Succeeded',strcat(iff('{Language}'=='PT','Provisionamento da extensão ','Extension provisioning '),iff(isempty(provisioningState),iff('{Language}'=='PT','(ausente)','(missing)'),provisioningState)),notHealthy,iff('{Language}'=='PT','Mensagem de status da extensão sem SQL Server Extension Agent: Healthy','Extension status message without SQL Server Extension Agent: Healthy'),uploadIssue,iff('{Language}'=='PT','Status de upload não é OK','Upload status is not OK'),iff('{Language}'=='PT','Último upload fora dos últimos 3 dias ou sem timestamp','Last upload outside the last 3 days or without timestamp')),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=iff(isnotempty(parentResourceId),strcat('https://portal.azure.com/#resource',parentResourceId),'')\n| order by resourceId asc",
+              "query": "Resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ 'Microsoft.AzureData' and tostring(properties.type) in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n| extend cut=indexof(tolower(id),'/extensions/')\n| extend parentResourceId=iff(cut>=0,substring(id,0,cut),'')\n| extend provisioningState=tostring(properties.provisioningState),statusMessage=tostring(properties.instanceView.status.message)\n| extend notHealthy=statusMessage !contains 'SQL Server Extension Agent: Healthy'\n| extend uploadStatus=trim(@'[ \\t]+',extract(@'(?i)\\buploadStatus[ \\t]*:[ \\t]*([^\\r\\n;]+)',1,statusMessage))\n| extend uploadIssue=uploadStatus !~ 'OK'\n| extend lastUploadDay=todatetime(strcat(replace_string(extract(@'timestampUTC\\s*:\\s*(\\d{4}\\W\\d{2}\\W\\d{2})', 1, statusMessage), '/', '-'), 'T00:00:00Z'))\n| extend staleUpload=isnull(lastUploadDay) or not(lastUploadDay >= startofday(now() - 3d) and lastUploadDay <= startofday(now()))\n| where provisioningState !~ 'Succeeded' or notHealthy or uploadIssue or staleUpload\n| extend findingStatus=case(provisioningState =~ 'Failed',iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),isempty(provisioningState) or isempty(statusMessage),iff('{Language}'=='PT','Sem dado','No data'),provisioningState !~ 'Succeeded' or notHealthy or uploadIssue,iff('{Language}'=='PT','Exceção técnica','Technical exception'),isnull(lastUploadDay),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| extend uploadMessage=trim(@'\\s+',extract(@'(?i)\\buploadMessage\\s*:\\s*([^;]+)',1,statusMessage))\n| extend uploadEvidence=coalesce(uploadMessage,statusMessage)\n| extend uploadCause=case(\n    not(uploadIssue),'',\n    uploadEvidence contains 'SSL connection could not be established' or uploadEvidence has 'TLS' or uploadEvidence contains 'HandshakeFailure','TLS/SSL',\n    uploadEvidence contains 'proxy','Proxy',\n    uploadEvidence contains 'access token' or uploadEvidence contains 'identity endpoint',iff('{Language}'=='PT','Token/identidade do agente','Agent token/identity'),\n    uploadStatus == '0',iff('{Language}'=='PT','Provável bloqueio de firewall','Likely firewall block'),\n    strcat(iff('{Language}'=='PT','Causa indeterminada: consulte os logs da extensão','Undetermined cause: check the extension logs'),' (Windows: C:\\\\ProgramData\\\\GuestConfig\\\\extension_logs\\\\Microsoft.AzureData.WindowsAgent.SqlServer\\\\)'))\n| project findingStatus,id,category='SQLExtensionHealth',resourceName=name,extensionType=tostring(properties.type),extensionVersion=tostring(properties.typeHandlerVersion),provisioningState,uploadCause,statusSnippet=substring(statusMessage,0,300),resourceId=id,parentResourceId,finding=case(provisioningState !~ 'Succeeded',strcat(iff('{Language}'=='PT','Provisionamento da extensão ','Extension provisioning '),iff(isempty(provisioningState),iff('{Language}'=='PT','(ausente)','(missing)'),provisioningState)),notHealthy,iff('{Language}'=='PT','Mensagem de status da extensão sem SQL Server Extension Agent: Healthy','Extension status message without SQL Server Extension Agent: Healthy'),uploadIssue,iff('{Language}'=='PT','Status de upload não é OK','Upload status is not OK'),iff('{Language}'=='PT','Último upload fora dos últimos 3 dias ou sem timestamp','Last upload outside the last 3 days or without timestamp')),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),resourcePortalUrl=strcat('https://portal.azure.com/#resource',id),parentPortalUrl=iff(isnotempty(parentResourceId),strcat('https://portal.azure.com/#resource',parentResourceId),'')\n| order by resourceId asc",
               "size": 0,
               "title": "{T_conn_extension_health}",
               "timeContext": {
@@ -1184,6 +1184,31 @@
               "showExportToExcel": true
             },
             "name": "conn-extension-health"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "size": 0,
+              "timeContext": {
+                "durationMs": 86400000
+              },
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "showExportToExcel": true,
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend hostId=tolower(tostring(properties.containerResourceId))\n| where hostId matches regex @'/providers/microsoft\\.hybridcompute/machines/[^/]+$'\n| summarize LastUsageUpload=max(todatetime(properties.lastUsageUploadTime)) by hostId\n| where isnull(LastUsageUpload) or LastUsageUpload < ago(24h)\n| join kind=inner (\n    Resources\n    | where type in~ ('microsoft.hybridcompute/machines','microsoft.hybridcompute/machines/extensions')\n    | extend isMachine=type =~ 'microsoft.hybridcompute/machines',cut=indexof(tolower(id),'/extensions/')\n    | where isMachine or (cut>=0 and tostring(properties.publisher) =~ 'Microsoft.AzureData'\n        and tostring(properties.type) in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n        and tostring(properties.settings.LicenseType) =~ 'PAYG')\n    | extend hostResourceId=iff(isMachine,id,substring(id,0,cut))\n    | summarize paygHosts=make_set_if(hostResourceId,not(isMachine),1),\n        extensionSubs=make_set_if(subscriptionId,not(isMachine),1),extensionGroups=make_set_if(resourceGroup,not(isMachine),1),\n        arcStates=make_set_if(tostring(properties.status),isMachine,1) by hostId=tolower(hostResourceId)\n    | where array_length(paygHosts)>0\n    | project hostId,hostResourceId=tostring(paygHosts[0]),subscriptionId=tostring(extensionSubs[0]),resourceGroup=tostring(extensionGroups[0]),ArcStatus=tostring(arcStates[0])\n) on hostId\n| extend usageUploadStatus=iff(isnull(LastUsageUpload),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Atrasado','Overdue'))\n| project usageUploadStatus,hostName=tostring(split(hostResourceId,'/')[-1]),subscriptionId,resourceGroup,ArcStatus,LastUsageUpload,id=hostResourceId,resourcePortalUrl=strcat('https://portal.azure.com/#resource',hostResourceId)\n| order by LastUsageUpload asc nulls last, id asc",
+              "title": "PAYG usage upload overdue (24 h) or missing by Arc host",
+              "gridSettings": {
+                "filter": true,
+                "sortBy": [],
+                "rowLimit": 10000,
+                "formatters": []
+              }
+            },
+            "name": "conn-payg-usage-upload"
           },
           {
             "type": 3,
@@ -1299,7 +1324,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Only incomplete metadata, unmatched references or projection differences are listed. The consolidated/node classification is a heuristic."
+              "json": "Only incomplete metadata, unmatched references or projection differences are listed. The consolidated/node classification is a heuristic.\n\nThe summary reads declared nodes from consolidated projections and also flags a single node projection per cluster ID in scope. If none of these projections reports a populated LicenseType other than HADR, see the LicenseType transitions grid in Licenses. Absence of that active signal does not prove passivity.\n"
             },
             "name": "fci-note-EN",
             "conditionalVisibility": {
@@ -1598,7 +1623,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| where tolower(tostring(properties.containerResourceId)) !contains '/providers/microsoft.compute/virtualmachines/'\n| extend fc=properties.failoverCluster\n| where isnotempty(fc.id)\n| extend clusterId=tostring(fc.id),networkName=tostring(fc.networkName),hasHostNames=array_length(fc.hostNames)>0,hasHostIPs=array_length(fc.hostIPAddresses)>0,hasSqlInstanceIds=array_length(fc.sqlInstanceIds)>0,alwaysOnRole=tostring(properties.alwaysOnRole)\n| extend projectionType=case(alwaysOnRole =~ 'FailoverClusterInstance','Consolidated',alwaysOnRole =~ 'FailoverClusterNode','Node',alwaysOnRole !in~ ('','None'),'Review',hasHostNames or hasSqlInstanceIds,'Consolidated',hasHostIPs,'Node','Review')\n| summarize projectionCount=count(),consolidatedProjectionCount=countif(projectionType=='Consolidated'),nodeProjectionCount=countif(projectionType=='Node'),declaredHosts=make_set_if(fc.hostNames,projectionType=='Consolidated'),declaredSqlInstanceIds=make_set_if(fc.sqlInstanceIds,projectionType=='Consolidated'),nodeResources=make_set_if(name,projectionType=='Node'),consolidatedResources=make_set_if(name,projectionType=='Consolidated'),containers=make_set(tostring(properties.containerResourceId)),latestInventory=max(todatetime(properties.lastInventoryUploadTime)),latestUsage=max(todatetime(properties.lastUsageUploadTime)),provisioningStates=make_set(tostring(properties.provisioningState)),sqlStatuses=make_set(tostring(properties.status)),missingStatus=countif(isempty(tostring(properties.status))),missingProvisioning=countif(isempty(tostring(properties.provisioningState))),failedProvisioning=countif(tostring(properties.provisioningState) =~ 'Failed') by clusterId,networkName,subscriptionId,resourceGroup\n| extend validationResult=case(failedProvisioning>0,'FCI projection provisioning failed',missingStatus>0 or missingProvisioning>0,'FCI status metadata missing',consolidatedProjectionCount==0,'Consolidated FCI projection not found',nodeProjectionCount==0,'FCI node projections not found',array_length(provisioningStates)>1,'Provisioning state differs across projections',array_length(sqlStatuses)>1,'SQL status differs across projections','FCI projections present')\n| extend severity=case(validationResult=='FCI projections present','Info','Review')\n| where severity != 'Info'\n| extend rpValidation=iff('{Language}'=='PT','Pendente','Pending')\n| extend findingStatus=case(validationResult=='FCI projection provisioning failed',iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),validationResult=='FCI status metadata missing',iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,rpValidation,validationResult,clusterId,networkName,subscriptionId,resourceGroup,projectionCount,consolidatedProjectionCount,nodeProjectionCount,declaredHosts,declaredSqlInstanceIds,nodeResources,consolidatedResources,containers,latestInventory,latestUsage,provisioningStates,sqlStatuses,missingStatus,missingProvisioning,failedProvisioning,severity\n| order by severity desc,networkName asc",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| where tolower(tostring(properties.containerResourceId)) !contains '/providers/microsoft.compute/virtualmachines/'\n| extend fc=properties.failoverCluster\n| where isnotempty(fc.id)\n| extend clusterId=tolower(tostring(fc.id)),networkName=tostring(fc.networkName),hasHostNames=array_length(fc.hostNames)>0,hasHostIPs=array_length(fc.hostIPAddresses)>0,hasSqlInstanceIds=array_length(fc.sqlInstanceIds)>0,alwaysOnRole=tostring(properties.alwaysOnRole),licenseType=tostring(properties.licenseType)\n| extend projectionType=case(alwaysOnRole =~ 'FailoverClusterInstance','Consolidated',alwaysOnRole =~ 'FailoverClusterNode','Node',alwaysOnRole !in~ ('','None'),'Review',hasHostNames or hasSqlInstanceIds,'Consolidated',hasHostIPs,'Node','Review')\n| summarize projectionCount=count(),networkNames=make_set_if(networkName,isnotempty(networkName),1),singleDeclared=countif(projectionType=='Consolidated' and array_length(fc.hostNames)==1),activeProjectionCount=countif(projectionType in ('Consolidated','Node') and isnotempty(licenseType) and licenseType !~ 'HADR'),consolidatedProjectionCount=countif(projectionType=='Consolidated'),nodeProjectionCount=countif(projectionType=='Node'),declaredHosts=make_set_if(fc.hostNames,projectionType=='Consolidated'),declaredSqlInstanceIds=make_set_if(fc.sqlInstanceIds,projectionType=='Consolidated'),nodeResources=make_set_if(name,projectionType=='Node'),consolidatedResources=make_set_if(name,projectionType=='Consolidated'),containers=make_set(tostring(properties.containerResourceId)),latestInventory=max(todatetime(properties.lastInventoryUploadTime)),latestUsage=max(todatetime(properties.lastUsageUploadTime)),provisioningStates=make_set(tostring(properties.provisioningState)),sqlStatuses=make_set(tostring(properties.status)),missingStatus=countif(isempty(tostring(properties.status))),missingProvisioning=countif(isempty(tostring(properties.provisioningState))),failedProvisioning=countif(tostring(properties.provisioningState) =~ 'Failed') by clusterId,subscriptionId,resourceGroup\n| extend projectionIssue=case(failedProvisioning>0,'FCI projection provisioning failed',missingStatus>0 or missingProvisioning>0,'FCI status metadata missing',consolidatedProjectionCount==0,'Consolidated FCI projection not found',nodeProjectionCount==0,'FCI node projections not found',array_length(provisioningStates)>1,'Provisioning state differs across projections',array_length(sqlStatuses)>1,'SQL status differs across projections','')\n| extend singleNode=singleDeclared>0 or nodeProjectionCount==1,noActive=activeProjectionCount==0 and (consolidatedProjectionCount+nodeProjectionCount)>0\n| extend validationResult=strcat(projectionIssue,iff(singleNode,strcat(iff(isempty(projectionIssue),'','; '),iff('{Language}'=='PT','FCI com um único nó declarado: sem nó parceiro no Arc','FCI with a single declared node: no partner node in Arc')),''),iff(noActive,strcat(iff(isempty(projectionIssue) and not(singleNode),'','; '),iff('{Language}'=='PT','Nenhuma projeção ativa observada: consulte a grade de alternância de LicenseType em Licenças','No active projection observed: see the LicenseType transitions grid in Licenses')),''))\n| extend severity=iff(isempty(validationResult),'Info','Review')\n| where severity != 'Info'\n| extend rpValidation=iff('{Language}'=='PT','Pendente','Pending')\n| extend findingStatus=case(projectionIssue=='FCI projection provisioning failed',iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),projectionIssue=='FCI status metadata missing',iff('{Language}'=='PT','Sem dado','No data'),isempty(projectionIssue),iff('{Language}'=='PT','Revisar','Review'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,rpValidation,validationResult,clusterId,networkName=tostring(networkNames[0]),subscriptionId,resourceGroup,projectionCount,consolidatedProjectionCount,nodeProjectionCount,activeProjectionCount,declaredHosts,declaredSqlInstanceIds,nodeResources,consolidatedResources,containers,latestInventory,latestUsage,provisioningStates,sqlStatuses,missingStatus,missingProvisioning,failedProvisioning,severity\n| order by severity desc,networkName asc",
               "size": 0,
               "title": "{T_fci_summary}",
               "timeContext": {
@@ -1662,6 +1687,18 @@
                         {
                           "operator": "==",
                           "thresholdValue": "Informativo",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Revisar",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Review",
                           "representation": "info",
                           "text": "{0}{1}"
                         },
@@ -1890,7 +1927,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Only missing health or provisioning metadata, unhealthy states or conflicting projections are listed."
+              "json": "Only missing health or provisioning metadata, unhealthy states or conflicting projections are listed.\n\nThe AG on FCI grid matches each AG to its observed parent instance in ARG. The [Azure Arc-enabled SQL Server prerequisites](https://learn.microsoft.com/sql/sql-server/azure-arc/prerequisites#unsupported-configurations), checked on 2026-12-28, list this unsupported configuration: “An Always On availability group where one or more replicas is on a failover cluster instance.”\n"
             },
             "name": "ag-note-EN",
             "conditionalVisibility": {
@@ -1922,7 +1959,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances/availabilitygroups'\n| extend childCut=indexof(tolower(id),'/availabilitygroups/')\n| extend instanceId=iff(childCut>=0,tolower(substring(id,0,childCut)),''),availabilityGroupId=tostring(properties.availabilityGroupId),serverName=tostring(properties.serverName),collectionTimestamp=todatetime(properties.collectionTimestamp),primaryReplica=tostring(properties.info.primaryReplica),clusterType=tostring(properties.info.clusterTypeDescription),synchronizationHealth=toupper(tostring(properties.info.synchronizationHealthDescription)),provisioningState=tostring(properties.provisioningState)\n| join kind=leftouter (Resources | where type =~ 'microsoft.azurearcdata/sqlserverinstances' | project instanceId=tolower(id),parentContainerId=tolower(tostring(properties.containerResourceId))) on instanceId\n| where parentContainerId !contains '/providers/microsoft.compute/virtualmachines/'\n| extend correlationKey=iff(isempty(availabilityGroupId),tolower(id),tolower(availabilityGroupId))\n| summarize projectionCount=count(),projectedServers=make_set(serverName),parentInstanceIds=make_set(instanceId),latestCollection=max(collectionTimestamp),primaryReplicas=make_set(primaryReplica),clusterTypes=make_set(clusterType),healthStates=make_set(synchronizationHealth),provisioningStates=make_set(provisioningState),resourceIds=make_set(id),missingHealth=countif(isempty(synchronizationHealth)),unrecognizedHealth=countif(isnotempty(synchronizationHealth) and synchronizationHealth !in ('HEALTHY','NOT_HEALTHY','PARTIALLY_HEALTHY')),missingPrimary=countif(isempty(primaryReplica)),missingProvisioning=countif(isempty(provisioningState)),failedProvisioning=countif(provisioningState =~ 'Failed') by correlationKey,availabilityGroupId,subscriptionId\n| extend availabilityGroup=correlationKey\n| extend hasUnhealthy=set_has_element(healthStates,'NOT_HEALTHY') or set_has_element(healthStates,'PARTIALLY_HEALTHY'),hasUnknownHealth=missingHealth>0 or unrecognizedHealth>0\n| extend validationResult=case(isempty(availabilityGroupId),'Missing availabilityGroupId',hasUnhealthy,'AG reports unhealthy or partially healthy',failedProvisioning>0,'AG provisioning failed',missingProvisioning>0,'AG provisioning metadata missing',hasUnknownHealth,'AG health requires review',missingPrimary>0,'AG primary replica metadata missing',array_length(primaryReplicas)>1,'Primary replica differs across projections','AG projections consistent and health reported healthy')\n| extend severity=case(validationResult=='AG projections consistent and health reported healthy','Info',validationResult=='AG reports unhealthy or partially healthy','Warning','Review')\n| where severity != 'Info'\n| extend rpValidation=iff('{Language}'=='PT','Pendente','Pending')\n| extend findingStatus=case(validationResult=='AG provisioning failed',iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),validationResult in ('Missing availabilityGroupId','AG provisioning metadata missing','AG primary replica metadata missing') or (validationResult=='AG health requires review' and unrecognizedHealth==0),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,rpValidation,severity,availabilityGroup,availabilityGroupId,projectionCount,projectedServers,primaryReplicas,clusterTypes,healthStates,latestCollection,provisioningStates,validationResult,subscriptionId,parentInstanceIds,resourceIds\n| order by severity desc,availabilityGroup asc",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances/availabilitygroups'\n| extend childCut=indexof(tolower(id),'/availabilitygroups/')\n| extend instanceId=iff(childCut>=0,tolower(substring(id,0,childCut)),''),availabilityGroupId=tolower(tostring(properties.availabilityGroupId)),serverName=tostring(properties.serverName),collectionTimestamp=todatetime(properties.collectionTimestamp),primaryReplica=tostring(properties.info.primaryReplica),clusterType=tostring(properties.info.clusterTypeDescription),synchronizationHealth=toupper(tostring(properties.info.synchronizationHealthDescription)),provisioningState=tostring(properties.provisioningState)\n| join kind=leftouter (Resources | where type =~ 'microsoft.azurearcdata/sqlserverinstances' | project instanceId=tolower(id),parentContainerId=tolower(tostring(properties.containerResourceId))) on instanceId\n| where parentContainerId !contains '/providers/microsoft.compute/virtualmachines/'\n| extend correlationKey=iff(isempty(availabilityGroupId),tolower(id),tolower(availabilityGroupId))\n| summarize projectionCount=count(),projectedServers=make_set(serverName),parentInstanceIds=make_set(instanceId),latestCollection=max(collectionTimestamp),primaryReplicas=make_set(primaryReplica),clusterTypes=make_set(clusterType),healthStates=make_set(synchronizationHealth),provisioningStates=make_set(provisioningState),resourceIds=make_set(id),notHealthyCount=countif(synchronizationHealth=='NOT_HEALTHY'),missingHealth=countif(isempty(synchronizationHealth)),unrecognizedHealth=countif(isnotempty(synchronizationHealth) and synchronizationHealth !in ('HEALTHY','NOT_HEALTHY','PARTIALLY_HEALTHY')),missingPrimary=countif(isempty(primaryReplica)),missingProvisioning=countif(isempty(provisioningState)),failedProvisioning=countif(provisioningState =~ 'Failed') by correlationKey,availabilityGroupId,subscriptionId\n| extend availabilityGroup=correlationKey\n| extend hasUnhealthy=set_has_element(healthStates,'NOT_HEALTHY') or set_has_element(healthStates,'PARTIALLY_HEALTHY'),hasUnknownHealth=missingHealth>0 or unrecognizedHealth>0\n| extend healthDiffers=notHealthyCount>0 and set_has_element(healthStates,'HEALTHY'),allNotHealthy=notHealthyCount==projectionCount\n| extend resultCode=case(isempty(availabilityGroupId),'Missing availabilityGroupId',healthDiffers,'HEALTH_DIFFERS',allNotHealthy,'ALL_NOT_HEALTHY',hasUnhealthy,'AG reports unhealthy or partially healthy',failedProvisioning>0,'AG provisioning failed',missingProvisioning>0,'AG provisioning metadata missing',hasUnknownHealth,'AG health requires review',missingPrimary>0,'AG primary replica metadata missing',array_length(primaryReplicas)>1,'Primary replica differs across projections','AG projections consistent and health reported healthy')\n| extend severity=case(resultCode=='AG projections consistent and health reported healthy','Info',resultCode in ('ALL_NOT_HEALTHY','AG reports unhealthy or partially healthy'),'Warning','Review')\n| extend validationResult=case(resultCode=='HEALTH_DIFFERS',iff('{Language}'=='PT','Saúde diferente entre projeções','Health differs across projections'),resultCode=='ALL_NOT_HEALTHY',iff('{Language}'=='PT','AG sem projeção saudável','AG without a healthy projection'),resultCode)\n| where severity != 'Info'\n| extend rpValidation=iff('{Language}'=='PT','Pendente','Pending')\n| extend findingStatus=case(failedProvisioning>0,iff('{Language}'=='PT','Falha informada pela fonte','Failure reported by source'),resultCode=='HEALTH_DIFFERS',iff('{Language}'=='PT','Revisar','Review'),validationResult in ('Missing availabilityGroupId','AG provisioning metadata missing','AG primary replica metadata missing') or (validationResult=='AG health requires review' and unrecognizedHealth==0),iff('{Language}'=='PT','Sem dado','No data'),iff('{Language}'=='PT','Exceção técnica','Technical exception'))\n| project findingStatus,rpValidation,severity,availabilityGroup,availabilityGroupId,projectionCount,projectedServers,primaryReplicas,clusterTypes,healthStates,latestCollection,provisioningStates,validationResult,subscriptionId,parentInstanceIds,resourceIds\n| order by severity desc,availabilityGroup asc",
               "size": 0,
               "title": "{T_ag_summary}",
               "timeContext": {
@@ -1990,6 +2027,18 @@
                           "text": "{0}{1}"
                         },
                         {
+                          "operator": "==",
+                          "thresholdValue": "Revisar",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Review",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
                           "operator": "Default",
                           "thresholdValue": null,
                           "representation": "unknown",
@@ -2010,6 +2059,111 @@
               "showExportToExcel": true
             },
             "name": "ag-summary"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances/availabilitygroups'\n| extend childCut=indexof(tolower(id),'/availabilitygroups/')\n| where childCut>=0\n| extend instanceId=tolower(substring(id,0,childCut)),availabilityGroupId=tolower(tostring(properties.availabilityGroupId))\n| join kind=inner (\n    Resources\n    | where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n    | where tostring(properties.containerResourceId) !contains '/providers/microsoft.compute/virtualmachines/'\n    | where tostring(properties.alwaysOnRole) in~ ('FailoverClusterInstance','FailoverClusterNode') or (isnotempty(tostring(properties.failoverCluster.id)) and isnotempty(tostring(properties.failoverCluster.networkName)))\n    | project instanceId=tolower(id),clusterId=tostring(properties.failoverCluster.id),networkName=tostring(properties.failoverCluster.networkName),fciRole=tostring(properties.alwaysOnRole)\n) on instanceId\n| extend agKey=coalesce(availabilityGroupId,tolower(id))\n| summarize arg_min(id,name),clusterIds=make_set_if(clusterId,isnotempty(clusterId)),networkNames=make_set_if(networkName,isnotempty(networkName)),fciRoles=make_set_if(fciRole,isnotempty(fciRole)),instanceIds=make_set(instanceId) by agKey,availabilityGroupId\n| extend findingStatus=iff('{Language}'=='PT','Revisar','Review'),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),severity='Review'\n| project findingStatus,rpValidation,severity,finding=iff('{Language}'=='PT','AG com réplica em instância de FCI: configuração não suportada pelo SQL Server habilitado pelo Azure Arc','AG with a replica on an FCI: unsupported by Azure Arc-enabled SQL Server'),availabilityGroup=name,availabilityGroupId,clusterId=strcat_array(array_sort_asc(clusterIds),', '),networkName=strcat_array(array_sort_asc(networkNames),', '),fciRole=strcat_array(array_sort_asc(fciRoles),', '),instanceId=strcat_array(array_sort_asc(instanceIds),', '),id\n| order by availabilityGroup asc, instanceId asc\n",
+              "size": 0,
+              "title": "AG with a replica on an FCI",
+              "timeContext": {
+                "durationMs": 86400000
+              },
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "gridSettings": {
+                "filter": true,
+                "sortBy": [],
+                "rowLimit": 10000,
+                "formatters": [
+                  {
+                    "columnMatch": "findingStatus",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Technical exception",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Exceção técnica",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "No data",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sem dado",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Failure reported by source",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Falha informada pela fonte",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informational",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informativo",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Revisar",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Review",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "severity",
+                    "formatter": 5
+                  }
+                ]
+              },
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "showExportToExcel": true
+            },
+            "name": "ag-on-fci"
           }
         ],
         "groupType": "editable"
@@ -2036,7 +2190,7 @@
           {
             "type": 1,
             "content": {
-              "json": "Lists SQL licenses with incomplete metadata and ESU licenses with missing or non-`Active` states. End states (`Terminated`, `Completed` and `Deleted`) are excluded from this review."
+              "json": "Lists SQL licenses with incomplete metadata and ESU licenses with missing or non-`Active` states. End states (`Terminated`, `Completed` and `Deleted`) are excluded from this review.\n\n[Licensing on Microsoft Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing): passive HA/DR requires no associated services in the same operating system environment, and passive status does not extend to those services.\n\nThe transitions grid uses the [14-day `resourcechanges` history](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes) and compares HADR with any populated LicenseType other than HADR. Passive LicenseType is detected hourly. Observed history does not prove billing.\n"
             },
             "name": "licenses-note-EN",
             "conditionalVisibility": {
@@ -2156,6 +2310,216 @@
               "showExportToExcel": true
             },
             "name": "license-exceptions"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "Resources\n| where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n| extend hostId=tolower(tostring(properties.containerResourceId)),serviceType=coalesce(tostring(properties.serviceType),'Engine'),licenseType=tostring(properties.licenseType)\n| where hostId matches regex @'/providers/microsoft\\.hybridcompute/machines/[^/]+$'\n| extend associated=serviceType in~ ('SSIS','SSAS','SSRS','PBIRS')\n| summarize hadrEngines=countif(serviceType =~ 'Engine' and licenseType =~ 'HADR'),associatedServices=make_set_if(serviceType,associated) by hostId\n| where hadrEngines>0 and array_length(associatedServices)>0\n| extend findingStatus=iff('{Language}'=='PT','Revisar','Review'),rpValidation=iff('{Language}'=='PT','Pendente','Pending'),severity='Review'\n| project findingStatus,rpValidation,severity,finding=iff('{Language}'=='PT','Serviço associado no host com HA/DR: passivo não garantido','Associated service on HA/DR host: passive not guaranteed'),hostName=tostring(split(hostId,'/')[-1]),hadrEngines,associatedServices,id=hostId\n| order by hostName asc, id asc\n",
+              "size": 0,
+              "title": "Associated services on hosts with HA/DR",
+              "timeContext": {
+                "durationMs": 86400000
+              },
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "gridSettings": {
+                "filter": true,
+                "sortBy": [],
+                "rowLimit": 10000,
+                "formatters": [
+                  {
+                    "columnMatch": "findingStatus",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Technical exception",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Exceção técnica",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "No data",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sem dado",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Failure reported by source",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Falha informada pela fonte",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informational",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informativo",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Revisar",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Review",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "severity",
+                    "formatter": 5
+                  }
+                ]
+              },
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "showExportToExcel": true
+            },
+            "name": "license-associated-hadr"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resourcechanges\n| where tostring(properties.targetResourceType) =~ 'microsoft.azurearcdata/sqlserverinstances'\n| where tostring(properties.changeType) =~ 'Update'\n| extend changeTime=todatetime(properties.changeAttributes.timestamp),instanceId=tolower(tostring(properties.targetResourceId)),licenseChange=properties.changes['properties.licenseType']\n| where isnotempty(instanceId) and changeTime between (ago(14d) .. now())\n| extend previous=tostring(licenseChange.previousValue),current=tostring(licenseChange.newValue)\n| where (previous =~ 'HADR' and isnotempty(current) and current !~ 'HADR')\n    or (isnotempty(previous) and previous !~ 'HADR' and current =~ 'HADR')\n| summarize Changes=count(),ToHADR=countif(current =~ 'HADR'),ToActive=countif(previous =~ 'HADR'),FirstChange=min(changeTime),LastChange=max(changeTime) by instanceId\n| join kind=leftouter (\n    Resources\n    | where type =~ 'microsoft.azurearcdata/sqlserverinstances'\n    | project instanceId=tolower(id),instanceName=name,hostId=tolower(tostring(properties.containerResourceId)),CurrentLicenseType=tostring(properties.licenseType)\n) on instanceId\n| where hostId !contains '/providers/microsoft.compute/virtualmachines/'\n| extend severity=iff(Changes>=4,'Review','Info'),rpValidation=iff('{Language}'=='PT','Pendente','Pending')\n| extend findingStatus=iff(severity=='Review',iff('{Language}'=='PT','Revisar','Review'),iff('{Language}'=='PT','Informativo','Informational'))\n| project findingStatus,rpValidation,severity,finding=iff(severity=='Review',iff('{Language}'=='PT','Alternância recorrente','Recurring transitions'),iff('{Language}'=='PT','Mudança pontual (failover ou troca de papel provável)','Occasional change (likely failover or role change)')),Instance=coalesce(instanceName,tostring(split(instanceId,'/')[-1])),Host=tostring(split(hostId,'/')[-1]),Changes,ToHADR,ToActive,FirstChange,LastChange,CurrentLicenseType,id=instanceId,hostId\n| order by Changes desc, LastChange desc, id asc\n",
+              "size": 0,
+              "title": "LicenseType transitions between HADR and active (14 days)",
+              "timeContext": {
+                "durationMs": 1209600000
+              },
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "gridSettings": {
+                "filter": true,
+                "sortBy": [],
+                "rowLimit": 10000,
+                "formatters": [
+                  {
+                    "columnMatch": "findingStatus",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Technical exception",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Exceção técnica",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "No data",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sem dado",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Failure reported by source",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Falha informada pela fonte",
+                          "representation": "critical",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informational",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Informativo",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Revisar",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Review",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "severity",
+                    "formatter": 5
+                  }
+                ]
+              },
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "showExportToExcel": true
+            },
+            "name": "license-type-transitions"
           }
         ],
         "groupType": "editable"
@@ -2194,7 +2558,7 @@
           {
             "type": 1,
             "content": {
-              "json": "**Orphan candidates:** an instance whose Arc machine is absent from ARG, and the databases and availability groups below it (dependent resources). Microsoft documents removing the SQL extension (`WindowsAgent.SqlServer` or `LinuxAgent.SqlServer`), the SQL Server - Azure Arc resource and dependent resources as separate steps; resources that remained after only the machine was removed were observed in a test environment and are not documented here as a rule (verified on 2026-11-13: [disconnect SQL Server from Azure Arc](https://learn.microsoft.com/sql/sql-server/azure-arc/delete-from-azure-arc)).\n\nDo not publish credentials or environment exports.\n\nSources verified on 2026-11-06 ([ARG strategy](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy)) and 2026-11-13 ([FCI](https://learn.microsoft.com/sql/sql-server/azure-arc/support-for-fci), [SQL license API](https://learn.microsoft.com/rest/api/arcdata/sql-server-licenses/get))."
+              "json": "**Orphan candidates:** an instance whose Arc machine is absent from ARG, and the databases and availability groups below it (dependent resources). Microsoft documents removing the SQL extension (`WindowsAgent.SqlServer` or `LinuxAgent.SqlServer`), the SQL Server - Azure Arc resource and dependent resources as separate steps; resources that remained after only the machine was removed were observed in a test environment and are not documented here as a rule (verified on 2026-11-13: [disconnect SQL Server from Azure Arc](https://learn.microsoft.com/sql/sql-server/azure-arc/delete-from-azure-arc)).\n\nDo not publish credentials or environment exports.\n\nSources verified on 2026-11-06 ([ARG strategy](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy)) and 2026-11-13 ([FCI](https://learn.microsoft.com/sql/sql-server/azure-arc/support-for-fci), [SQL license API](https://learn.microsoft.com/rest/api/arcdata/sql-server-licenses/get)).\n\nConnectivity sources checked on 2026-12-28: [PAYG network requirements](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements) and [telemetry troubleshooting](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-telemetry-endpoint)."
             },
             "name": "guide-guidance-EN",
             "conditionalVisibilities": [
@@ -2224,7 +2588,7 @@
     {
       "type": 1,
       "content": {
-        "json": "### Version history (last 5)\n\n| Version | Date | Change |\n| --- | --- | --- |\n| 1.3.7 | 2026-12-26 | Docs: new Known limits note and References row — the FCI host/node join compares against the Arc machine's Azure resource name, which is independent of the OS hostname and doesn't update automatically after a custom `--resource-name` onboarding or an OS rename. No query change. |\n| 1.3.6 | 2026-12-25 | Bug fixes: FCI host-not-matched now normalizes the host name before matching (FQDN vs. short-name mismatch); FCI summary/host-no-node/node-not-declared prefer the documented alwaysOnRole property over the array-presence heuristic; license exceptions now distinguish \"ESU activation not reported\" from \"ESU confirmed not active\". FCI joins now use the SQL resource scope and the same role precedence; terminal ESU states are not exceptions. An explicit provisioning failure remains a failure without a status message. |\n| 1.3.5 | 2026-12-24 | New References annex (one rule per Learn source, with verbatim excerpt); no query change. |\n| 1.3.4 | 2026-12-23 | Connectivity: instances on an Arc machine that is not Connected are now listed (Learn extension health query checks the machine status). |\n| 1.3.3 | 2026-12-21 | Local candidate: version history shown with Guidance On (History switch removed); opposite-edition hidden text removed. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
+        "json": "### Version history (last 5)\n\n| Version | Date | Change |\n| --- | --- | --- |\n| 1.3.9 | 2026-12-28 | Flags FCI without a partner node or observed active projection, distinguishes conflicting AG health from all projections being unhealthy, and flags AG replicas on FCI. Licenses shows associated services with HA/DR and 14-day LicenseType transitions. Missing containers show inventory age. Connectivity aligns uploadStatus parsing and shows ArcStatus in the 24-hour PAYG grid. The FCI summary reads declared nodes only from consolidated projections. A populated license other than HADR counts as active. The AG-on-FCI grid collects replicas and FCIs by AG ID. |\n| 1.3.8 | 2026-12-28 | Connectivity lists Arc PAYG hosts whose last usage upload is more than 24 hours old or missing. Extension health adds upload failure cause hints while keeping its three-day calendar window and severity. |\n| 1.3.7 | 2026-12-26 | Docs: new Known limits note and References row — the FCI host/node join compares against the Arc machine's Azure resource name, which is independent of the OS hostname and doesn't update automatically after a custom `--resource-name` onboarding or an OS rename. No query change. |\n| 1.3.6 | 2026-12-25 | Bug fixes: FCI host-not-matched now normalizes the host name before matching (FQDN vs. short-name mismatch); FCI summary/host-no-node/node-not-declared prefer the documented alwaysOnRole property over the array-presence heuristic; license exceptions now distinguish \"ESU activation not reported\" from \"ESU confirmed not active\". FCI joins now use the SQL resource scope and the same role precedence; terminal ESU states are not exceptions. An explicit provisioning failure remains a failure without a status message. |\n| 1.3.5 | 2026-12-24 | New References annex (one rule per Learn source, with verbatim excerpt); no query change. |\n\nFull history: [CHANGELOG](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-sql-resource-reconciliation/CHANGELOG.md)."
       },
       "name": "changelog-EN",
       "conditionalVisibilities": [

@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 5.4.10** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
+**Versão atual: 5.4.11** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json)
 
@@ -38,9 +38,9 @@ A comparação de versões é operacional: a distância entre versões menores n
 | 5 Upgrade automático | Mínimo de versão atendido (não é elegibilidade completa), configuração, bloqueios e última tentativa. |
 | 6 Referência e caminhos | Referência por SO, downloads por versão exata e próximos passos compatíveis com o SO; sem recomendação de rollout ou downgrade. |
 | 7 Policy | Avaliações das políticas que gerenciam o agente ou o upgrade automático. |
-| 8 Extensões | Publisher, tipo, região e diagnósticos. A seleção ▸ usa uma assinatura da linha no [catálogo regional](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01); clique novamente para limpar. |
+| 8 Extensões | Selecione extensão, região (▸) e versão. A perspectiva usa o alvo mesmo sem catálogo. Cards e grade contam os mesmos servidores (até 1.000). Clique novamente na versão para voltar a `latest`. |
 
-Os botões de navegação, títulos, mensagens e valores calculados são exibidos em português nesta edição. Os nomes de coluna ficam como identificadores técnicos, e os estados reportados pelo Azure (`Connected`, `Succeeded`, `Failed`…) aparecem como reportados.
+A interface está em português. Identificadores técnicos e estados do Azure mantêm os nomes da fonte.
 
 ## Requisitos e permissões
 
@@ -114,7 +114,7 @@ As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiV
 | 2026-12-20 | Candidato local, offline | Templates, filtros, consultas e navegação comparados com a base. |
 | 2026-12-21 | 5.4.3, publicada, PT e EN | Duas edições implantadas pelo usuário. Navegação amostrada em laboratório (Visão geral → Inventário, escopo All). |
 
-Consulta de extensões verificada offline em PT e EN. Falta testar no portal: selecionar extensão, trocar alvo, voltar a `latest` e conferir o catálogo. Veja o [histórico](CHANGELOG.md).
+Comparação da 5.4.11 testada offline em PT e EN. Falta conferir no portal se o catálogo permanece carregado ao selecionar e limpar o alvo.
 
 ## Documentação oficial
 
@@ -126,7 +126,7 @@ Consulta de extensões verificada offline em PT e EN. Falta testar no portal: se
 
 - **Diagnóstico de extensões** classifica `healthIssues`, `SystemErrors`, `InstancesStatus` e o status da extensão SQL (regras de mensagens observadas, não de catálogo da Microsoft). *Não avaliado* não prova saúde nem suporte. *Last reported by extension (UTC)* é quando a extensão gravou status pela última vez, não quando o problema começou.
 - **Defender for SQL `Inactive`** com `Succeeded` é estado por instância ([solução de problemas](https://learn.microsoft.com/azure/defender-for-cloud/troubleshoot-sql-machines-guide)).
-- **Catálogos.** Catálogo de extensões vazio ou regional não prova retirada; upgrade automático ativado não garante rollout.
+- **[Catálogo regional](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01).** Usa a assinatura da linha selecionada. Sem catálogo, `latest` usa a maior versão instalada no escopo e `VersõesPublicadasAtéAlvo` fica vazia. Ausência não prova retirada. Upgrade automático não garante rollout.
 - **Tempo e linhas.** `DaysInStatus` mede o tempo desde a última mudança de estado. As grades vão até 1.000 linhas; não são exportação da frota.
 - **Manutenção.** A cada release do agente, consulte as release notes, atualize ou limpe `LatestOverride` e reconfira as tabelas de SO datadas.
 

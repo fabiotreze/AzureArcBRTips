@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. See the [disclaimer](../../DISCLAIMER.md) and the [security policy](../../SECURITY.md).
 
-**Current version: 5.4.10** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
+**Current version: 5.4.11** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; agents and servers are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · Workbook file: [`arc-agent-support-workbook.json`](../arc-agent-support-workbook.json)
 
@@ -38,7 +38,7 @@ Version comparison is operational: minor-version distance does not measure relea
 | 5 Automatic upgrade | Minimum version met (not full eligibility), settings, blockers and last attempt. |
 | 6 Reference and paths | Reference per OS, exact downloads and OS-compatible next steps; no rollout or downgrade recommendation. |
 | 7 Policy | Evaluations of policies that manage the agent or its automatic upgrade. |
-| 8 Extensions | Publisher, type, region and diagnostics. Select ▸ to read the regional [catalog](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01) using a subscription from that row; select again to clear. |
+| 8 Extensions | Select an extension and region (▸), then a catalog version. The upgrade outlook uses the selected target even without the catalog. The cards show the target and count the same servers as the full-width grid (up to 1,000). Select the version again to return to `latest`. |
 
 The navigation buttons, titles, messages and calculated values are in English in this edition. Column names stay as technical identifiers, and states reported by Azure (`Connected`, `Succeeded`, `Failed`…) appear as reported.
 
@@ -114,7 +114,7 @@ The queries use api-versions without `-preview` (`ApiVersion` 2025-01-13, `ExtAp
 | 2026-12-20 | Local candidate, offline (historical, before publication) | Compared the edition's ARM, scope and filter defaults, queries, icons and routes with the baseline. |
 | 2026-12-21 | 5.4.3, published, EN and PT | Deployed by the user from each edition's own public **Deploy to Azure** button; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Overview → Inventory, scope kept at All); not exhaustive. |
 
-The extension query was checked offline in PT and EN. Portal checks pending: select an extension, change the target, return to `latest`, and verify the catalog. See the [changelog](CHANGELOG.md).
+5.4.11 comparison tested offline in both editions. Portal checks pending: select a target, clear it, and check that the catalog remains populated.
 
 ## Official documentation
 
@@ -126,7 +126,7 @@ The extension query was checked offline in PT and EN. Portal checks pending: sel
 
 - **Extension diagnostics** classify `healthIssues`, `SystemErrors`, `InstancesStatus` and the SQL extension status text (rules from observed messages, not a Microsoft catalog). *Not assessed* is not proof of health or support. *Last reported by extension (UTC)* is when the extension last wrote a status, not when a problem started.
 - **Defender for SQL `Inactive`** with `Succeeded` is a per-instance state ([troubleshooting](https://learn.microsoft.com/azure/defender-for-cloud/troubleshoot-sql-machines-guide)).
-- **Catalogs.** An empty or regional extension catalog does not prove retirement; enabled automatic upgrade does not guarantee rollout.
+- **Regional [catalog](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01).** The request uses the selected row's subscription. With no catalog, `latest` uses the highest in-scope installation and `PublishedVersionsToTarget` stays blank. This column counts published versions newer than the installation and up to the target. Absence does not prove retirement. Automatic upgrade does not guarantee rollout.
 - **Time and rows.** `DaysInStatus` measures time since the last state change. Grids are limited to 1,000 rows; they are not a fleet export.
 - **Maintenance.** After each agent release, check the release notes, update or clear `LatestOverride` and re-verify the dated OS tables.
 

@@ -4,7 +4,7 @@
 >
 > Independent project, not affiliated with or endorsed by Microsoft. [Disclaimer](../../DISCLAIMER.md) · [Security policy](../../SECURITY.md). Findings are candidates for investigation: confirm relationships with direct resource provider reads before concluding. Keep environment data, exports and diagnostics private.
 
-**Current version: 1.3.7** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
+**Current version: 1.3.9** · **Language:** English · **Mode:** read-only queries. Deploying or saving creates or updates a workbook resource; SQL servers and licenses are not changed.
 
 [Changelog](CHANGELOG.md) · [References](REFERENCES.md) · [Workbook JSON](../arc-sql-resource-reconciliation-workbook.json)
 
@@ -13,10 +13,10 @@
 ## What it answers
 
 - Which SQL resources have missing or unexpected container/parent relationships in Azure Resource Graph (ARG)?
-- Which instances sit on a host that is not Connected or lacks the SQL extension, and which extensions report health or upload problems?
+- Which instances have a host not Connected or lacking the SQL extension? Which extensions report problems?
 - Which FCI, availability group or license metadata is incomplete, unhealthy or inconsistent?
 
-Only exceptions and inconclusive evidence are shown; known Azure VM containers are excluded and licenses are not joined to machines.
+Known Azure VM containers are excluded. SQL and ESU license resources are not joined to machines.
 
 ## Quick path
 
@@ -55,17 +55,20 @@ flowchart TD
 
 | Tab | Finding | Flags |
 |---|---|---|
-| Relationships | Instance to container | Missing, unknown or absent container |
+| Relationships | Instance to container | Missing or unknown container and `DaysSinceInventory` |
 | Relationships | Database/AG to instance | Parent instance absent, containerless, or on an absent machine (transitive orphan candidate) |
 | Relationships | Extension to machine | Parent Arc machine absent from ARG |
 | Relationships | Database host | Host connection unconfirmed (missing status and `AwaitingConnection` are separate findings), or SQL extension absent or not Succeeded |
 | Connectivity | Instance status | Instance or its Arc machine not Connected (inventory time is context only) |
 | Connectivity | Instance without extension | Existing Arc machine has no SQL extension |
-| Connectivity | Extension health | Provisioning, health message, upload status or last upload outside [Microsoft's definition](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) (verified 2026-11-13); plugin statuses are not judged |
-| FCI | Projections | Incomplete metadata, absent referenced instance (`sqlInstanceId`), missing consolidated projection or inconsistent summary (heuristic) |
+| Connectivity | Extension health and PAYG | [Extension health](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension): 3 calendar days for `timestampUTC`, [cause hints](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-telemetry-endpoint), no plugin checks. [PAYG](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements): last host upload older than 24 h or missing, with `ArcStatus`. |
+| FCI | Projections | Missing or conflicting metadata, missing projection, single node or no observed active projection |
 | FCI | Declared host / node | Declared host without node projection, or node projection outside the declared hosts |
-| Availability groups | AG health | Unhealthy, missing or conflicting metadata |
+| Availability groups | AG health | Review when `HEALTHY` and `NOT_HEALTHY` coexist. Warning when all projections are `NOT_HEALTHY`. |
+| Availability groups | AG with a replica on an FCI | One row per AG ID with replicas and FCIs. See Azure Arc prerequisites for the restriction. |
 | Licenses | License metadata | Incomplete SQL license fields or ESU without `Active`; excludes `Terminated`, `Completed` and `Deleted` |
+| Licenses | Associated services and HA/DR | Database Engine with HADR and an associated service on the same host |
+| Licenses | LicenseType transitions (14 days) | Review for four or more transitions between HADR and any populated non-HADR type. Info for one to three. Not billing proof. |
 | Validation guide | — | ARG versus direct provider checks; no resource-changing actions |
 
 ## Requirements and permissions
@@ -83,7 +86,7 @@ flowchart TD
 
 ## Interpretation
 
-Each grid starts with `findingStatus`; the text is always shown next to the icon:
+In finding grids, `findingStatus` is shown next to its icon.
 
 | Icon | Value | Meaning |
 |---|---|---|
@@ -91,6 +94,7 @@ Each grid starts with `findingStatus`; the text is always shown next to the icon
 | Unknown | No data | The source did not report the field |
 | Critical | Failure reported by source | `provisioningState` is Failed |
 | Info | Informational | Record kept for context |
+| Info | Review | Evidence to review |
 
 `rpValidation` = Pending: the direct read is still to be done. Direct resource provider (RP) reads are a manual step; the workbook never concludes "strong orphan candidate".
 
@@ -118,20 +122,14 @@ Check: exit code `0` and "No failed queries or parameter failures."; keep the CS
 
 | Item | Where it is used | Source | Status |
 |---|---|---|---|
-| Azure Extension for SQL Server on Linux | SQL extension evidence in Connectivity and Relationships | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-25) |
+| Azure Extension for SQL Server on Linux | SQL extension evidence in Connectivity and Relationships | [Release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (checked on 2026-12-28) |
 
 ## Validation performed
 
-On 2026-11-06, in a lab subscription, the 15 queries ran without error in PT and EN, normal and burst (no error, not real findings); only the **Connectivity** tab was **verified in the portal**. Nothing in Azure was changed. Version 1.3.0 passed the offline checks on 2026-12-20; its portal rendering is not verified.
+Version 1.3.9 was checked offline in both editions, without Azure execution or portal validation. See [earlier validation](REFERENCES.md#earlier-validation).
 
-This revision was checked offline in both languages; its queries and portal rendering were not verified in Azure.
+The [offline synthetic test](../../scripts/Test-ArcSqlWorkbookSemantics.ps1) takes `-KqlModulePath` and does not access Azure.
 
-Published 1.3.3 (2026-12-21): both editions were deployed by the user from their own public **Deploy to Azure** buttons; a screenshot confirmed the workbook resources were present. Navigation had been spot-checked separately in a lab (Relationships → Connectivity, scope kept at All); not exhaustive.
-
-- **Observed:** disconnected or expired host; FCI declared host without node projection; basic WSFC AG; instance whose Arc machine was deleted.
-- **Executed, no positive case:** Linux SQL extension; instance not Connected (documented example `Registered`); extension removed, instance remaining.
-- **Not tested:** several instances per machine; distributed, contained and clusterless AGs; proxy, Private Link, Arc gateway.
-- **Out of scope:** Azure VMs with the SQL IaaS extension; log shipping; replication.
 
 ## Official documentation
 
@@ -153,7 +151,7 @@ Verified on 2026-11-06 or 2026-11-13 unless stated:
 - **AGs.** `availabilityGroupId` is correlated within each subscription; this does not show that all replicas were found.
 - **Licenses.** Missing metadata is a review signal; provisioning state is not used because the license API specs lack it (verified 2026-11-10). Entitlement and billing are not inferred: see the [PAYG readiness guide](../arc-sql-payg-readiness/README.md).
 - **Rows.** Grids request up to 10,000 rows; ARG returns at most [1,000 per request](https://learn.microsoft.com/azure/governance/resource-graph/concepts/work-with-data). Portal paging is not verified. Empty means no visible matching exceptions, not a healthy estate.
-- **Labels.** Parameter labels match this edition; `validationResult` stays in English.
+- **Labels.** New findings use the edition language. Some existing `validationResult` values remain in English.
 - No delete/update commands, remediation buttons or full healthy inventory.
 
 ## Notice, AI use and attributions

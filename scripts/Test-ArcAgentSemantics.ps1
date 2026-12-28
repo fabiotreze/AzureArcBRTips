@@ -190,25 +190,6 @@ foreach ($name in 'ext-detail','ext-issues') {
   Invoke-Fixture -Name "$name-functional-diagnostics" -Query $query -ExpectedCount $cases.Count
 }
 
-$cases = @(
-  @{ ver = ''; expected = 'Unknown (installed version missing or invalid)' },
-  @{ ver = 'invalid'; expected = 'Unknown (installed version missing or invalid)' },
-  @{ ver = '1.0'; expected = 'Not returned by selected regional catalog' },
-  @{ ver = '2.0'; expected = 'At regional catalog reference' },
-  @{ ver = '3.0'; expected = 'Ahead of regional catalog' }
-)
-$detail = Get-Query -Name 'ext-detail'
-$rank = (Get-Line -Query $detail -Prefix '| extend vr =').Split(', avail = ')[0]
-$query = @(
-  Get-Source -Cases $cases
-  '| project ver = tostring(c.ver), Expected = tostring(c.expected)'
-  $rank
-  '| extend availCount = 1, availMax = long(2000000000000000), tr = long(2000000000000000), listed = 0'
-  Get-Line -Query $detail -Prefix '| extend VersionStatus ='
-  '| project Expected, Actual = VersionStatus, Passed = Expected == VersionStatus'
-) -join "`n"
-Invoke-Fixture -Name 'extension-catalog-uncertainty' -Query $query -ExpectedCount $cases.Count
-
 $cases = @(@{ ver = '4.11' }, @{ ver = '1.5.87' })
 $extension = Get-Query -Name 'extensions'
 $query = @(
@@ -236,32 +217,141 @@ $query = @(
 ) -join "`n"
 Invoke-Fixture -Name 'upgrade-path-blockers' -Query $query -ExpectedCount $cases.Count
 
-$available = Get-Query -Name 'ext-available'
-$extensionsSourcePattern = "resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'"
-if (-not $available.Contains($extensionsSourcePattern)) { throw "Fixture substitution pattern not found in 'ext-available' (extensions source); update the pattern to match the current query text." }
-$available = $available.Replace($extensionsSourcePattern, @"
-resources | take 1
-| project id = 'fixture/machine/extensions/test', location = 'test', properties = dynamic({"publisher":"test","type":"test","typeHandlerVersion":"1.2.3"})
-"@)
-$machinesJoinSourcePattern = "    resources`n    | where type =~ 'microsoft.hybridcompute/machines'"
-if (-not $available.Contains($machinesJoinSourcePattern)) { throw "Fixture substitution pattern not found in 'ext-available' (machines join source); update the pattern to match the current query text." }
-$available = $available.Replace($machinesJoinSourcePattern, @"
-    resources | take 1
-    | project id = 'fixture/machine', properties = dynamic({"osType":"windows","status":"Connected","agentUpgrade":{"enableAutomaticUpgrade":true}})
-"@)
-foreach ($test in @(
-  @{ Name = 'matching-machine'; OS = 'windows'; State = 'Connected'; Auto = 'Enabled'; Expected = 1 },
-  @{ Name = 'excluded-connection'; OS = 'All'; State = 'Expired'; Auto = 'All'; Expected = 0 },
-  @{ Name = 'excluded-os'; OS = 'linux'; State = 'All'; Auto = 'All'; Expected = 0 },
-  @{ Name = 'excluded-auto-upgrade'; OS = 'All'; State = 'All'; Auto = 'Disabled'; Expected = 0 },
-  @{ Name = 'all-machines'; OS = 'All'; State = 'All'; Auto = 'All'; Expected = 1 }
-)) {
-  $query = $available.Replace('{ExtPublisher}', 'test').Replace('{ExtType}', 'test').Replace('{ExtLocation}', 'test').
-    Replace('{ExtAvailable}', '1.2.3').Replace('{ExtAvailableJson}', '1.2.3').
-    Replace('{OsFilter}', "'$($test.OS)'").Replace('{StatusFilter}', "'$($test.State)'").Replace('{AutoUpgradeFilter}', "'$($test.Auto)'")
-  $query += "`n| summarize Total = sumif(Machines, Version startswith 'TOTAL ('), VersionCount = sumif(Machines, not(Version startswith 'TOTAL (')) | project Passed = Total == $($test.Expected) and VersionCount == $($test.Expected)"
-  Invoke-Fixture -Name "extension-count-$($test.Name)" -Query $query -ExpectedCount 1
+$extensionParameters = ($items | Where-Object name -eq 'parameters-ext').content.parameters
+$pt = ($items | Where-Object name -eq 'global-controls').content.parameters.Where({ $_.name -eq 'Language' })[0].value -eq 'PT'
+$indices = (0..28) -join ','
+# Three newer 9.9 installations, each excluded by a different machine filter.
+$extensionSeed = @"
+resources | take 1 | extend fixtureRows=dynamic([$indices]) | mv-expand n=fixtureRows to typeof(long) limit 29
+| extend v=case(n<24,'1.2',n<26,'1.10','9.9')
+| project id=strcat('fixture/host-',n,'/extensions/test'),location='fixture',properties=parse_json(strcat('{"publisher":"test","type":"test","enableAutomaticUpgrade":true,"typeHandlerVersion":"',v,'"}'))
+"@
+$machineSeed = @"
+resources | take 1 | extend fixtureRows=dynamic([$indices]) | mv-expand n=fixtureRows to typeof(long) limit 29
+| extend host=strcat('host-',n)
+| project id=strcat('fixture/',host),name=host,resourceGroup='fixture',properties=parse_json(strcat('{"osType":"',iff(n==26,'linux','windows'),'","status":"',iff(n==27,'Expired','Connected'),'","agentUpgrade":{"enableAutomaticUpgrade":',iff(n==28,'false','true'),'}}'))
+"@
+function Get-ExtensionFixtureRows($Query, $Tokens, $ExtensionFixture = $extensionSeed) {
+  $query = $Query.Replace("resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'", $ExtensionFixture).
+    Replace("resources`n    | where type =~ 'microsoft.hybridcompute/machines'", $machineSeed)
+  foreach ($key in $Tokens.Keys) { $query = $query.Replace("{$key}", $Tokens[$key]) }
+  if ($query -match '\{[A-Za-z][A-Za-z0-9_]*\}') { throw "Unresolved extension fixture token $($Matches[0])" }
+  $result = Invoke-ArcGraphQuery -Query $query -Subs $Subscription
+  if ($result.Truncated) { throw 'Extension fixture returned incomplete rows.' }
+  $result.Rows
 }
+$at = if ($pt) { 'No alvo ou acima' } else { 'At or above target' }
+$below = if ($pt) { 'Abaixo do alvo' } else { 'Below target' }
+$unknown = if ($pt) { 'Versão desconhecida' } else { 'Unknown version' }
+$unlisted = if ($pt) { 'Não retornada pelo catálogo regional selecionado' } else { 'Not returned by selected regional catalog' }
+$atCatalog = if ($pt) { 'Na referência do catálogo regional' } else { 'At regional catalog reference' }
+$noCatalog = if ($pt) { 'Sem catálogo' } else { 'No catalog' }
+$yesCatalog = if ($pt) { 'Sim' } else { 'Yes' }
+$noMembership = if ($pt) { 'Não' } else { 'No' }
+$distance = if ($pt) { 'VersõesPublicadasAtéAlvo' } else { 'PublishedVersionsToTarget' }
+$fallbackTarget = if ($pt) { '→ 1.10 (maior instalada; catálogo não retornou versões)' } else { '→ 1.10 (highest installed; catalog returned no versions)' }
+$totalLabel = if ($pt) { 'de 26 servidores · ' } else { 'of 26 servers · ' }
+$selectedLabel = if ($pt) { 'Alvo: ' } else { 'Target: ' }
+$fallbackLabel = if ($pt) { 'Referência: 1.10 (maior instalada)' } else { 'Reference: 1.10 (highest installed)' }
+$catalogLabel = if ($pt) { 'Referência: 1.10 (catálogo regional)' } else { 'Reference: 1.10 (regional catalog)' }
+$meetsTarget = if ($pt) { 'Atende ao alvo' } else { 'Meets target' }
+$highestInstalled = if ($pt) { 'Na maior versão instalada no escopo; catálogo indisponível' } else { 'At highest installed version in scope; catalog unavailable' }
+$autoUpgrade = if ($pt) { 'Atualização automática ativada; rollout não garantido' } else { 'Auto-upgrade enabled; rollout not guaranteed' }
+$catalogOutlook = if ($pt) { 'Na referência do catálogo; suporte não avaliado' } else { 'At catalog reference; support not assessed' }
+$extensionScope = @{
+  ExtPublisher = 'test'; ExtType = 'test'; ExtLocation = 'fixture'
+  OsFilter = "'windows'"; StatusFilter = "'Connected'"; AutoUpgradeFilter = "'Enabled'"
+}
+foreach ($test in @(
+  @{ Name = 'latest-empty'; Catalog = ''; Selected = 'latest'; Target = $fallbackTarget; SummaryTarget = $fallbackLabel; Below = 24; At = 2; StatusA = $below; StatusB = $at; OutlookA = $autoUpgrade; OutlookB = $highestInstalled },
+  @{ Name = 'selected-b-empty'; Catalog = ''; Selected = '1.10'; Target = '→ 1.10'; SummaryTarget = "${selectedLabel}1.10"; Below = 24; At = 2; StatusA = $below; StatusB = $at; OutlookA = $autoUpgrade; OutlookB = $meetsTarget },
+  @{ Name = 'selected-a-empty'; Catalog = ''; Selected = '1.2'; Target = '→ 1.2'; SummaryTarget = "${selectedLabel}1.2"; Below = 0; At = 26; StatusA = $at; StatusB = $at; OutlookA = $meetsTarget; OutlookB = $meetsTarget },
+  @{ Name = 'latest-populated'; Catalog = '1.3,1.10,1.10'; Selected = 'latest'; Target = '→ 1.10 (latest)'; SummaryTarget = $catalogLabel; Below = 24; At = 2; StatusA = $unlisted; StatusB = $atCatalog; OutlookA = $autoUpgrade; OutlookB = $catalogOutlook; DistA = 2; DistB = 0; MemberA = $noMembership; MemberB = $yesCatalog },
+  @{ Name = 'selected-not-published'; Catalog = '1.2'; Selected = '1.10'; Target = '→ 1.10'; SummaryTarget = "${selectedLabel}1.10"; Below = 24; At = 2; StatusA = $below; StatusB = $at; OutlookA = $autoUpgrade; OutlookB = $meetsTarget; DistA = 0; DistB = 0; MemberA = $yesCatalog; MemberB = $noMembership }
+)) {
+  $tokens = $extensionScope + @{ ExtAvailableJson = $test.Catalog; ExtTargetVersion = $test.Selected }
+  foreach ($name in 'ExtLatestPublished', 'ExtLatestInstalled') {
+    if ($name -eq 'ExtLatestInstalled' -and $tokens.ExtLatestPublished -ne '-') {
+      $tokens[$name] = '-'
+      continue
+    }
+    $parameterQuery = ($extensionParameters | Where-Object name -eq $name).query
+    $reference = @(Get-ExtensionFixtureRows -Query $parameterQuery -Tokens $tokens)
+    if ($reference.Count -ne 1) { throw "$($test.Name)/$name did not return one reference." }
+    $tokens[$name] = $reference[0].value
+  }
+  $tiles = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-target-summary') -Tokens $tokens)
+  if ($tiles.Count -ne 3 -or ($tiles.Metric -join '|') -cne "$below|$at|$unknown" -or
+      ($tiles.Value -join ',') -cne "$($test.Below),$($test.At),0" -or
+      $tiles[0].Subtitle -cne "$totalLabel$($test.SummaryTarget)" -or
+      @($tiles | Select-Object -Skip 1 | Where-Object Subtitle).Count) {
+    throw "$($test.Name) returned the wrong target tiles: $($tiles | ConvertTo-Json -Compress)"
+  }
+  $detail = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $tokens)
+  if ($detail.Count -ne 26 -or @($detail.Server | Sort-Object -Unique).Count -ne 26 -or
+      @($detail | Where-Object InstalledVersion -eq '1.2').Count -ne 24) {
+    throw "$($test.Name) expected exactly 26 filtered servers."
+  }
+  foreach ($row in $detail) {
+    $suffix = if ($row.InstalledVersion -eq '1.2') { 'A' } elseif ($row.InstalledVersion -eq '1.10') { 'B' }
+    else { throw "$($test.Name) included an unexpected version: $($row.InstalledVersion)" }
+    $member = if ($test.Catalog) { $test["Member$suffix"] } else { $noCatalog }
+    $distanceOk = if ($test.Catalog) { $row.$distance -ceq $test["Dist$suffix"] } else { $null -eq $row.$distance }
+    if ($row.Target -cne $test.Target -or $row.VersionStatus -cne $test["Status$suffix"] -or $row.UpgradeOutlook -cne $test["Outlook$suffix"] -or
+        $row.InCatalog -cne $member -or -not $distanceOk) {
+      throw "$($test.Name) returned the wrong comparison: $($row | ConvertTo-Json -Compress)"
+    }
+  }
+  $versions = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-available') -Tokens $tokens)
+  $expectedVersions = if ($test.Name -eq 'latest-populated') { '1.10,1.3,1.2' } else { '1.10,1.2' }
+  if (($versions.Version -join ',') -cne $expectedVersions -or
+      ($versions[0].PSObject.Properties.Name -join ',') -cne 'Version,PublishedByAzure') {
+    throw "$($test.Name) returned the wrong version choices."
+  }
+  Write-Host "PASS extension-target-$($test.Name) (26 servers, 3 tiles)"
+  $script:caseCount++
+  if ($test.Name -eq 'latest-empty') {
+    $manualOutlook = if ($pt) { 'Upgrade manual ou ativar a atualização automática' } else { 'Manual upgrade or enable auto-upgrade' }
+    $manualFixture = $extensionSeed.Replace('"enableAutomaticUpgrade":true', '"enableAutomaticUpgrade":false')
+    $manual = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $tokens -ExtensionFixture $manualFixture)
+    if ($manual.Count -ne 26 -or
+        @($manual | Where-Object { $_.VersionStatus -ceq $below -and $_.UpgradeOutlook -ceq $manualOutlook }).Count -ne 24 -or
+        @($manual | Where-Object { $_.VersionStatus -ceq $at -and $_.UpgradeOutlook -ceq $highestInstalled }).Count -ne 2) {
+      throw 'An empty catalog must keep manual upgrade guidance for servers below the highest installed version.'
+    }
+    Write-Host 'PASS extension-target-latest-empty-manual (24 below reference, 2 at reference)'
+    $script:caseCount++
+  }
+}
+
+$invalidFixture = $extensionSeed.Replace("case(n<24,'1.2',n<26,'1.10','9.9')", "iff(n<24,'','invalid')")
+$invalidTokens = $extensionScope + @{ ExtAvailableJson = ''; ExtTargetVersion = 'latest'; ExtLatestPublished = '-' }
+$installedQuery = ($extensionParameters | Where-Object name -eq 'ExtLatestInstalled').query
+$installed = @(Get-ExtensionFixtureRows -Query $installedQuery -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
+if ($installed.Count -ne 1 -or $installed[0].value -cne '-') {
+  throw 'Expected no reference from the installed-version parameter when all versions are missing or invalid.'
+}
+$invalidTokens.ExtLatestInstalled = $installed[0].value
+$invalid = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
+$invalidStatus = if ($pt) { 'Desconhecida (versão instalada ausente ou inválida)' } else { 'Unknown (installed version missing or invalid)' }
+$invalidOutlook = if ($pt) { 'Versão instalada desconhecida; investigar' } else { 'Unknown installed version; investigate' }
+# ARG's arg_max can blank the source version text when every rank is null.
+$wrongOutlookCount = @($invalid | Where-Object { $_.VersionStatus -cne $invalidStatus -or $_.UpgradeOutlook -cne $invalidOutlook }).Count
+if ($invalid.Count -ne 26 -or @($invalid.Server | Sort-Object -Unique).Count -ne 26 -or $wrongOutlookCount) {
+  throw "Expected 26 distinct rows with unknown installed versions. Got $($invalid.Count) rows and $wrongOutlookCount with wrong classification."
+}
+Write-Host 'PASS extension-target-latest-no-valid-version (24 missing, 2 invalid)'
+$script:caseCount++
+
+$emptyTokens = $tokens.Clone()
+$emptyTokens.OsFilter = "'unsupported-fixture-os'"
+$emptyTiles = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-target-summary') -Tokens $emptyTokens)
+$emptySubtitle = if ($pt) { 'de 0 servidores · Alvo: 1.10' } else { 'of 0 servers · Target: 1.10' }
+if ($emptyTiles.Count -ne 3 -or ($emptyTiles.Value -join ',') -cne '0,0,0' -or $emptyTiles[0].Subtitle -cne $emptySubtitle) {
+  throw 'An empty extension scope must keep the selected target and report zero servers.'
+}
+Write-Host 'PASS extension-target-empty-scope (zero servers, 3 tiles)'
+$script:caseCount++
 
 $linkedTags = @{ ConnectorType = 'ConfigurationManager'; OnPremisesConnectorResourceId = 'fixture/connector' }
 $fixtures = @(

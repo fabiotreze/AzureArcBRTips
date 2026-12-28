@@ -1,10 +1,12 @@
-# Referências e exemplos — Azure Arc SQL Resource Reconciliation (1.3.6)
+# Referências e exemplos — Azure Arc SQL Resource Reconciliation
 
 Material de referência, sem consultas. Inclui contexto operacional que o workbook não avalia. Notas verificadas em 2026-12-24, salvo indicação.
 
 | Regra | Fonte Microsoft Learn | Nota de leitura ou trecho |
 |---|---|---|
 | Saúde da extensão não é um único estado ARM | [Solucionar problemas de extensão](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension) | O workbook verifica provisionamento, mensagem e envio; o exemplo Learn também verifica o host. Verificado em 2026-12-25. |
+| Envio de uso PAYG é separado da saúde da extensão | [Requisitos de rede do PAYG](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements) · [API de instâncias SQL](https://learn.microsoft.com/rest/api/arcdata/sql-server-instances/get) | Investigue após mais de 24 horas sem envio de uso. O workbook usa o `lastUsageUploadTime` mais recente por host Arc, não a data da mensagem da extensão. Isso não comprova cobrança. Verificado em 2026-12-28. |
+| Causas de falha de envio são indícios | [Diagnóstico de endpoints de telemetria](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-telemetry-endpoint) | TLS/SSL, proxy e identidade do agente exigem evidência na mensagem da extensão. O código `0` sem pista mais específica indica provável bloqueio de firewall. HTTP 400 ou 401 isolado não identifica a causa. Verificado em 2026-12-28. |
 | O Resource Graph pode unir (join) tipos de recurso relacionados para montar relacionamentos | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/concepts/query-language) | "Resource Graph tables can be used with the join operator to get properties from related resource types." |
 | O Resource Graph troca consistência forte por escala e throughput (resultados podem atrasar) | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/choose-query-strategy) | "ARG trades strong consistency for scale and throughput." |
 | As APIs do Resource Graph têm menor latência e cotas de limitação maiores que as do ARM | [Learn](https://learn.microsoft.com/azure/governance/resource-graph/concepts/get-list-query-service-differences) | "This lets you query and retrieve resource details efficiently, with lower latency and substantially higher throttling quotas compared to traditional Azure Resource Manager APIs." |
@@ -16,3 +18,17 @@ Material de referência, sem consultas. Inclui contexto operacional que o workbo
 | Desinstalar o agente não remove as extensões automaticamente, o que é a lacuna que este workbook reconcilia | [Learn](https://learn.microsoft.com/azure/azure-arc/servers/uninstall-agent) | "Uninstalling the Azure Connected Machine agent doesn't automatically remove extensions, and these extensions aren't recognized if you reconnect the server to Azure Arc." |
 | O botão Deploy to Azure implanta um template ARM remoto deste repositório | [Learn](https://learn.microsoft.com/azure/azure-resource-manager/templates/deploy-to-azure-button) | "This article describes how to use the Deploy to Azure button to deploy remote ARM JSON templates from a GitHub repository or an Azure storage account." |
 | newGuid() devolve um valor diferente a cada vez, por isso reaproveitar o GUID do workbook implantado é necessário para atualizá-lo | [Learn](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-functions-string#newguid) | "The function isn't allowed in other parts of the template because it returns a different value each time it's called." |
+| AG com réplica em instância de FCI | [Pré-requisitos](https://learn.microsoft.com/sql/sql-server/azure-arc/prerequisites#unsupported-configurations) | “An Always On availability group where one or more replicas is on a failover cluster instance.” Configuração não suportada pelo SQL Server habilitado pelo Azure Arc. Verificado em 2026-12-28. |
+| HA/DR e serviços associados | [Licenciamento](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing) | Passivo exige que não haja serviços associados no mesmo OSE. O status passivo não se estende aos serviços. Verificado em 2026-12-28. |
+| Histórico de LicenseType | [Alterações de recursos](https://learn.microsoft.com/azure/governance/resource-graph/changes/resource-graph-changes) | O ARG mantém 14 dias de histórico e pode omitir alterações. O status passivo é detectado a cada hora. Verificado em 2026-12-28. |
+
+## Validação anterior
+
+Em 2026-11-06, as 15 consultas rodaram sem erro em PT e EN no laboratório (normal e burst); só Conectividade foi verificada no portal. A 1.3.0 passou nas verificações offline em 2026-12-20.
+
+Em 2026-12-21, o usuário implantou as duas edições (1.3.3) e verificou em laboratório a navegação de Relacionamentos para Conectividade (escopo All, não exaustiva).
+
+- **Observado:** host desconectado ou expirado; host declarado de FCI sem projeção de nó; AG WSFC básico; instância cuja máquina Arc foi excluída.
+- **Executado, sem caso positivo:** extensão SQL para Linux; instância fora de Connected (exemplo documentado `Registered`); extensão removida com a instância remanescente.
+- **Não testado:** várias instâncias por máquina; AGs distribuídos, contained e clusterless; proxy, Private Link, gateway do Arc.
+- **Fora do escopo:** Azure VMs com a extensão IaaS do SQL; log shipping; replicação.

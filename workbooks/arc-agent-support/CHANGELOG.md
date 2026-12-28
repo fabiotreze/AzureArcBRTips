@@ -1,5 +1,12 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.11 — 2026-12-28
+
+- Reads both regional catalog response shapes, honors the selected target, uses the highest in-scope installed version when latest has no catalog, and counts the same servers as the detail grid. Published version distances stay blank without a catalog. The target appears once in the summary above the full-width server grid.
+- **Português:** Lê os dois formatos do catálogo regional, respeita o alvo selecionado, usa a maior versão instalada no escopo quando latest não tem catálogo e conta os mesmos servidores da grade. As distâncias em versões publicadas ficam vazias sem catálogo. O alvo aparece uma vez no resumo acima da grade de servidores em largura total.
+- The upgrade outlook evaluates the selected target first. The summary resolves the target once and shows it even when no servers match.
+- **Português:** A perspectiva de atualização usa primeiro o alvo selecionado. O resumo resolve o alvo uma vez e o mostra mesmo sem servidores no escopo.
+
 ## 5.4.10 — 2026-12-27
 
 - Shortened `ext-detail` in both editions by using the edition's labels and reusing the target version input. Catalog and diagnostic rules are unchanged. The 12,000-character target was met offline with sample inputs; portal refresh and larger catalogs were not verified.

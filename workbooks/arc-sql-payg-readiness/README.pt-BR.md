@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. [Aviso legal](../../DISCLAIMER.md#aviso-legal) · [Política de segurança](../../SECURITY.md#política-de-segurança)
 
-**Versão atual: 2.11.3** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
+**Versão atual: 2.11.5** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura (Azure Resource Graph). Implantar ou salvar cria ou atualiza um recurso de workbook; servidores e licenciamento não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-sql-payg-readiness-workbook-pt-br.json`](../arc-sql-payg-readiness-workbook-pt-br.json)
 
@@ -31,7 +31,7 @@ O quanto as **instâncias do SQL Server habilitadas pelo Azure Arc** estão pron
 | Aba | Uso |
 |---|---|
 | Como usar | Caminho de 8 passos e botões |
-| Resumo | Hosts SQL x máquinas Arc, conexão, extensão, distribuição de licenças, versões, suporte |
+| Resumo | Hosts SQL x máquinas Arc, conexão, extensão, licenças, versões e suporte. Mostra as contagens informativas de hosts com versão da extensão não reportada ou data de lançamento não confirmada. |
 | Revisão PAYG | Fatos por host, seleção do script, risco da conversão, próxima ação; pendências de reconciliação |
 | Inventário | Evidências por host, busca, exportação |
 | Arquitetura e núcleos | VM x físico, núcleos, pCore, virtualização ilimitada |
@@ -60,7 +60,10 @@ az deployment group create --resource-group <resource-group> --template-file tem
 
 - **Sem prioridade nem pontuação próprias.** As linhas são ordenadas por *CoreEstimateNotBilling* (maior primeiro) e depois por *MachineName*.
 - **Ícones** (o texto sempre aparece ao lado): *success* = estado esperado (`Connected`, `Succeeded`, sem sinal de risco, requisito documentado atendido); *warning* = diferente do esperado ou requisito documentado não atendido; *critical* = falha informada pela própria fonte (`Failed`); *info* = fato registrado; *unknown* = sem dado ou não visível.
-- **ReviewReasons** lista os fatos encontrados no host: sem máquina Arc, conexão Arc não confirmada, extensão SQL ausente ou diferente de Succeeded, conversão com risco, HA/DR, edição gratuita/teste, LicenseType não definido, descoberta SQL diferente de true, SQL 2014/2016 sem ESU, VM em outro provedor, Server+CAL. As *Pendências de reconciliação* listam os hosts com motivo de revisão e os hosts que o script não selecionaria e que não estão em PAYG.
+- **ReviewReasons** registra sinais como problemas de conexão, extensão ou licença. As *Pendências de reconciliação* também incluem hosts fora de PAYG que o script não selecionaria.
+- **Grade de ativos conectados:** exclui Server+CAL e exige extensão `Succeeded`. Revisão PAYG, Pendências e Inventário sinalizam [Server+CAL](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#server-cal) em hosts `Paid` ou `PAYG`.
+- **Envio no Inventário:** `LastUsageUpload` é o último envio de uso observado por host (UTC), em qualquer licença. `UsageUploadResult` e `UsageUploadDay` vêm da [mensagem da extensão](https://learn.microsoft.com/sql/sql-server/azure-arc/troubleshoot-extension#query-unhealthy-extensions-using-azure-resource-graph). O [alerta PAYG de 24 h](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#pay-as-you-go-networking-requirements) continua em Suporte da plataforma.
+- **Instâncias:** as contagens separam Database Engine de [serviços associados](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing#manage-sql-server-associated-services). O Inventário sinaliza divergências nas projeções FCI e mantém a estimativa anterior.
 - **Estimativa de núcleos** (não é cobrança):
 
 | Host | Estimativa |
@@ -103,14 +106,14 @@ Confira "No failed queries or parameter failures." e saída `0`. Mantenha `./wor
 
 | Item | Onde é usado | Fonte | Estado |
 |---|---|---|---|
-| Extensão do Azure para SQL Server no Linux | Inventário e Validações incluem evidências da extensão Linux | [Notas de versão](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (verificado em 2026-12-25) |
+| Extensão do Azure para SQL Server no Linux | Inventário e Validações incluem evidências da extensão Linux | [Notas de versão](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (verificado em 2026-12-28) |
 
 ## Validação realizada
 
-- 2.6.3 publicada (2026-12-21): as duas edições foram implantadas pelo usuário com os próprios botões públicos **Deploy to Azure**; uma captura de tela confirmou que os recursos de workbook estavam presentes. A navegação foi verificada por amostragem, separadamente, em laboratório (Como usar → Inventário, escopo mantido em All, linhas de hosts SQL do Arc retornadas); não exaustiva.
-- Histórico, antes da publicação — candidato local: comparação offline da incorporação no template, dos filtros, da navegação, das consultas e dos ícones com a base. Verificações anteriores cobriram simulação e mocks e mostraram que o filtro das *Pendências de reconciliação* selecionava as mesmas linhas da 2.5.3 na emulação offline.
+- Na 2.6.3 (2026-12-21), o usuário implantou as duas edições com **Deploy to Azure**. A amostra em laboratório abriu o Inventário a partir de Como usar, com escopo All, e retornou hosts SQL do Arc.
+- Verificações offline anteriores cobriram templates, filtros, navegação, consultas e ícones. Em simulação, *Pendências de reconciliação* retornou as mesmas linhas da 2.5.3.
 - O [validador](../../scripts/Test-ArcWorkbookQueries.ps1) compartilhado executa as consultas somente leitura; resultados **INCOMPLETE** reprovam. Um laboratório pequeno não comprova o comportamento em escala.
-- Esta revisão foi verificada offline nos dois idiomas, sem revalidar consultas, implantação ou portal.
+- As duas edições passaram na validação offline. Falta conferir o envio em laboratório, executar as consultas ao vivo e testar a implantação no portal.
 
 ## Documentação oficial
 
