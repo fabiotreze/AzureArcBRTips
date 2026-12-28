@@ -51,6 +51,8 @@ if ($Worker) {
       [pscustomobject]@{ value = $Query.Substring(8) }
     } elseif ($Query -eq 'extensions') {
       [pscustomobject]@{ Publisher = 'MockPublisher'; ExtensionType = 'MockType'; Location = 'MockLocation'; CatalogSubscription = '00000000-0000-0000-0000-000000000001' }
+    } elseif ($Query -eq 'extension-versions') {
+      [pscustomobject]@{ Version = '1.69' }
     } elseif ($Query -eq 'choices') {
       [pscustomobject]@{ value = 'first'; selected = $false }
       [pscustomobject]@{ value = 'chosen'; selected = $true }
@@ -133,7 +135,16 @@ if ($Worker) {
     if ($Case -eq 'version-filter-semantic') {
       return [pscustomobject]@{ StatusCode = 200; Content = '{"value":[{"agentVersion":"1.10"},{"agentVersion":"1.5"}]}' }
     }
-    if ($Case -eq 'arm-array-paged-aggregate') {
+    if ($Case -match '^arm-catalog-(envelope|root)-(pt|en)$' -or $Case -eq 'arm-catalog-empty') {
+      $array = '[{"properties":{"version":"1.2"}},{"properties":{"version":"1.10"}}]'
+      $body = switch -Wildcard ($Case) {
+        'arm-catalog-envelope-*' { '{"value":' + $array + '}' }
+        'arm-catalog-root-*' { $array }
+        'arm-catalog-empty' { '[]' }
+      }
+      return [pscustomobject]@{ StatusCode = 200; Content = $body }
+    }
+    if ($Case -in 'arm-array-paged-aggregate', 'arm-catalog-paged') {
       $body = @{ value = @(@{ properties = @{ version = $(if ($Path -like '/catalog*') { '1.68' } else { '1.69' }) } }) }
       if ($Path -like '/catalog*') { $body.nextLink = 'https://management.azure.com/next' }
       return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 10) }
@@ -276,6 +287,32 @@ if ($Worker) {
       $query.transformers[0].settings.columns[0].path = '$[*].properties.version'
       $parameters = @(New-Parameter -Name 'Catalog' -Query ($query | ConvertTo-Json -Depth 20 -Compress) -Value '' -QueryType 12)
       $items = @(New-Query -Query 'observe:{Catalog}')
+    }
+    { $_ -match '^arm-catalog-(envelope|root)-(pt|en)$' } {
+      $suffix = if ($Case.EndsWith('-pt')) { '-pt-br' } else { '' }
+      $sourcePath = Join-Path $PSScriptRoot "..\workbooks\arc-agent-support-workbook$suffix.json"
+      $source = Get-Content -LiteralPath $sourcePath -Raw | ConvertFrom-Json -Depth 100
+      $extensions = ($source.items | Where-Object name -eq 'tab-group-Extensions').content.items
+      $catalog = ($extensions | Where-Object name -eq 'parameters-ext').content.parameters |
+        Where-Object name -eq 'ExtAvailableJson'
+      if (-not $catalog) { throw 'The shipped extension catalog parameter was not found.' }
+      $parameters = @(
+        New-Parameter -Name 'ExtSubscription' -Value 'fixture'
+        New-Parameter -Name 'ExtLocation' -Value 'test-region'
+        New-Parameter -Name 'ExtPublisher' -Value 'Fixture.Publisher'
+        New-Parameter -Name 'ExtType' -Value 'FixtureExtension'
+        New-Parameter -Name 'ExtApiVersion' -Value '2026-09-01'
+        $catalog
+      )
+      $items = @(New-Query -Query 'observe:[{ExtAvailableJson}]')
+    }
+    { $_ -in 'arm-catalog-empty','arm-catalog-paged' } {
+      $query = New-ArmQuery -Path '/catalog' | ConvertFrom-Json -Depth 20
+      $query.method = 'GETARRAY'
+      $query.transformers[0].settings.tablePath = '$'
+      $query.transformers[0].settings.columns[0].path = '$..properties.version'
+      $parameters = @(New-Parameter -Name 'Catalog' -Query ($query | ConvertTo-Json -Depth 20 -Compress) -Value '' -QueryType 12)
+      $items = @(New-Query -Query 'observe:[{Catalog}]')
     }
     'arm-nested-column' {
       # $.value[*].properties.publisher must read "publisher", not hardcode "version" like a sibling column path.
@@ -421,7 +458,7 @@ if ($Worker) {
       }
       $items = @($selection)
     }
-    { $_ -in 'selection-lazy-default', 'selection-drill-success', 'selection-drill-failure', 'selection-drill-unresolved' } {
+    { $_ -in 'selection-lazy-default', 'selection-drill-success', 'selection-drill-failure', 'selection-drill-unresolved', 'selection-drill-targets' } {
       $selection = New-Query -Query 'extensions' -Name 'extensions'
       $selection.content.exportedParameters = @(
         @{ fieldName = 'Location'; parameterName = 'ExtLocation' },
@@ -443,6 +480,23 @@ if ($Worker) {
           $selection
         ) }
       })
+      if ($Case -eq 'selection-drill-targets') {
+        $visible = @{ parameterName = 'ExtType'; comparison = 'isNotEqualTo' }
+        $tabItems = $items[0].content.items
+        $tabItems[0] | Add-Member -NotePropertyName conditionalVisibility -NotePropertyValue $visible
+        $tabItems[0].content.parameters += @(
+          (New-Parameter -Name 'ExtLatestPublished' -Query 'derive:{ExtAvailableJson}'),
+          (New-Parameter -Name 'ExtLatestInstalled' -Query 'derive:{ExtLatestPublished}')
+        )
+        $items[0].content.items += @(foreach ($name in 'ext-available', 'ext-target-summary', 'ext-detail') {
+          $query = if ($name -eq 'ext-available') { 'extension-versions' }
+          else { 'observe:{ExtAvailableJson}/{ExtLatestPublished}/{ExtLatestInstalled}/{ExtTargetVersion}' }
+          $item = New-Query -Name $name -Query $query
+          $item | Add-Member -NotePropertyName conditionalVisibility -NotePropertyValue $visible
+          $item
+        })
+        $arguments.AllExtensionTargets = $true
+      }
       if ($Case -like 'selection-drill-*') { $arguments.ExtensionDrill = 1 }
     }
     { $_ -like 'workbook-*' } {
@@ -523,6 +577,12 @@ $cases = @(
   @{ Name = 'arm-paging-cycle'; Exit = 1; Status = 'FAILED' },
   @{ Name = 'arm-array-single-page'; Exit = 0; Observed = '1.69' },
   @{ Name = 'arm-array-aggregate'; Exit = 0; Observed = '1.69' },
+  @{ Name = 'arm-catalog-envelope-pt'; Exit = 0; Observed = '[1.2,1.10]' },
+  @{ Name = 'arm-catalog-root-pt'; Exit = 0; Observed = '[1.2,1.10]' },
+  @{ Name = 'arm-catalog-envelope-en'; Exit = 0; Observed = '[1.2,1.10]' },
+  @{ Name = 'arm-catalog-root-en'; Exit = 0; Observed = '[1.2,1.10]' },
+  @{ Name = 'arm-catalog-empty'; Exit = 0; Observed = '[]' },
+  @{ Name = 'arm-catalog-paged'; Exit = 0; Observed = '[1.68,1.69]' },
   @{ Name = 'arm-array-paged-aggregate'; Exit = 0; Observed = '1.68,1.69' },
   @{ Name = 'arm-nested-column'; Exit = 0; Observed = 'contoso' },
   @{ Name = 'arm-nonarray-value'; Exit = 1; Parameter = 'BadArray' },
@@ -566,6 +626,7 @@ $cases = @(
   @{ Name = 'selection-drill-success'; Exit = 0; Skipped = 1; Required = 'ARM_PATH=/subscriptions/00000000-0000-0000-0000-000000000001/selected/MockLocation/MockPublisher/MockType'; RequiredCount = 1; Forbidden = "ARG_CALL=$([Environment]::NewLine)" },
   @{ Name = 'selection-drill-failure'; Exit = 1; Skipped = 1; Parameter = 'ExtAvailableJson'; Scenario = 'drill:MockType' },
   @{ Name = 'selection-drill-unresolved'; Exit = 1; Skipped = 1; Parameter = 'ExtAvailableJson'; Scenario = 'drill:MockType' },
+  @{ Name = 'selection-drill-targets'; Exit = 0; Required = 'OBSERVED=1.69/1.69/1.69/1.69'; RequiredCount = 2 },
   @{ Name = 'workbook-agent-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-agent-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-agent-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
@@ -703,7 +764,8 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         $expanded = $query.Replace('{ExtAvailableJson}', $sampleCatalog).Replace('{ExtPublisher}', 'Microsoft.Azure.Monitor').
           Replace('{ExtType}', 'AzureMonitorWindowsAgent').Replace('{ExtLocation}', 'brazilsouth').
           Replace('{ExtTargetVersion}', '1.30.10.1').Replace('{OsFilter}', "'windows','linux'").
-          Replace('{StatusFilter}', "'Connected','Disconnected'").Replace('{AutoUpgradeFilter}', "'Enabled','Disabled'")
+          Replace('{StatusFilter}', "'Connected','Disconnected'").Replace('{AutoUpgradeFilter}', "'Enabled','Disabled'").
+          Replace('{ExtLatestPublished}', '1.30.10.1').Replace('{ExtLatestInstalled}', '-')
         if ($expanded -match '\{[A-Za-z][A-Za-z0-9_]*\}' -or $expanded.Length -gt 12000) {
           throw "Extension detail exceeded the offline sample budget ($($expanded.Length) characters) or has unresolved input in $language."
         }
@@ -796,12 +858,14 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       throw 'ExtAvailable is redundant with ExtAvailableJson (duplicate Extension Metadata API call feeding the same catalog string); keep only one.'
     }
     $catalogJson = ($parameters | Where-Object name -eq 'ExtAvailableJson').query | ConvertFrom-Json -Depth 50
-    if ($catalogJson.transformers[0].settings.tablePath -ne '$' -or
-        $catalogJson.transformers[0].settings.columns[0].path -ne '$[*].properties.version') {
-      throw 'Extension GETARRAY transformer must read the root array.'
+    $catalogSettings = $catalogJson.transformers[0].settings
+    if ($catalogJson.method -ne 'GETARRAY' -or $catalogSettings.tablePath -ne '$' -or
+        @($catalogSettings.columns).Count -ne 1 -or $catalogSettings.columns[0].path -cne '$..properties.version' -or
+        $catalogJson.path.Contains('{ExtTargetVersion}')) {
+      throw 'Select a version without changing the catalog request. Project both catalog shapes into one cell.'
     }
     $detailQuery = ($items | Where-Object name -eq 'ext-detail').content.query
-    if (-not $detailQuery.Contains("availCount == 0, 'Unknown") -or $detailQuery.Contains('Auto-upgrade will move it')) {
+    if (-not $detailQuery.Contains('Unknown (catalog unavailable; verify manually)') -or $detailQuery.Contains('Auto-upgrade will move it')) {
       throw 'Extension upgrade outlook must preserve catalog uncertainty and avoid upgrade guarantees.'
     }
     if (@($parameters | Where-Object name -match '^Released(Windows|Linux)[234]$').Count) { throw 'Unstable agent list samples returned.' }
@@ -809,7 +873,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       $arm = ($parameters | Where-Object name -eq $name).query | ConvertFrom-Json -Depth 50
       if ($arm.method -ne 'GET' -or $arm.path -notlike '*/agentVersions/latest') { throw "Expected exact latest endpoint: $name" }
     }
-    foreach ($name in 'ext-detail','ext-available') {
+    foreach ($name in 'ext-detail','ext-available','ext-target-summary') {
       $query = ($items | Where-Object name -eq $name).content.query
       if (-not $query.Contains("location =~ '{ExtLocation}'")) { throw "Missing regional filter: $name" }
     }
@@ -826,10 +890,6 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
           -not $item.content.query.Contains("autoUpgradeLabel == 'N/A', 'Unknown enablement'")) {
         throw "Version comparison or automatic-upgrade evidence regression: $($item.name)"
       }
-    }
-    $availableQuery = ($items | Where-Object name -eq 'ext-available').content.query
-    foreach ($filter in 'OsFilter','StatusFilter','AutoUpgradeFilter') {
-      if (-not $availableQuery.Contains("{$filter}")) { throw "Missing extension count filter: $filter" }
     }
     $diagnosticBlocks = foreach ($name in 'ext-detail','ext-issues') {
       $query = ($items | Where-Object name -eq $name).content.query
@@ -862,23 +922,60 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw "Diagnostic color rules must not present unassessed health as success: $name"
       }
     }
-    foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
+    $outlookIcons = @(
+      @{ EN = 'Meets target'; PT = 'Atende ao alvo'; Icon = 'success' }
+      @{ EN = 'At highest installed version in scope; catalog unavailable'; PT = 'Na maior versão instalada no escopo; catálogo indisponível'; Icon = 'success' }
+      @{ EN = 'Ahead of catalog; do not downgrade'; PT = 'Acima do catálogo; não fazer downgrade'; Icon = 'info' }
+      @{ EN = 'At catalog reference; support not assessed'; PT = 'Na referência do catálogo; suporte não avaliado'; Icon = 'info' }
+      @{ EN = 'Auto-upgrade enabled; rollout not guaranteed'; PT = 'Atualização automática ativada; rollout não garantido'; Icon = 'info' }
+      @{ EN = 'Auto-upgrade blocked (not connected)'; PT = 'Atualização automática bloqueada (não conectado)'; Icon = 'warning' }
+      @{ EN = 'Manual upgrade or enable auto-upgrade'; PT = 'Upgrade manual ou ativar a atualização automática'; Icon = 'warning' }
+      @{ EN = 'Unknown (catalog unavailable; verify manually)'; PT = 'Desconhecido (catálogo indisponível; verificar manualmente)'; Icon = 'unknown' }
+      @{ EN = 'Unknown installed version; investigate'; PT = 'Versão instalada desconhecida; investigar'; Icon = 'unknown' }
+    )
+    foreach ($editionItems in @(@{ Lang = 'EN'; Items = $items }, @{ Lang = 'PT'; Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $agent = @{}; foreach ($item in $editionItems.Items) { $agent[$item.name] = $item.content.query }
+      $lang = $editionItems.Lang
+      $detail = ($editionItems.Items | Where-Object name -eq 'ext-detail').content
+      $formatter = @($detail.gridSettings.formatters | Where-Object columnMatch -ceq 'UpgradeOutlook')
+      $outlook = [regex]::Match($detail.query, '(?ms)^\| extend UpgradeOutlook\s*=\s*case\((?<clauses>.*?)\)\s*(?=^\|)')
+      $labels = @([regex]::Matches($outlook.Groups['clauses'].Value, ",\s*'([^']+)'\s*(?=,|$)") |
+        ForEach-Object { $_.Groups[1].Value })
+      $rules = @($formatter.formatOptions.thresholdsGrid | Where-Object operator -ceq '==')
+      if (-not $outlook.Success -or $formatter.Count -ne 1 -or $formatter.formatter -ne 18 -or
+          $formatter.formatOptions.thresholdsOptions -cne 'icons' -or
+          $labels.Count -ne $outlookIcons.Count -or $rules.Count -ne $outlookIcons.Count) {
+        throw "UpgradeOutlook must have one icon rule per query result in $lang."
+      }
+      foreach ($outcome in $outlookIcons) {
+        $label = $outcome[$lang]
+        $rule = @($rules | Where-Object thresholdValue -ceq $label)
+        if ($label -cnotin $labels -or $rule.Count -ne 1 -or
+            $rule[0].representation -cne $outcome.Icon -or $rule[0].text -cne '{0}{1}') {
+          throw "UpgradeOutlook query/formatter mismatch in ${lang}: $label must show $($outcome.Icon) and the exact text."
+        }
+      }
+      Write-Host "PASS ext-detail UpgradeOutlook query and icon labels ($lang, $($rules.Count) outcomes)"
       foreach ($param in $editionItems.Items.content.parameters | Where-Object name -in 'ExtAvailable','ExtAvailableJson') {
         if (($param.query | ConvertFrom-Json).path -cnotlike '/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/*') {
           throw 'The Extension Metadata API must use a subscription from the selected row.'
         }
       }
-      if (-not $agent['ext-available'].Contains('pack_array(key,long(-1))') -or $agent['ext-available'] -match '\|\s*union\b') {
-        throw 'Per-version counts and the TOTAL row must share the filtered input.'
+      $available = $editionItems.Items | Where-Object name -eq 'ext-available'
+      $summary = $editionItems.Items | Where-Object name -eq 'ext-target-summary'
+      if ($available.content.exportFieldName -cne 'Version' -or $available.content.exportDefaultValue -cne 'latest' -or
+          $available.content.query -match 'TOTAL \(|\{ExtTargetVersion\}' -or
+          $available.content.gridSettings.formatters.columnMatch -contains 'Machines' -or $summary.content.visualization -cne 'tiles') {
+        throw 'Extension version selection must keep the catalog independent of its target and show the target summary.'
+      }
+      foreach ($name in 'ext-detail','ext-target-summary','ext-available') {
+        foreach ($filter in 'OsFilter','StatusFilter','AutoUpgradeFilter') {
+          if (-not $agent[$name].Contains("{$filter}")) { throw "Missing extension scope filter in ${name}: $filter" }
+        }
       }
       if (-not $agent['adv-summary'].Contains(') on ScopeKey') -or
           [regex]::Matches($agent['adv-summary'], "'tenant:',tolower\(tenantId\)").Count -ne 2) {
         throw 'Advisor numerator and denominator must share the same scope key.'
-      }
-      if ($agent['ext-detail'] -match '\bdcountif\(' -or
-          -not $agent['ext-detail'].Contains('| distinct ver, vr, selRank, a, ar')) {
-        throw 'Extension version distances must count deduplicated catalog versions exactly.'
       }
     }
   } elseif ($project -eq 'arc-sql-payg-readiness') {

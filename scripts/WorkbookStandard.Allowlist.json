@@ -10,7 +10,13 @@
     {
       "project": "arc-agent-support",
       "item": "ext-detail",
-      "column": "BehindTarget",
+      "column": "PublishedVersionsToTarget",
+      "palette": "orange"
+    },
+    {
+      "project": "arc-agent-support",
+      "item": "ext-detail",
+      "column": "VersõesPublicadasAtéAlvo",
       "palette": "orange"
     },
     {

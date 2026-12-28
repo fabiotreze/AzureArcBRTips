@@ -4145,7 +4145,35 @@
                   "type": 1,
                   "isHiddenWhenLocked": true,
                   "queryType": 12,
-                  "query": "{\"version\":\"ARMEndpoint/1.0\",\"data\":null,\"headers\":[],\"method\":\"GETARRAY\",\"path\":\"/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/{ExtLocation}/publishers/{ExtPublisher}/extensionTypes/{ExtType}/versions\",\"urlParams\":[{\"key\":\"api-version\",\"value\":\"{ExtApiVersion}\"}],\"batchDisabled\":false,\"transformers\":[{\"type\":\"jsonpath\",\"settings\":{\"tablePath\":\"$\",\"columns\":[{\"path\":\"$[*].properties.version\",\"columnid\":\"v\"}]}}]}"
+                  "query": "{\"version\":\"ARMEndpoint/1.0\",\"data\":null,\"headers\":[],\"method\":\"GETARRAY\",\"path\":\"/subscriptions/{ExtSubscription}/providers/Microsoft.HybridCompute/locations/{ExtLocation}/publishers/{ExtPublisher}/extensionTypes/{ExtType}/versions\",\"urlParams\":[{\"key\":\"api-version\",\"value\":\"{ExtApiVersion}\"}],\"batchDisabled\":false,\"transformers\":[{\"type\":\"jsonpath\",\"settings\":{\"tablePath\":\"$\",\"columns\":[{\"path\":\"$..properties.version\",\"columnid\":\"v\"}]}}]}"
+                },
+                {
+                  "id": "p-extlatestpublished",
+                  "version": "KqlParameterItem/1.0",
+                  "name": "ExtLatestPublished",
+                  "label": "Última versão publicada na região",
+                  "type": 1,
+                  "isHiddenWhenLocked": true,
+                  "queryType": 1,
+                  "resourceType": "microsoft.resourcegraph/resources",
+                  "crossComponentResources": [
+                    "{Subscriptions}"
+                  ],
+                  "query": "resources\n| take 1\n| summarize count()\n| extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n| extend avail=iff(array_length(avail)>0,set_union(avail,dynamic([])),dynamic([\"\"]))\n| mv-expand a=avail to typeof(string) limit 2000\n| extend ap=split(a,'.')\n| extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n| summarize arg_max(ar,a)\n| project value=iff(isnull(ar),'-',a)"
+                },
+                {
+                  "id": "p-extlatestinstalled",
+                  "version": "KqlParameterItem/1.0",
+                  "name": "ExtLatestInstalled",
+                  "label": "Maior versão instalada no escopo",
+                  "type": 1,
+                  "isHiddenWhenLocked": true,
+                  "queryType": 1,
+                  "resourceType": "microsoft.resourcegraph/resources",
+                  "crossComponentResources": [
+                    "{Subscriptions}"
+                  ],
+                  "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| where '{ExtLatestPublished}' == '-'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| summarize arg_max(vr,ver)\n| project value=iff(isnull(vr),'-',ver)"
                 }
               ],
               "style": "pills"
@@ -4159,7 +4187,7 @@
           {
             "type": 1,
             "content": {
-              "json": "> **Extensão selecionada:** `{ExtType}` ({ExtPublisher}, região {ExtLocation}) · clique na mesma linha de novo para limpar.\n>\n> 🎯 **Alvo da comparação:** `{ExtTargetVersion}` – `latest` é a última versão publicada. Clique numa linha (▸) em *Publicadas pelo Azure* para comparar com outra versão; clique de novo na mesma linha para voltar a `latest`. A coluna *Target* mostra a versão em uso.\n>\n> ⚠️ Se todas as linhas abaixo passarem a mostrar *Não retornada*/*Desconhecida (nenhuma versão retornada)* logo após selecionar um alvo, a busca do catálogo publicado pelo Azure não foi atualizada nesta renderização -- não é um achado sobre o seu ambiente. Clique na mesma linha de novo para voltar a `latest`, ou recolha e reabra esta seção para forçar uma nova busca do catálogo."
+              "json": "> **Extensão selecionada:** `{ExtType}` ({ExtPublisher}, região {ExtLocation}) · clique na mesma linha de novo para limpar.\n>\n> Em **Publicadas pelo Azure**, clique numa versão (▸) para definir o alvo. Clique de novo para voltar a `latest`. A grade inclui versões só instaladas. O catálogo usa a assinatura da linha selecionada."
             },
             "conditionalVisibilities": [
               {
@@ -4177,9 +4205,8 @@
           {
             "type": 1,
             "content": {
-              "json": "**Publicadas pelo Azure – {ExtType}** · clique numa linha de versão (▸) para usar como alvo. A consulta do catálogo usa a assinatura `{ExtSubscription}` da seleção. **TOTAL** usa os mesmos filtros que a contagem por versão."
+              "json": "> O catálogo regional não retornou versões para {ExtType} em {ExtLocation}; a comparação usa a versão escolhida ou a maior versão instalada."
             },
-            "customWidth": "35",
             "conditionalVisibilities": [
               {
                 "parameterName": "Language",
@@ -4189,37 +4216,23 @@
               {
                 "parameterName": "ExtType",
                 "comparison": "isNotEqualTo"
-              }
-            ],
-            "name": "cap-ext-available-pt"
-          },
-          {
-            "type": 1,
-            "content": {
-              "json": "**Por servidor vs alvo `{ExtTargetVersion}` – {ExtType}** (até 1.000, por nome) · vazia = nenhum servidor para a extensão selecionada\n\nA saúde da extensão SQL Server é avaliada só pela mensagem de status (últimos 3 dias), não pela conectividade da máquina; confira *ConnectionStatus*."
-            },
-            "customWidth": "65",
-            "conditionalVisibilities": [
-              {
-                "parameterName": "Language",
-                "comparison": "isEqualTo",
-                "value": "PT"
               },
               {
-                "parameterName": "ExtType",
-                "comparison": "isNotEqualTo"
+                "parameterName": "ExtLatestPublished",
+                "comparison": "isEqualTo",
+                "value": "-"
               }
             ],
-            "name": "cap-ext-detail-pt"
+            "name": "ext-empty-catalog-pt"
           },
           {
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion))\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id)\n) on machineId\n| extend key = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| mv-expand key = pack_array(key,long(-1)) to typeof(long) limit 2\n| summarize ver = max(ver) by machineId, key\n| summarize Machines = count(), Installed = make_set(ver) by key\n| join kind=fullouter (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | take 1\n    | project avail = extract_all(@'(\\d+(?:\\.\\d+)*)', '{ExtAvailableJson}')\n    | mv-expand a = avail to typeof(string) limit 2000\n    | where isnotempty(a)\n    | extend key = (coalesce(tolong(split(a, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(a, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(a, '.')[2]), 0) * 100000 + coalesce(tolong(split(a, '.')[3]), 0))\n    | summarize pubSet = make_set(a) by key\n    | extend Published = tostring(pubSet[0])\n) on key\n| extend k = iff(isnull(key), key1, key)\n| extend Version = case(k == -1, iff('{Language}'=='PT', 'TOTAL (todas as versões)', 'TOTAL (all versions)'), isnotempty(Published), Published, isnotempty(tostring(Installed[0])), tostring(Installed[0]), 'Unknown'), PublishedByAzure = case(k == -1, '', isnotempty(Published), 'Yes', 'Not returned (installed only; support not assessed)'), Machines = iff(isnull(Machines), 0, Machines)\n| order by k desc\n| project Version, PublishedByAzure, Machines\n| extend isPt = '{Language}' == 'PT'\n| extend PublishedByAzure = iff(isPt, case(PublishedByAzure == 'Yes', 'Sim', PublishedByAzure == 'Not returned (installed only; support not assessed)', 'Não retornada (só instalada; suporte não avaliado)', PublishedByAzure), PublishedByAzure)\n| project-away isPt\n",
-              "size": 0,
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| where isnotnull(vr)\n| summarize Installed=take_any(ver) by vr\n| join kind=fullouter (\n    resourcecontainers\n    | take 1\n    | summarize count()\n    | extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n    | extend avail=iff(array_length(avail)>0,set_union(avail,dynamic([])),dynamic([\"\"]))\n    | mv-expand a=avail to typeof(string) limit 2000\n    | extend ap=split(a,'.')\n    | extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n    | where isnotnull(ar)\n    | summarize Published=take_any(a) by vr=ar\n) on vr\n| extend versionRank=coalesce(vr,vr1)\n| order by versionRank desc\n| project Version=coalesce(Published,Installed),PublishedByAzure=iff(isnotempty(Published),'Sim','Não retornada (só instalada; suporte não avaliado)')\n",
+              "size": 2,
               "showAnalytics": true,
-              "title": "",
+              "title": "Publicadas pelo Azure",
               "exportFieldName": "Version",
               "exportParameterName": "ExtTargetVersion",
               "exportDefaultValue": "latest",
@@ -4244,7 +4257,8 @@
                           "representation": "Blank",
                           "text": "▸ {0}"
                         }
-                      ]
+                      ],
+                      "customColumnWidthSetting": "24ch"
                     }
                   },
                   {
@@ -4266,25 +4280,12 @@
                           "text": "{0}{1}"
                         },
                         {
-                          "operator": "==",
-                          "thresholdValue": "",
-                          "representation": "Blank",
-                          "text": "{0}{1}"
-                        },
-                        {
                           "operator": "Default",
                           "thresholdValue": null,
                           "representation": "warning",
                           "text": "{0}{1}"
                         }
                       ]
-                    }
-                  },
-                  {
-                    "columnMatch": "Machines",
-                    "formatter": 4,
-                    "formatOptions": {
-                      "palette": "blue"
                     }
                   }
                 ],
@@ -4302,397 +4303,456 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion)), AutoUpgrade = case(tobool(properties.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.enableAutomaticUpgrade) == false, 'Disabled', 'N/A'), State = tostring(properties.provisioningState), StatusMessage = tostring(properties.instanceView.status.message)\n| extend Extension = tostring(properties.type), _msg = StatusMessage, _state = State\n| extend _jsonText = extract(@'(?s)(\\{.*\\})', 1, _msg)\n| extend _payload = parse_json(_jsonText)\n| extend _sqlStatus = extract(@'SQL Server Extension Agent:\\s*(\\w+)', 1, _msg), _sqlUpload = extract(@'uploadStatus\\s*:\\s*(\\w+)', 1, _msg), _okCode = extract(@'\"onboardingPackageOperationResultCode\"\\s*:\\s*\"(\\w+)\"', 1, _msg)\n| extend _sqlFail = isnotempty(_sqlStatus) and _msg matches regex @'(?i)\"status\"\\s*:\\s*\"failed\"|timed out|\\bException:'\n| extend _sqlDetail = strcat(iff(_msg matches regex @'(?i)\"status\"\\s*:\\s*\"failed\"', 'plugin status failed; ', ''), coalesce(extract(@'PurviewPlugin:\\s*\\{[^}]*?:\\s*\"([^\"]+)\"', 1, _msg), ''))\n| extend _isSql = Extension in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n| extend _sqlDay = todatetime(strcat(replace_string(extract(@'timestampUTC\\s*:\\s*(\\d{4}\\W\\d{2}\\W\\d{2})', 1, _msg), '/', '-'), 'T00:00:00Z'))\n| extend _sqlStale = isnull(_sqlDay) or not(_sqlDay >= startofday(now() - 3d) and _sqlDay <= startofday(now()))\n| extend _sqlBad = _isSql and (_msg !contains 'SQL Server Extension Agent: Healthy' or _msg !contains 'uploadStatus : OK' or _sqlStale)\n| extend _sqlPlugin = _isSql and not(_sqlBad) and _sqlFail\n| extend _body = trim(@'[\\s\"\\[\\]]+', replace_string(_msg, 'Extension Message: ', ''))\n| extend _plainOk = _body matches regex @'(?i)^(successfully completed|assessment operation\\b[^.]{0,100}completed successfully|extension has been enabled|enable succeeded|extensionoperation:\\w+\\. status:success)' and not(_msg matches regex @'(?i)\\b(failed|failure|exception)\\b')\n| extend _iss = tostring(_payload.InstancesStatus)\n| extend _iBad = trim(@'[\\s;\\[\\]]+', replace_string(replace_string(replace_regex(replace_regex(_iss, @'\\{\"InstanceName\":\"[^\"]+\"[^{}]*?\"Status\":\"Protected\",\"Errors\":\\[\\]\\},?', ''), @'\\{\"InstanceName\":\"([^\"]+)\"[^{}]*?\"Status\":\"([^\"]+)\",\"Errors\":\\[([^\\]]*)\\]\\},?', @'\\1: \\2 - \\3; '), ' - ; ', '; '), '\"', ''))\n| extend _iStatus = extract(@'\"Status\"\\s*:\\s*\"([^\"]+)\"', 1, _iss), _iErr = extract(@'\"Errors\"\\s*:\\s*\\[\\s*(\"[^\\]]*)\\]', 1, _iss)\n| extend _parsed = gettype(_payload) == 'dictionary'\n| extend _functionalWarning = array_length(_payload.SystemErrors) > 0 or tostring(_payload.InstancesStatus) matches regex @'\"Status\"\\s*:\\s*\"(?i:Not Protected)\"|\"Errors\"\\s*:\\s*\\[\\s*[^\\s\\]]'\n| extend _exit = extract(@'(exit code for \\w+: -?\\d+)', 1, _msg)\n| extend _clean = replace_regex(_msg, @'(?i)(extension (failed to \\w+|returned non-zero exit code for \\w+: -?\\d+|error output|error|message)|std ?(error|out)|running scope as unit\\s*:\\s*\\S+|\\[[A-Za-z]+\\])\\s*[.:]?', ' ')\n| extend _reason = extract(@'(?is)\\b((?:no |not |cannot |can not |unable |missing |could not |denied|access is denied|timeout|timed out|failed to )[^.\\r\\n]{3,140})', 1, _clean)\n| extend _fallback = trim(@'[\\s.,;:]+', substring(trim(@'\\s+', _clean), 0, 160))\n| extend IssueCategory = case(_state =~ 'Failed', 'Failure', _state =~ 'Canceled', 'Canceled', array_length(_payload.healthIssues) > 0 or _functionalWarning, 'Health warning', _sqlBad and _state =~ 'Succeeded', 'Health warning', _sqlPlugin and _state =~ 'Succeeded', 'Diagnostic review', _state =~ 'Succeeded' and (_plainOk or _sqlStatus =~ 'Healthy' or _okCode =~ 'Success'), 'Not assessed', isnotempty(_msg) and (not(_parsed) or (isnull(_payload.healthIssues) and isnull(_payload.SystemErrors) and isnull(_payload.InstancesStatus))), 'Diagnostic review', _state =~ 'Succeeded', 'Not assessed', isempty(_state), 'Unknown', 'In progress')\n| extend Issue = case(IssueCategory == 'Failure', strcat(case(isnotempty(_reason), trim(@'[\\s,;:]+', _reason), isnotempty(_fallback), _fallback, 'No detail in status message'), iff(isnotempty(_exit), strcat(' [', _exit, ']'), '')), IssueCategory == 'Health warning', case(array_length(_payload.healthIssues) > 0, strcat('healthIssues: ', substring(strcat_array(_payload.healthIssues, '; '), 0, 400)), array_length(_payload.SystemErrors) > 0, strcat('SystemErrors: ', substring(tostring(_payload.SystemErrors), 0, 400)), _sqlBad, trim(@'[\\s;]+', strcat(iff(_msg !contains 'SQL Server Extension Agent: Healthy', strcat('Extension agent status: ', iff(isnotempty(_sqlStatus), _sqlStatus, 'not reported'), '; '), ''), iff(_msg !contains 'uploadStatus : OK', strcat('uploadStatus: ', iff(isnotempty(_sqlUpload), _sqlUpload, 'not reported'), '; '), ''), iff(_sqlStale, strcat('Last upload: ', iff(isnull(_sqlDay), 'no timestamp', format_datetime(_sqlDay, 'yyyy-MM-dd')), ' (outside the last 3 days); '), ''))), isnotempty(_iBad) and not(_iBad startswith '{'), strcat('Instance issues: ', substring(_iBad, 0, 400)), isnotempty(_iStatus) or isnotempty(_iErr), strcat('InstancesStatus: Status=', _iStatus, iff(isnotempty(_iErr), strcat('; Errors=', substring(_iErr, 0, 300)), '')), strcat('Reported diagnostic: ', substring(tostring(_payload), 0, 300))), IssueCategory == 'Diagnostic review' and _sqlPlugin, strcat('Not part of the Microsoft health definition; plugin reported: ', iff(isnotempty(trim(@'[\\s;]+', _sqlDetail)), trim(@'[\\s;]+', _sqlDetail), 'failure text in the status message')), IssueCategory == 'Diagnostic review', strcat('Unrecognized or unparsed diagnostic; leading text of the message: ', replace_regex(replace_regex(coalesce(extract(@'([A-Za-z][^{}\\[\\]\"]{4,140})', 1, _body), substring(_body, 0, 140)), @'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '*'), @'\\d+', '#')), IssueCategory == 'Not assessed', 'Provisioning succeeded; functional health and support not established', _state)\n| extend Issue = replace_regex(Issue, @'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}|\\b[0-9a-fA-F]{20,}\\b', '*')\n| extend vr = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| extend _t = '{ExtTargetVersion}'\n| extend _tp = split(_t, '.')\n| extend selRank = iff(_t == 'latest' or isempty(_t) or _t startswith 'TOTAL (', long(null), (coalesce(tolong(_tp[0]), 0) * 1000000000000000 + coalesce(tolong(_tp[1]), 0) * 10000000000 + coalesce(tolong(_tp[2]), 0) * 100000 + coalesce(tolong(_tp[3]), 0)))\n| join kind=leftouter (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines/extensions'\n    | where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n    | extend ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion))\n    | summarize by ver\n    | extend vr = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0)), avail = extract_all(@'(\\d+(?:\\.\\d+)*)', '{ExtAvailableJson}')\n    | extend _t = '{ExtTargetVersion}'\n    | extend _tp = split(_t, '.')\n    | extend selRank = iff(_t == 'latest' or isempty(_t) or _t startswith 'TOTAL (', long(null), (coalesce(tolong(_tp[0]), 0) * 1000000000000000 + coalesce(tolong(_tp[1]), 0) * 10000000000 + coalesce(tolong(_tp[2]), 0) * 100000 + coalesce(tolong(_tp[3]), 0)))\n    | mv-expand a = avail to typeof(string) limit 2000\n    | extend ar = iff(isempty(a), long(null), (coalesce(tolong(split(a, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(a, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(a, '.')[2]), 0) * 100000 + coalesce(tolong(split(a, '.')[3]), 0)))\n    | distinct ver, vr, selRank, a, ar\n    | summarize availMax = max(ar), availCount = countif(isnotnull(ar)), newer = countif(ar > vr), newerToSel = countif(ar > vr and ar <= selRank), listed = countif(ar == vr), selListed = countif(ar == selRank), arg_max(ar, a) by ver\n    | project ver, availMax, availCount, newer, newerToSel, listed, selListed, a\n) on ver\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id), Server = name, ResourceGroup = resourceGroup, ConnectionStatus = _st\n) on machineId\n| extend LatestPublished = iff(isnull(availMax) or isempty(a), '-', a)\n| extend useSel = selListed > 0\n| extend tr = iff(useSel, selRank, availMax)\n| extend Target = iff(useSel, strcat('→ ', _t), strcat('→ ', LatestPublished, ' (latest)'))\n| extend BehindTarget = iff(useSel, newerToSel, newer)\n| extend VersionStatus = case(isempty(ver) or isnull(tolong(split(ver, '.')[0])), 'Desconhecida (versão instalada ausente ou inválida)', availCount == 0, 'Desconhecida (nenhuma versão retornada)', vr > availMax, 'Acima do catálogo regional', vr == availMax, 'Na referência do catálogo regional', vr >= tr, 'No alvo ou acima', listed == 0, 'Não retornada pelo catálogo regional selecionado', 'Abaixo do alvo')\n| extend UpgradeOutlook = case(availCount == 0, 'Desconhecido (catálogo indisponível; verificar manualmente)', VersionStatus startswith 'Desconhecida', 'Versão instalada desconhecida; investigar', VersionStatus == 'Acima do catálogo regional', 'Acima do catálogo; não fazer downgrade', VersionStatus == 'Na referência do catálogo regional', 'Na referência do catálogo; suporte não avaliado', VersionStatus == 'No alvo ou acima', 'Atende ao alvo', AutoUpgrade == 'Enabled' and ConnectionStatus == 'Connected', 'Atualização automática ativada; rollout não garantido', AutoUpgrade == 'Enabled', 'Atualização automática bloqueada (não conectado)', 'Upgrade manual ou ativar a atualização automática')\n| order by Server asc, machineId asc\n| take 1000\n| project Server, ResourceGroup, ConnectionStatus, InstalledVersion = ver, Target, BehindTarget, VersionStatus, LatestPublished, BehindLatest = newer, AutoUpgrade, UpgradeOutlook, ProvisioningState = State, IssueCategory, Issue, StatusMessage, ResourceId = machineId\n| extend AutoUpgrade = case(AutoUpgrade == 'Enabled', 'Ativado', AutoUpgrade == 'Disabled', 'Desativado', AutoUpgrade == 'N/A', 'N/D', AutoUpgrade), IssueCategory = case(IssueCategory == 'Failure', 'Falha', IssueCategory == 'Health warning', 'Alerta de saúde', IssueCategory == 'Diagnostic review', 'Revisão de diagnóstico', IssueCategory == 'Not assessed', 'Não avaliado', IssueCategory == 'In progress', 'Em andamento', IssueCategory == 'Canceled', 'Cancelado', IssueCategory == 'Unknown', 'Desconhecido', IssueCategory)",
-              "size": 0,
-              "showAnalytics": true,
-              "title": "",
-              "showExportToExcel": true,
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| order by Server asc,machineId asc\n| take 1000\n// Keep the target visible even when no servers match.\n| union (resourcecontainers | take 1 | summarize count() | project machineId='')\n| extend _t='{ExtTargetVersion}',_p='{ExtLatestPublished}',_i='{ExtLatestInstalled}'\n| extend tp=split(_t,'.')\n| extend selRank=iff(_t matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(tp[0])<9223,((tolong(tp[0])*100000+coalesce(tolong(tp[1]),0))*100000+coalesce(tolong(tp[2]),0))*100000+coalesce(tolong(tp[3]),0),long(null))\n| extend useSel=isnotnull(selRank),hasCatalog=isnotempty(_p) and _p!='-'\n| extend ref=iff(hasCatalog,_p,_i)\n| extend rp=split(ref,'.')\n| extend refRank=iff(ref matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(rp[0])<9223,((tolong(rp[0])*100000+coalesce(tolong(rp[1]),0))*100000+coalesce(tolong(rp[2]),0))*100000+coalesce(tolong(rp[3]),0),long(null))\n| extend tr=coalesce(selRank,refRank)\n| extend Target=case(useSel,strcat('Alvo: ',_t),hasCatalog,strcat('Referência: ',_p,' (catálogo regional)'),isnotnull(refRank),strcat('Referência: ',_i,' (maior instalada)'),'Referência indisponível')\n| summarize Total=countif(isnotempty(machineId)),Below=countif(vr<tr),AtOrAbove=countif(vr>=tr),Target=take_any(Target)\n| extend Unknown=Total-Below-AtOrAbove\n| extend TileIndex=dynamic([1,2,3])\n| mv-expand TileIndex to typeof(long) limit 3\n| order by TileIndex asc\n| project Metric=case(TileIndex==1,'Abaixo do alvo',TileIndex==2,'No alvo ou acima','Versão desconhecida'),Value=case(TileIndex==1,Below,TileIndex==2,AtOrAbove,Unknown),Subtitle=iff(TileIndex==1,strcat('de ',Total,' servidores · ',Target),'')\n",
+              "size": 3,
               "queryType": 1,
               "resourceType": "microsoft.resourcegraph/resources",
               "crossComponentResources": [
                 "{Subscriptions}"
               ],
-              "visualization": "table",
-              "gridSettings": {
-                "formatters": [
-                  {
-                    "columnMatch": "VersionStatus",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "At regional catalog reference",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Na referência do catálogo regional",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "At or above target",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "No alvo ou acima",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Below target",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Abaixo do alvo",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Not returned by selected regional catalog",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Não retornada pelo catálogo regional selecionado",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Ahead of regional catalog",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Acima do catálogo regional",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "AutoUpgrade",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Enabled",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Ativado",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Disabled",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Desativado",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "ConnectionStatus",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Connected",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Disconnected",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Expired",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Error",
-                          "representation": "critical",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "UpgradeOutlook",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "At catalog reference; support not assessed",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Na referência do catálogo; suporte não avaliado",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Meets target",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Atende ao alvo",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Ahead of catalog; do not downgrade",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Acima do catálogo; não fazer downgrade",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Auto-upgrade enabled; rollout not guaranteed",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Atualização automática ativada; rollout não garantido",
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Auto-upgrade blocked (not connected)",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Atualização automática bloqueada (não conectado)",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Manual upgrade or enable auto-upgrade",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Upgrade manual ou ativar a atualização automática",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "ProvisioningState",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Succeeded",
-                          "representation": "success",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Failed",
-                          "representation": "critical",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "ResourceId",
-                    "formatter": 13,
-                    "formatOptions": {
-                      "linkTarget": "Resource",
-                      "showIcon": true
-                    }
-                  },
-                  {
-                    "columnMatch": "IssueCategory",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Diagnostic review",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Revisão de diagnóstico",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Failure",
-                          "representation": "critical",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Falha",
-                          "representation": "critical",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Health warning",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Alerta de saúde",
-                          "representation": "warning",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "In progress",
-                          "representation": "pending",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "==",
-                          "thresholdValue": "Em andamento",
-                          "representation": "pending",
-                          "text": "{0}{1}"
-                        },
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "unknown",
-                          "text": "{0}{1}"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "columnMatch": "BehindTarget",
-                    "formatter": 8,
-                    "formatOptions": {
-                      "palette": "orange"
-                    }
-                  },
-                  {
-                    "columnMatch": "BehindLatest",
-                    "formatter": 8,
-                    "formatOptions": {
-                      "palette": "blue"
-                    }
-                  },
-                  {
-                    "columnMatch": "^Target$",
-                    "formatter": 18,
-                    "formatOptions": {
-                      "thresholdsOptions": "icons",
-                      "thresholdsGrid": [
-                        {
-                          "operator": "Default",
-                          "thresholdValue": null,
-                          "representation": "info",
-                          "text": "{0}{1}"
-                        }
-                      ]
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": {
+                  "columnMatch": "Metric",
+                  "formatter": 1
+                },
+                "secondaryContent": {
+                  "columnMatch": "Subtitle",
+                  "formatter": 1
+                },
+                "showBorder": true,
+                "size": "auto",
+                "leftContent": {
+                  "columnMatch": "Value",
+                  "formatter": 1,
+                  "numberFormat": {
+                    "unit": 17,
+                    "options": {
+                      "style": "decimal",
+                      "maximumFractionDigits": 0
                     }
                   }
-                ],
-                "filter": true,
-                "rowLimit": 10000
-              }
+                }
+              },
+              "title": "Resumo do alvo"
             },
-            "customWidth": "65",
             "conditionalVisibility": {
               "parameterName": "ExtType",
               "comparison": "isNotEqualTo"
             },
-            "name": "ext-detail"
+            "name": "ext-target-summary",
+            "customWidth": "65"
+          },
+          {
+            "type": 12,
+            "customWidth": "100",
+            "content": {
+              "version": "NotebookGroup/1.0",
+              "groupType": "editable",
+              "items": [
+                {
+                  "type": 1,
+                  "content": {
+                    "json": "**Por servidor vs alvo** · até 1.000 servidores por nome. `VersõesPublicadasAtéAlvo` conta versões do catálogo acima da instalada até o alvo, inclusive. Sem catálogo, a contagem fica vazia.\n\nA saúde da extensão SQL Server é avaliada só pela mensagem de status (últimos 3 dias), não pela conectividade da máquina; confira *ConnectionStatus*."
+                  },
+                  "conditionalVisibilities": [
+                    {
+                      "parameterName": "Language",
+                      "comparison": "isEqualTo",
+                      "value": "PT"
+                    },
+                    {
+                      "parameterName": "ExtType",
+                      "comparison": "isNotEqualTo"
+                    }
+                  ],
+                  "name": "cap-ext-detail-pt"
+                },
+                {
+                  "type": 3,
+                  "content": {
+                    "version": "KqlItem/1.0",
+                    "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion)),AutoUpgrade=case(tobool(properties.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.enableAutomaticUpgrade)==false,'Disabled','N/A'),State=tostring(properties.provisioningState),StatusMessage=tostring(properties.instanceView.status.message),Extension=tostring(properties.type)\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver,AutoUpgrade,State,StatusMessage,Extension) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| order by Server asc,machineId asc\n| take 1000\n| extend _t='{ExtTargetVersion}',_p='{ExtLatestPublished}',_i='{ExtLatestInstalled}'\n| extend tp=split(_t,'.')\n| extend selRank=iff(_t matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(tp[0])<9223,((tolong(tp[0])*100000+coalesce(tolong(tp[1]),0))*100000+coalesce(tolong(tp[2]),0))*100000+coalesce(tolong(tp[3]),0),long(null))\n| extend useSel=isnotnull(selRank),hasCatalog=isnotempty(_p) and _p!='-'\n| extend ref=iff(hasCatalog,_p,_i)\n| extend rp=split(ref,'.')\n| extend refRank=iff(ref matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(rp[0])<9223,((tolong(rp[0])*100000+coalesce(tolong(rp[1]),0))*100000+coalesce(tolong(rp[2]),0))*100000+coalesce(tolong(rp[3]),0),long(null))\n| extend tr=coalesce(selRank,refRank)\n| extend Target=case(useSel,strcat('→ ',_t),hasCatalog,strcat('→ ',_p,' (latest)'),isnotnull(refRank),strcat('→ ',_i,' (maior instalada; catálogo não retornou versões)'),'→ - (nenhuma versão instalada válida)')\n| extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n| extend avail=iff(array_length(avail)>0,set_union(avail,dynamic([])),dynamic([\"\"]))\n| mv-expand a=avail to typeof(string) limit 2000\n| extend ap=split(a,'.')\n| extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n| summarize newer=countif(ar>vr),toTarget=countif(ar>vr and ar<=tr),listed=countif(ar==vr),take_any(Server,ResourceGroup,ConnectionStatus,ver,vr,tr,refRank,hasCatalog,useSel,Target,_p,AutoUpgrade,State,StatusMessage,Extension) by machineId\n| extend _msg=StatusMessage,_state=State\n| extend _jsonText = extract(@'(?s)(\\{.*\\})', 1, _msg)\n| extend _payload = parse_json(_jsonText)\n| extend _sqlStatus = extract(@'SQL Server Extension Agent:\\s*(\\w+)', 1, _msg), _sqlUpload = extract(@'uploadStatus\\s*:\\s*(\\w+)', 1, _msg), _okCode = extract(@'\"onboardingPackageOperationResultCode\"\\s*:\\s*\"(\\w+)\"', 1, _msg)\n| extend _sqlFail = isnotempty(_sqlStatus) and _msg matches regex @'(?i)\"status\"\\s*:\\s*\"failed\"|timed out|\\bException:'\n| extend _sqlDetail = strcat(iff(_msg matches regex @'(?i)\"status\"\\s*:\\s*\"failed\"', 'plugin status failed; ', ''), coalesce(extract(@'PurviewPlugin:\\s*\\{[^}]*?:\\s*\"([^\"]+)\"', 1, _msg), ''))\n| extend _isSql = Extension in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n| extend _sqlDay = todatetime(strcat(replace_string(extract(@'timestampUTC\\s*:\\s*(\\d{4}\\W\\d{2}\\W\\d{2})', 1, _msg), '/', '-'), 'T00:00:00Z'))\n| extend _sqlStale = isnull(_sqlDay) or not(_sqlDay >= startofday(now() - 3d) and _sqlDay <= startofday(now()))\n| extend _sqlBad = _isSql and (_msg !contains 'SQL Server Extension Agent: Healthy' or _msg !contains 'uploadStatus : OK' or _sqlStale)\n| extend _sqlPlugin = _isSql and not(_sqlBad) and _sqlFail\n| extend _body = trim(@'[\\s\"\\[\\]]+', replace_string(_msg, 'Extension Message: ', ''))\n| extend _plainOk = _body matches regex @'(?i)^(successfully completed|assessment operation\\b[^.]{0,100}completed successfully|extension has been enabled|enable succeeded|extensionoperation:\\w+\\. status:success)' and not(_msg matches regex @'(?i)\\b(failed|failure|exception)\\b')\n| extend _iss = tostring(_payload.InstancesStatus)\n| extend _iBad = trim(@'[\\s;\\[\\]]+', replace_string(replace_string(replace_regex(replace_regex(_iss, @'\\{\"InstanceName\":\"[^\"]+\"[^{}]*?\"Status\":\"Protected\",\"Errors\":\\[\\]\\},?', ''), @'\\{\"InstanceName\":\"([^\"]+)\"[^{}]*?\"Status\":\"([^\"]+)\",\"Errors\":\\[([^\\]]*)\\]\\},?', @'\\1: \\2 - \\3; '), ' - ; ', '; '), '\"', ''))\n| extend _iStatus = extract(@'\"Status\"\\s*:\\s*\"([^\"]+)\"', 1, _iss), _iErr = extract(@'\"Errors\"\\s*:\\s*\\[\\s*(\"[^\\]]*)\\]', 1, _iss)\n| extend _parsed = gettype(_payload) == 'dictionary'\n| extend _functionalWarning = array_length(_payload.SystemErrors) > 0 or tostring(_payload.InstancesStatus) matches regex @'\"Status\"\\s*:\\s*\"(?i:Not Protected)\"|\"Errors\"\\s*:\\s*\\[\\s*[^\\s\\]]'\n| extend _exit = extract(@'(exit code for \\w+: -?\\d+)', 1, _msg)\n| extend _clean = replace_regex(_msg, @'(?i)(extension (failed to \\w+|returned non-zero exit code for \\w+: -?\\d+|error output|error|message)|std ?(error|out)|running scope as unit\\s*:\\s*\\S+|\\[[A-Za-z]+\\])\\s*[.:]?', ' ')\n| extend _reason = extract(@'(?is)\\b((?:no |not |cannot |can not |unable |missing |could not |denied|access is denied|timeout|timed out|failed to )[^.\\r\\n]{3,140})', 1, _clean)\n| extend _fallback = trim(@'[\\s.,;:]+', substring(trim(@'\\s+', _clean), 0, 160))\n| extend IssueCategory = case(_state =~ 'Failed', 'Failure', _state =~ 'Canceled', 'Canceled', array_length(_payload.healthIssues) > 0 or _functionalWarning, 'Health warning', _sqlBad and _state =~ 'Succeeded', 'Health warning', _sqlPlugin and _state =~ 'Succeeded', 'Diagnostic review', _state =~ 'Succeeded' and (_plainOk or _sqlStatus =~ 'Healthy' or _okCode =~ 'Success'), 'Not assessed', isnotempty(_msg) and (not(_parsed) or (isnull(_payload.healthIssues) and isnull(_payload.SystemErrors) and isnull(_payload.InstancesStatus))), 'Diagnostic review', _state =~ 'Succeeded', 'Not assessed', isempty(_state), 'Unknown', 'In progress')\n| extend Issue = case(IssueCategory == 'Failure', strcat(case(isnotempty(_reason), trim(@'[\\s,;:]+', _reason), isnotempty(_fallback), _fallback, 'No detail in status message'), iff(isnotempty(_exit), strcat(' [', _exit, ']'), '')), IssueCategory == 'Health warning', case(array_length(_payload.healthIssues) > 0, strcat('healthIssues: ', substring(strcat_array(_payload.healthIssues, '; '), 0, 400)), array_length(_payload.SystemErrors) > 0, strcat('SystemErrors: ', substring(tostring(_payload.SystemErrors), 0, 400)), _sqlBad, trim(@'[\\s;]+', strcat(iff(_msg !contains 'SQL Server Extension Agent: Healthy', strcat('Extension agent status: ', iff(isnotempty(_sqlStatus), _sqlStatus, 'not reported'), '; '), ''), iff(_msg !contains 'uploadStatus : OK', strcat('uploadStatus: ', iff(isnotempty(_sqlUpload), _sqlUpload, 'not reported'), '; '), ''), iff(_sqlStale, strcat('Last upload: ', iff(isnull(_sqlDay), 'no timestamp', format_datetime(_sqlDay, 'yyyy-MM-dd')), ' (outside the last 3 days); '), ''))), isnotempty(_iBad) and not(_iBad startswith '{'), strcat('Instance issues: ', substring(_iBad, 0, 400)), isnotempty(_iStatus) or isnotempty(_iErr), strcat('InstancesStatus: Status=', _iStatus, iff(isnotempty(_iErr), strcat('; Errors=', substring(_iErr, 0, 300)), '')), strcat('Reported diagnostic: ', substring(tostring(_payload), 0, 300))), IssueCategory == 'Diagnostic review' and _sqlPlugin, strcat('Not part of the Microsoft health definition; plugin reported: ', iff(isnotempty(trim(@'[\\s;]+', _sqlDetail)), trim(@'[\\s;]+', _sqlDetail), 'failure text in the status message')), IssueCategory == 'Diagnostic review', strcat('Unrecognized or unparsed diagnostic; leading text of the message: ', replace_regex(replace_regex(coalesce(extract(@'([A-Za-z][^{}\\[\\]\"]{4,140})', 1, _body), substring(_body, 0, 140)), @'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '*'), @'\\d+', '#')), IssueCategory == 'Not assessed', 'Provisioning succeeded; functional health and support not established', _state)\n| extend Issue = replace_regex(Issue, @'[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}|\\b[0-9a-fA-F]{20,}\\b', '*')\n| extend VersionStatus=case(isnull(vr),'Desconhecida (versão instalada ausente ou inválida)',useSel or not(hasCatalog),iff(vr>=tr,'No alvo ou acima','Abaixo do alvo'),vr>refRank,'Acima do catálogo regional',vr==refRank,'Na referência do catálogo regional',coalesce(listed,0)==0,'Não retornada pelo catálogo regional selecionado','Abaixo do alvo')\n| extend UpgradeOutlook=case(\n    useSel and vr>=tr,'Atende ao alvo',\n    isnull(vr),'Versão instalada desconhecida; investigar',\n    isnull(tr),'Desconhecido (catálogo indisponível; verificar manualmente)',\n    not(useSel) and not(hasCatalog) and vr>=tr,'Na maior versão instalada no escopo; catálogo indisponível',\n    not(useSel) and hasCatalog and vr>refRank,'Acima do catálogo; não fazer downgrade',\n    not(useSel) and hasCatalog and vr==refRank,'Na referência do catálogo; suporte não avaliado',\n    AutoUpgrade=='Enabled' and ConnectionStatus=='Connected','Atualização automática ativada; rollout não garantido',\n    AutoUpgrade=='Enabled','Atualização automática bloqueada (não conectado)',\n    'Upgrade manual ou ativar a atualização automática')\n| order by Server asc,machineId asc\n| project Server,ResourceGroup,ConnectionStatus,InstalledVersion=ver,Target,['VersõesPublicadasAtéAlvo']=iff(hasCatalog and isnotnull(vr),toTarget,long(null)),VersionStatus,LatestPublished=coalesce(_p,'-'),BehindLatest=iff(hasCatalog and isnotnull(vr),newer,long(null)),InCatalog=case(not(hasCatalog),'Sem catálogo',listed>0,'Sim','Não'),AutoUpgrade,UpgradeOutlook,ProvisioningState=State,IssueCategory,Issue,StatusMessage,ResourceId=machineId\n| extend AutoUpgrade = case(AutoUpgrade == 'Enabled', 'Ativado', AutoUpgrade == 'Disabled', 'Desativado', AutoUpgrade == 'N/A', 'N/D', AutoUpgrade), IssueCategory = case(IssueCategory == 'Failure', 'Falha', IssueCategory == 'Health warning', 'Alerta de saúde', IssueCategory == 'Diagnostic review', 'Revisão de diagnóstico', IssueCategory == 'Not assessed', 'Não avaliado', IssueCategory == 'In progress', 'Em andamento', IssueCategory == 'Canceled', 'Cancelado', IssueCategory == 'Unknown', 'Desconhecido', IssueCategory)",
+                    "size": 0,
+                    "showAnalytics": true,
+                    "title": "",
+                    "showExportToExcel": true,
+                    "queryType": 1,
+                    "resourceType": "microsoft.resourcegraph/resources",
+                    "crossComponentResources": [
+                      "{Subscriptions}"
+                    ],
+                    "visualization": "table",
+                    "gridSettings": {
+                      "formatters": [
+                        {
+                          "columnMatch": "VersionStatus",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "At regional catalog reference",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Na referência do catálogo regional",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "At or above target",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "No alvo ou acima",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Below target",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Abaixo do alvo",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Not returned by selected regional catalog",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Não retornada pelo catálogo regional selecionado",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Ahead of regional catalog",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Acima do catálogo regional",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "AutoUpgrade",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Enabled",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Ativado",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Disabled",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Desativado",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "ConnectionStatus",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Connected",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Disconnected",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Expired",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Error",
+                                "representation": "critical",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "UpgradeOutlook",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Atende ao alvo",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Versão instalada desconhecida; investigar",
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Desconhecido (catálogo indisponível; verificar manualmente)",
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Na maior versão instalada no escopo; catálogo indisponível",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Acima do catálogo; não fazer downgrade",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Na referência do catálogo; suporte não avaliado",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Atualização automática ativada; rollout não garantido",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Atualização automática bloqueada (não conectado)",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Upgrade manual ou ativar a atualização automática",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "ProvisioningState",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Succeeded",
+                                "representation": "success",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Failed",
+                                "representation": "critical",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "ResourceId",
+                          "formatter": 13,
+                          "formatOptions": {
+                            "linkTarget": "Resource",
+                            "showIcon": true
+                          }
+                        },
+                        {
+                          "columnMatch": "IssueCategory",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Diagnostic review",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Revisão de diagnóstico",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Failure",
+                                "representation": "critical",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Falha",
+                                "representation": "critical",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Health warning",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Alerta de saúde",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "In progress",
+                                "representation": "pending",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Em andamento",
+                                "representation": "pending",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "columnMatch": "VersõesPublicadasAtéAlvo",
+                          "formatter": 8,
+                          "formatOptions": {
+                            "palette": "orange",
+                            "customColumnWidthSetting": "28ch"
+                          }
+                        },
+                        {
+                          "columnMatch": "BehindLatest",
+                          "formatter": 8,
+                          "formatOptions": {
+                            "palette": "blue"
+                          }
+                        },
+                        {
+                          "columnMatch": "^Target$",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "Default",
+                                "thresholdValue": null,
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "filter": true,
+                      "rowLimit": 1000
+                    }
+                  },
+                  "conditionalVisibility": {
+                    "parameterName": "ExtType",
+                    "comparison": "isNotEqualTo"
+                  },
+                  "name": "ext-detail"
+                }
+              ]
+            },
+            "conditionalVisibility": {
+              "parameterName": "ExtType",
+              "comparison": "isNotEqualTo"
+            },
+            "name": "ext-target-details"
           },
           {
             "type": 1,
@@ -4861,7 +4921,7 @@
     {
       "type": 1,
       "content": {
-        "json": "##### Histórico de versões (últimas 5)\n\n| Versão | Data | Mudança |\n|---|---|---|\n| 5.4.10 | 2026-12-27 | Reduzida a consulta de extensões por servidor, sem mudar as regras de catálogo ou diagnóstico. |\n| 5.4.9 | 2026-12-26 | Confiabilidade: removido o parâmetro redundante ExtAvailable (chamada duplicada da API de metadados de extensão que alimentava o mesmo texto do catálogo que ExtAvailableJson); adicionado aviso para o modo de falha conhecido em que o catálogo mostra Não retornada/Desconhecida logo após selecionar um alvo de comparação. |\n| 5.4.8 | 2026-12-26 | Texto: concluída a correção de erro de digitação em português iniciada na 5.4.5 -- restavam mais 7 ocorrências de \"manuaa\" -> \"manual\" e 2 de \"locaa\" -> \"local\", embutidas em literais case()/iff() da consulta e nos formatadores de seriesLabelSettings/thresholdsGrid correspondentes (o texto do formatador precisa bater exatamente com o literal da consulta para a codificação por cor funcionar). Nenhuma lógica de consulta mudou. |\n| 5.4.7 | 2026-12-25 | Usabilidade: grade de versões de extensão ganha linha Total (contagem exata, mesmo método da 5.4.6); valor de Target prefixado com → para diferenciar de InstalledVersion. Primeira validação ao vivo das correções da 5.4.6 (18/18 OK, nas duas edições). Piso operacional atualizado; Advisor usa totais por tenant, contagens de versões são exatas e a Visão geral descreve seu escopo. O catálogo de extensões usa uma assinatura da seleção; versões e total usam os mesmos filtros. |\n| 5.4.6 | 2026-12-25 | Corrigidos seis bugs encontrados por uma auditoria de todo o repositório: piso padrão de SecurityFloorVersion elevado de 1.61 para 1.65 (agentes abaixo são afetados pela CVE-2026-47632, CVSS 8.8; abaixo de 1.63 também pela CVE-2026-40381); os painéis do Advisor (resumo avançado, verificação cruzada, detalhe, inventário) agora excluem recomendações Completed/Postponed/Dismissed em vez de contá-las como ativas; contagens de máquinas que usavam dcount(machineId) (uma estimativa) agora deduplicam por machineId antes, para uma contagem exata; adicionada a linha que faltava do Azure Linux (CBL-Mariner) 4.0 na tabela de SO suportados; o texto/CHANGELOG da saúde da extensão SQL Server deixa de afirmar que segue a definição completa da Microsoft (conectividade e estado de provisionamento não são avaliados); uma operação de extensão Canceled deixa de aparecer como \"Em andamento\". |\n\n[Changelog completo](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-agent-support/CHANGELOG.md)"
+        "json": "##### Histórico de versões (últimas 5)\n\n| Versão | Data | Mudança |\n|---|---|---|\n| 5.4.11 | 2026-12-28 | Lê os dois formatos do catálogo regional, respeita o alvo selecionado, usa a maior versão instalada no escopo quando latest não tem catálogo e conta os mesmos servidores da grade. As distâncias em versões publicadas ficam vazias sem catálogo. O alvo aparece uma vez no resumo acima da grade de servidores em largura total. A perspectiva de atualização usa primeiro o alvo selecionado. O resumo resolve o alvo uma vez e o mostra mesmo sem servidores no escopo. A grade mostra ícones para a perspectiva de atualização, que usa a maior versão instalada quando não há alvo selecionado nem catálogo. |\n| 5.4.10 | 2026-12-27 | Reduzida a consulta de extensões por servidor, sem mudar as regras de catálogo ou diagnóstico. |\n| 5.4.9 | 2026-12-26 | Confiabilidade: removido o parâmetro redundante ExtAvailable (chamada duplicada da API de metadados de extensão que alimentava o mesmo texto do catálogo que ExtAvailableJson); adicionado aviso para o modo de falha conhecido em que o catálogo mostra Não retornada/Desconhecida logo após selecionar um alvo de comparação. |\n| 5.4.8 | 2026-12-26 | Texto: concluída a correção de erro de digitação em português iniciada na 5.4.5 -- restavam mais 7 ocorrências de \"manuaa\" -> \"manual\" e 2 de \"locaa\" -> \"local\", embutidas em literais case()/iff() da consulta e nos formatadores de seriesLabelSettings/thresholdsGrid correspondentes (o texto do formatador precisa bater exatamente com o literal da consulta para a codificação por cor funcionar). Nenhuma lógica de consulta mudou. |\n| 5.4.7 | 2026-12-25 | Usabilidade: grade de versões de extensão ganha linha Total (contagem exata, mesmo método da 5.4.6); valor de Target prefixado com → para diferenciar de InstalledVersion. Primeira validação ao vivo das correções da 5.4.6 (18/18 OK, nas duas edições). Piso operacional atualizado; Advisor usa totais por tenant, contagens de versões são exatas e a Visão geral descreve seu escopo. O catálogo de extensões usa uma assinatura da seleção; versões e total usam os mesmos filtros. |\n\n[Changelog completo](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-agent-support/CHANGELOG.md)"
       },
       "conditionalVisibilities": [
         {

@@ -167,6 +167,10 @@ function Invoke-ArmQuery {
   param([string]$Json, [int]$MaxRetries, [ref]$Throttles, [ref]$OtherRetries)
   $q = $Json | ConvertFrom-Json -Depth 50
   if ($q.method -notin @('GET', 'GETARRAY')) { throw "Unsupported read-only ARM method: $($q.method)" }
+  $tr = $q.transformers | Select-Object -First 1
+  $tp = $tr.settings.tablePath
+  $catalogProjection = $tp -eq '$' -and @($tr.settings.columns).Count -eq 1 -and
+    $tr.settings.columns[0].path -ceq '$..properties.version'
   $qs = ($q.urlParams | ForEach-Object { "$([uri]::EscapeDataString([string]$_.key))=$([uri]::EscapeDataString([string]$_.value))" }) -join '&'
   $path = $q.path + '?' + $qs
   $pages = @(); $seen = @{}
@@ -174,9 +178,9 @@ function Invoke-ArmQuery {
     if ($seen.ContainsKey($path)) { throw 'ARM returned a repeated continuation link.' }
     $seen[$path] = $true
     $resp = Invoke-ArcReadRequest -Method GET -Path $path -MaxRetries $MaxRetries -Throttles $Throttles -OtherRetries $OtherRetries
-    $body = $resp.Content | ConvertFrom-Json -Depth 100
-    $pages += $body
-    $next = if ($body.nextLink) { [string]$body.nextLink } else { [string]$body.'@odata.nextLink' }
+    $body = $resp.Content | ConvertFrom-Json -Depth 100 -NoEnumerate
+    $pages += ,$body
+    $next = if ($body -is [array]) { '' } elseif ($body.nextLink) { [string]$body.nextLink } else { [string]$body.'@odata.nextLink' }
     if ($next -and $q.method -ne 'GETARRAY') { throw 'Incomplete ARM result: use GETARRAY to follow nextLink.' }
     if ($next) {
       $uri = [uri]$next
@@ -186,13 +190,12 @@ function Invoke-ArmQuery {
     if ($pages.Count -ge 100 -and $next) { throw 'ARM paging exceeded 100 pages.' }
   } while ($next)
   if ($q.method -eq 'GETARRAY') {
-    foreach ($page in $pages) {
-      if (-not $page.PSObject.Properties['value'] -or $page.value -isnot [array]) { throw 'ARM GETARRAY requires a value array on every page.' }
-    }
-    $body = @($pages | ForEach-Object { $_.value })
+    $body = @(foreach ($page in $pages) {
+      if ($catalogProjection -and $page -is [array]) { $page }
+      elseif ($page -isnot [array] -and $page.value -is [array]) { $page.value }
+      else { throw 'ARM GETARRAY requires a value array on every page.' }
+    })
   }
-  $tr = $q.transformers | Select-Object -First 1
-  $tp = $tr.settings.tablePath
   $rows = @()
   if ($q.method -eq 'GETARRAY' -and $tp -eq '$.value') { throw 'GETARRAY returns a root array; use $[*], not $.value.' }
   if ($tp -eq '$.value') {
@@ -211,6 +214,12 @@ function Invoke-ArmQuery {
     $o = [ordered]@{}
     foreach ($c in $tr.settings.columns) {
       $path = $c.path -replace '^\$\.', ''
+      if ($catalogProjection) {
+        $entries = if ($r -is [array]) { $r } elseif ($r.value -is [array]) { $r.value }
+        else { throw 'Extension metadata response is missing the catalog array.' }
+        $o[$c.columnid] = ($entries | ForEach-Object { $_.properties.version } | Where-Object { $_ }) -join ','
+        continue
+      }
       if ($c.path -eq '$[*].properties.version') { $o[$c.columnid] = @($body | ForEach-Object { $_.properties.version }) -join ','; continue }
       if ($path -match '^value\[[^\]]*\]\.(.+)$') {
         # e.g. $.value[*].properties.publisher: walk the requested sub-path per array element instead of hardcoding one field.
@@ -619,9 +628,9 @@ if ($FilterCombos -ne 'None') {
 if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
-    $catalogParams = @($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } |
-      Where-Object name -in 'ExtAvailable', 'ExtAvailableJson')
-    if (-not $catalogParams.Count) { throw 'Extension drill requires an extension catalog parameter in the workbook.' }
+    $extensionParams = @($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } |
+      Where-Object name -in 'ExtAvailable', 'ExtAvailableJson', 'ExtLatestPublished', 'ExtLatestInstalled')
+    if (-not ($extensionParams | Where-Object name -in 'ExtAvailable', 'ExtAvailableJson')) { throw 'Extension drill requires an extension catalog parameter in the workbook.' }
     $drillQuery = Expand-Token -Text $extItem.content.query -P $base.P
     $limitError = Get-ArgOperatorLimitError -Query $drillQuery
     if ($limitError) { throw $limitError }
@@ -632,11 +641,14 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       $P = $base.P.Clone(); $P['SelectedTab'] = 'Extensions'
       $P['ExtPublisher'] = [string]$r.Publisher; $P['ExtType'] = [string]$r.ExtensionType; $P['ExtLocation'] = [string]$r.Location; $P['ExtTargetVersion'] = 'latest'
       $P['ExtSubscription'] = [string]$r.CatalogSubscription
-      foreach ($pdef in $catalogParams) {
+      foreach ($pdef in $extensionParams) {
         $n = $pdef.name
         if ($SetParam.ContainsKey($n)) { continue }
         $x = Invoke-ParameterQuery -Param $pdef -P $P -Subs $Subscriptions
-        if ($x.Ok) { $P[$n] = (@($x.Value | ForEach-Object { $_.value; $_.v }) | Where-Object { $_ }) -join ',' }
+        if ($x.Ok) {
+          $P[$n] = if ($n -eq 'ExtAvailable') { (@($x.Value | ForEach-Object { $_.value; $_.v }) | Where-Object { $_ }) -join ',' }
+          else { Get-QueryParameterValue -Param $pdef -Rows @($x.Value) }
+        }
         else { $P.Remove($n); Add-ParameterIssue -Param $pdef -Result $x -Tab 'Extensions' -Scenario "drill:$($P['ExtType'])" }
       }
       $targets = @()
@@ -648,7 +660,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       }
       foreach ($target in $targets) {
         $P['ExtTargetVersion'] = [string]$target
-        foreach ($q in ($flat | Where-Object { $_.Item.name -eq 'ext-detail' -and (Test-Visible -Item $_.Item -P $P) })) {
+        foreach ($q in ($flat | Where-Object { $_.Item.name -in 'ext-target-summary', 'ext-detail' -and (Test-Visible -Item $_.Item -P $P) })) {
           [void](Invoke-OneItem -Tab 'Extensions' -Item $q.Item -P $P -Subs $Subscriptions -Scenario "target:$($P['ExtLocation']):$($P['ExtType']):$target")
         }
       }
