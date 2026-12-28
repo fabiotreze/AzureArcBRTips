@@ -574,8 +574,8 @@ $cases = @(
   @{ Name = 'workbook-sql-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-sql-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-sql-default-en'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
-  @{ Name = 'workbook-recon-dry-pt'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
-  @{ Name = 'workbook-recon-dry-en'; Exit = 0; Status = 'DryRunOK'; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-dry-pt'; Exit = 0; Status = 'DryRunOK'; QueryCount = 19; Forbidden = '<Red>' },
+  @{ Name = 'workbook-recon-dry-en'; Exit = 0; Status = 'DryRunOK'; QueryCount = 19; Forbidden = '<Red>' },
   @{ Name = 'workbook-recon-default-pt'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' },
   @{ Name = 'workbook-recon-default-en'; Exit = 0; Status = 'OK'; Forbidden = '<Red>' }
 )
@@ -956,7 +956,7 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     }
   } else {
     $queries = @($items | Where-Object type -eq 3)
-    if ($queries.Count -ne 15) { throw 'Expected fifteen reconciliation exception queries.' }
+    if ($queries.Count -ne 19) { throw 'Expected nineteen reconciliation queries, including the AG topology and two new license checks.' }
     $allQueryText = ($queries | ForEach-Object { $_.content.query }) -join "`n"
     if (-not $allQueryText.Contains('LinuxAgent.SqlServer') -or
         -not $allQueryText.Contains('Parent instance container absent from ARG') -or
@@ -971,9 +971,9 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
         throw 'Reconciliation must use read-only ARG queries and explicit grid limits.'
       }
     }
-    $fci = $queries | Where-Object { $_.content.query.Contains('consolidatedProjectionCount') }
-    $ag = $queries | Where-Object { $_.content.query.Contains('hasUnhealthy=') }
-    $license = $queries | Where-Object { $_.content.query.Contains("validationType='Licensing / billing review'") }
+    $fci = $queries | Where-Object name -eq 'fci-summary'
+    $ag = $queries | Where-Object name -eq 'ag-summary'
+    $license = $queries | Where-Object name -eq 'license-exceptions'
     if (-not $fci.content.query.Contains("| where severity != 'Info'") -or
         -not $ag.content.query.Contains("| where severity != 'Info'") -or
         -not $ag.content.query.Contains('by correlationKey,availabilityGroupId,subscriptionId') -or
@@ -983,6 +983,14 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
     }
     foreach ($editionItems in @(@{ Items = $items }, @{ Items = @(Get-WorkbookItem -Items ($ptRaw | ConvertFrom-Json -Depth 100).items) })) {
       $recon = @{}; foreach ($item in $editionItems.Items) { $recon[$item.name] = $item.content.query }
+      foreach ($query in $queries) {
+        if ($recon[$query.name] -cne $query.content.query) {
+          throw "Reconciliation KQL must be identical in both languages: $($query.name)"
+        }
+        if ($query.content.query -match '\|\s*join\b(?!\s+kind\s*=\s*(?:innerunique|inner|leftouter|fullouter)\b)') {
+          throw "Reconciliation joins must declare a kind supported by ARG: $($query.name)"
+        }
+      }
       foreach ($check in @(@('fci-host-no-node', 'nodeKey'), @('fci-node-not-declared', 'clusterKey'))) {
         $query = $recon[$check[0]]
         if (-not $query.Contains("on subKey,rgKey,$($check[1])") -or
@@ -994,8 +1002,24 @@ foreach ($project in 'arc-agent-support','arc-sql-payg-readiness','arc-sql-resou
       if (-not $recon['license-exceptions'].Contains("activationState !in~ ('Terminated','Completed','Deleted')")) {
         throw 'ESU terminal states must not be counted as license exceptions.'
       }
-      if (-not $recon['conn-extension-health'].Contains("findingStatus=case(provisioningState =~ 'Failed',")) {
+      $extensionHealth = $recon['conn-extension-health']
+      if (-not $extensionHealth.Contains("findingStatus=case(provisioningState =~ 'Failed',")) {
         throw 'A missing extension message must not mask a reported provisioning failure.'
+      }
+      if (-not $extensionHealth.Contains('lastUploadDay >= startofday(now() - 3d) and lastUploadDay <= startofday(now())') -or
+          $extensionHealth.Contains('ago(24h)')) {
+        throw 'Extension health must keep its three calendar days, independent of the PAYG upload window.'
+      }
+      if (-not $extensionHealth.Contains('(?i)\buploadStatus[ \t]*:[ \t]*([^\r\n;]+)') -or
+          $extensionHealth -cnotmatch '(?s)\| extend uploadStatus=.*statusMessage\b.*uploadMessage=.*statusMessage\b.*\| extend uploadCause=.*\| project[^\r\n]*\buploadCause\b[^\r\n]*statusSnippet=substring\(statusMessage,0,300\)') {
+        throw 'Upload cause must be derived from the full extension status message and shown next to its snippet.'
+      }
+      $paygUpload = $recon['conn-payg-usage-upload']
+      if (-not $paygUpload -or
+          -not $paygUpload.Contains("tostring(properties.settings.LicenseType) =~ 'PAYG'") -or
+          $paygUpload -cnotmatch '(?m)^.*LastUsageUpload=max\(todatetime\(properties\.lastUsageUploadTime\)\) by hostId\r?\n\| where isnull\(LastUsageUpload\) or LastUsageUpload < ago\(24h\)$' -or
+          $paygUpload -cnotmatch '(?m)^\| project .*,ArcStatus,LastUsageUpload,') {
+        throw 'The PAYG upload check must filter the latest upload per host, keeping missing data and uploads older than 24 hours.'
       }
     }
   }

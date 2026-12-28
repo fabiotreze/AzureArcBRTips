@@ -1,5 +1,18 @@
 # Changelog — Azure Arc SQL Resource Reconciliation
 
+## 1.3.9 — 2026-12-28
+
+- Flags FCI without a partner node or observed active projection, distinguishes conflicting AG health from all projections being unhealthy, and flags AG replicas on FCI. Licenses shows associated services with HA/DR and 14-day LicenseType transitions. Missing containers show inventory age. Connectivity aligns uploadStatus parsing and shows ArcStatus in the 24-hour PAYG grid.
+- **Português:** Destaca FCI sem nó parceiro e sem projeção ativa observada, distingue divergência de saúde e ausência de projeção saudável em AG, e sinaliza AG com réplica em FCI. Licenças mostra serviços associados com HA/DR e alternâncias de LicenseType em 14 dias. Contêiner ausente mostra a idade do inventário. Conectividade alinha a leitura de uploadStatus e mostra ArcStatus na grade PAYG de 24 h.
+
+- The FCI summary reads declared nodes only from consolidated projections. A populated license other than HADR counts as active. The AG-on-FCI grid collects replicas and FCIs by AG ID.
+- **Português:** O resumo FCI lê nós declarados só na projeção consolidada. Licença preenchida diferente de HADR conta como ativa. A grade AG sobre FCI reúne as réplicas e FCIs por ID do AG.
+
+## 1.3.8 — 2026-12-28
+
+- Connectivity lists Arc PAYG hosts whose last usage upload is more than 24 hours old or missing. Extension health adds upload failure cause hints while keeping its three-day calendar window and severity.
+- **Português:** Conectividade lista hosts Arc PAYG com envio de uso há mais de 24 h ou sem data. A saúde da extensão acrescenta indícios da causa da falha de envio e mantém a janela de 3 dias de calendário e a severidade.
+
 ## 1.3.7 — 2026-12-26
 
 - **Docs only, no query change.** New "Known limits" note and `REFERENCES.md` row: the FCI host/node join compares the cluster-reported host name against the Arc machine's Azure *resource* name, not its live OS hostname. [The two are independent and the resource name doesn't update automatically](https://learn.microsoft.com/azure/azure-arc/servers/azcmagent-connect) after onboarding with a custom `--resource-name` or after renaming the OS without reconnecting the agent — a healthy, connected node can still show as "not matched" solely because of this naming gap.
