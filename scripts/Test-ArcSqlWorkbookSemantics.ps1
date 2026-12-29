@@ -27,30 +27,36 @@ $extensionType = "$machineType/extensions"
 $sqlType = 'Microsoft.AzureArcData/sqlServerInstances'
 $agType = "$sqlType/availabilityGroups"
 
-function Get-Items($Items) {
+function Get-WorkbookItem($Items) {
   foreach ($item in $Items) {
     $item
-    if ($item.type -eq 12) { Get-Items $item.content.items }
+    if ($item.type -eq 12) { Get-WorkbookItem $item.content.items }
   }
 }
 
-function Get-Queries($Root, $Project, $Language) {
+function Get-WorkbookQueryMap($Root, $Project, $Language) {
   $suffix = if ($Language -eq 'PT') { '-pt-br' } else { '' }
   $path = Join-Path $Root "workbooks\$Project-workbook$suffix.json"
   $workbook = Get-Content -LiteralPath $path -Raw -Encoding utf8 | ConvertFrom-Json -Depth 100
   $queries = @{}
-  foreach ($item in Get-Items $workbook.items) {
+  foreach ($item in Get-WorkbookItem $workbook.items) {
     if ($item.type -eq 3) { $queries[$item.name] = $item.content.query }
   }
   $queries
 }
 
-function New-Row($Name, $Type, $Properties, $Id = "$prefix/$Type/$Name") {
+function New-Row {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($Name, $Type, $Properties, $Id = "$prefix/$Type/$Name")
+
   @{ name = $Name; id = $Id; type = $Type; subscriptionId = 'scope-a'
      resourceGroup = 'rg-fixture'; location = 'region-fixture'; properties = $Properties }
 }
 
-function New-Machine($Name, $Status = 'Connected') {
+function New-Machine {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($Name, $Status = 'Connected')
+
   New-Row $Name $machineType @{
     status = $Status; osType = 'windows'; osVersion = '10.0'; agentVersion = '1.71.100'
     agentConfiguration = @{ configMode = 'full' }
@@ -58,7 +64,10 @@ function New-Machine($Name, $Status = 'Connected') {
   }
 }
 
-function New-Sql($Name, $HostName, $License = 'Paid', $Service = '', $Role = 'None', $Cluster = @{}, $Upload = $null) {
+function New-Sql {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($Name, $HostName, $License = 'Paid', $Service = '', $Role = 'None', $Cluster = @{}, $Upload = $null)
+
   New-Row $Name $sqlType @{
     containerResourceId = "$prefix/$machineType/$HostName"; edition = 'Standard'; version = 'SQL Server 2022'
     licenseType = $License; serviceType = $Service; alwaysOnRole = $Role; failoverCluster = $Cluster
@@ -67,7 +76,10 @@ function New-Sql($Name, $HostName, $License = 'Paid', $Service = '', $Role = 'No
   }
 }
 
-function New-Extension($HostName, $License = 'Paid', $Version = '1.1.3518.465', $StatusMessage = '', $State = 'Succeeded') {
+function New-Extension {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($HostName, $License = 'Paid', $Version = '1.1.3518.465', $StatusMessage = '', $State = 'Succeeded')
+
   $name = 'sql-extension'
   New-Row $name $extensionType @{
     publisher = 'Microsoft.AzureData'; type = 'WindowsAgent.SqlServer'; provisioningState = $State
@@ -76,14 +88,20 @@ function New-Extension($HostName, $License = 'Paid', $Version = '1.1.3518.465', 
   } "$prefix/$machineType/$HostName/extensions/$name"
 }
 
-function New-Ag($Group, $Parent, $Health, $State = 'Succeeded') {
+function New-Ag {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($Group, $Parent, $Health, $State = 'Succeeded')
+
   New-Row $Group $agType @{
     availabilityGroupId = $Group; provisioningState = $State
     info = @{ primaryReplica = 'replica-a'; synchronizationHealthDescription = $Health }
   } "$prefix/$sqlType/$Parent/availabilityGroups/$Group"
 }
 
-function New-Change($Instance, $DaysAgo, $Previous, $Current, $ChangeType = 'Update') {
+function New-Change {
+  [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
+  param($Instance, $DaysAgo, $Previous, $Current, $ChangeType = 'Update')
+
   @{
     targetResourceId = "$prefix/$sqlType/$Instance"; targetResourceType = $sqlType; changeType = $ChangeType
     changeAttributes = @{ timestamp = $clock.AddDays(-$DaysAgo).ToString('o') }
@@ -135,7 +153,7 @@ function Invoke-SummaryFixture($Query, $Resources) {
   foreach ($metric in $rows[0].ItemArray) { $metric.ToJsonString() | ConvertFrom-Json }
 }
 
-function Assert-Rows($Name, $Rows, $Key, $Expected) {
+function Assert-RowSet($Name, $Rows, $Key, $Expected) {
   if ($Rows.Count -ne $Expected.Count) {
     throw "$language/$Name expected $($Expected.Count) rows, got $($Rows.Count): $($Rows.$Key -join ', ')"
   }
@@ -158,8 +176,8 @@ $reconProject = 'arc-sql-resource-reconciliation'
 $paygProject = 'arc-sql-payg-readiness'
 foreach ($language in 'PT','EN') {
   $pt = $language -eq 'PT'
-  $recon = Get-Queries $RepositoryPath $reconProject $language
-  $payg = Get-Queries $RepositoryPath $paygProject $language
+  $recon = Get-WorkbookQueryMap $RepositoryPath $reconProject $language
+  $payg = Get-WorkbookQueryMap $RepositoryPath $paygProject $language
   $single = if ($pt) { 'FCI com um único nó declarado: sem nó parceiro no Arc' } else { 'FCI with a single declared node: no partner node in Arc' }
   $inactive = if ($pt) { 'Nenhuma projeção ativa observada' } else { 'No active projection observed' }
   $resources = @(
@@ -177,7 +195,7 @@ foreach ($language in 'PT','EN') {
       }
     }
   )
-  Assert-Rows 'fci-summary' @(Invoke-Fixture 'fci-summary' $recon['fci-summary'] $resources) 'clusterId' @{
+  Assert-RowSet 'fci-summary' @(Invoke-Fixture 'fci-summary' $recon['fci-summary'] $resources) 'clusterId' @{
     'fci-single' = @{ severity = 'Review'; nodeProjectionCount = 2; validationResult = { param($s) $s.Contains($single) -and $s.Contains($inactive) } }
     'fci-node-count' = @{ severity = 'Review'; nodeProjectionCount = 1; validationResult = $single }
     'fci-inactive' = @{ severity = 'Review'; nodeProjectionCount = 2; validationResult = { param($s) $s.StartsWith($inactive) } }
@@ -198,7 +216,7 @@ foreach ($language in 'PT','EN') {
     New-Ag 'ag-failed' 'sql-engine' 'HEALTHY' 'Failed'
     New-Ag 'ag-unknown' 'sql-engine' ''
   )
-  Assert-Rows 'ag-on-fci' @(Invoke-Fixture 'ag-on-fci' $recon['ag-on-fci'] $resources) 'availabilityGroupId' @{
+  Assert-RowSet 'ag-on-fci' @(Invoke-Fixture 'ag-on-fci' $recon['ag-on-fci'] $resources) 'availabilityGroupId' @{
     'ag-mixed' = @{ severity = 'Review'; fciRole = 'FailoverClusterNode' }
     'ag-fci' = @{
       severity = 'Review'
@@ -208,7 +226,7 @@ foreach ($language in 'PT','EN') {
       instanceId = { param($s) @($s -split ', ' | Where-Object { $_ -match '/(sql-fci|sql-fci-peer)$' }).Count -eq 2 }
     }
   }
-  Assert-Rows 'ag-summary' @(Invoke-Fixture 'ag-summary' $recon['ag-summary'] $resources) 'availabilityGroupId' @{
+  Assert-RowSet 'ag-summary' @(Invoke-Fixture 'ag-summary' $recon['ag-summary'] $resources) 'availabilityGroupId' @{
     'ag-mixed' = @{ severity = 'Review'; projectionCount = 2; validationResult = $(if ($pt) { 'Saúde diferente entre projeções' } else { 'Health differs across projections' }) }
     'ag-unhealthy' = @{ severity = 'Warning'; projectionCount = 2; validationResult = $(if ($pt) { 'AG sem projeção saudável' } else { 'AG without a healthy projection' }) }
     'ag-failed' = @{ findingStatus = $(if ($pt) { 'Falha informada pela fonte' } else { 'Failure reported by source' }) }
@@ -216,7 +234,7 @@ foreach ($language in 'PT','EN') {
   }
 
   $resources = @(New-Machine 'host-a'; New-Sql 'sql-found' 'host-a'; New-Sql 'sql-residual' 'host-missing')
-  Assert-Rows 'rel-instance-container' @(Invoke-Fixture 'rel-instance-container' $recon['rel-instance-container'] $resources) 'resourceName' @{
+  Assert-RowSet 'rel-instance-container' @(Invoke-Fixture 'rel-instance-container' $recon['rel-instance-container'] $resources) 'resourceName' @{
     'sql-residual' = @{ DaysSinceInventory = 7; sqlStatus = 'Connected' }
   }
 
@@ -228,7 +246,7 @@ foreach ($language in 'PT','EN') {
     New-Sql 'sql-active' 'host-c' 'Paid' 'Engine'
     New-Sql 'sql-pbirs' 'host-c' 'Paid' 'PBIRS'
   )
-  Assert-Rows 'license-associated-hadr' @(Invoke-Fixture 'license-associated-hadr' $recon['license-associated-hadr'] $resources) 'hostName' @{
+  Assert-RowSet 'license-associated-hadr' @(Invoke-Fixture 'license-associated-hadr' $recon['license-associated-hadr'] $resources) 'hostName' @{
     'host-a' = @{ severity = 'Review'; hadrEngines = 1; associatedServices = { param($s) "$s" -match 'SSIS' } }
   }
 
@@ -240,7 +258,7 @@ foreach ($language in 'PT','EN') {
     New-Change 'sql-regular' 0.2 '' 'HADR'; New-Change 'sql-regular' 0.1 'HADR' ''
     New-Change 'sql-removed' 14 'Paid' 'HADR'; New-Change 'sql-removed' 2 'HADR' 'LicenseOnly'; New-Change 'sql-removed' 1 'PAYG' 'HADR'
   )
-  Assert-Rows 'license-type-transitions' @(Invoke-Fixture 'license-type-transitions' $recon['license-type-transitions'] @(New-Sql 'sql-regular' 'host-a' 'HADR') $changes) 'Instance' @{
+  Assert-RowSet 'license-type-transitions' @(Invoke-Fixture 'license-type-transitions' $recon['license-type-transitions'] @(New-Sql 'sql-regular' 'host-a' 'HADR') $changes) 'Instance' @{
     'sql-regular' = @{ Host = 'host-a'; CurrentLicenseType = 'HADR'; Changes = 5; ToActive = 2; ToHADR = 3; severity = 'Review'; FirstChange = $clock.AddDays(-4); LastChange = $clock.AddDays(-0.5) }
     'sql-removed' = @{ Host = ''; CurrentLicenseType = ''; Changes = 3; ToActive = 1; ToHADR = 2; severity = 'Info'; FirstChange = $clock.AddDays(-14) }
   }
@@ -256,7 +274,7 @@ foreach ($language in 'PT','EN') {
   )
   $undetermined = if ($pt) { 'Causa indeterminada' } else { 'Undetermined cause' }
   $noCause = { param($s) $s.StartsWith($undetermined) }
-  Assert-Rows 'conn-extension-health' @(Invoke-Fixture 'conn-extension-health' $recon['conn-extension-health'] $resources) 'parentResourceId' @{
+  Assert-RowSet 'conn-extension-health' @(Invoke-Fixture 'conn-extension-health' $recon['conn-extension-health'] $resources) 'parentResourceId' @{
     "$prefix/$machineType/host-proxy" = @{ uploadCause = 'Proxy'; statusSnippet = { param($s) $s.Length -eq 300 -and -not $s.Contains('proxy') } }
     "$prefix/$machineType/host-firewall" = @{ uploadCause = $(if ($pt) { 'Provável bloqueio de firewall' } else { 'Likely firewall block' }) }
     "$prefix/$machineType/host-401" = @{ uploadCause = $noCause }
@@ -274,7 +292,7 @@ foreach ($language in 'PT','EN') {
     New-Sql 'sql-boundary' 'host-on-time' 'PAYG' -Upload $clock.AddHours(-24).ToString('o')
     New-Machine 'host-paid'; New-Extension 'host-paid' 'Paid'; New-Sql 'sql-paid' 'host-paid' 'Paid'
   )
-  Assert-Rows 'conn-payg-usage-upload' @(Invoke-Fixture 'conn-payg-usage-upload' $recon['conn-payg-usage-upload'] $resources) 'hostName' @{
+  Assert-RowSet 'conn-payg-usage-upload' @(Invoke-Fixture 'conn-payg-usage-upload' $recon['conn-payg-usage-upload'] $resources) 'hostName' @{
     'host-late' = @{ usageUploadStatus = $(if ($pt) { 'Atrasado' } else { 'Overdue' }); ArcStatus = 'Disconnected'; LastUsageUpload = $clock.AddHours(-25) }
     'host-missing' = @{ usageUploadStatus = $(if ($pt) { 'Sem dado' } else { 'No data' }); ArcStatus = 'Connected' }
   }
@@ -296,7 +314,7 @@ foreach ($language in 'PT','EN') {
   $missingMachine = if ($pt) { 'Sem máquina Arc' } else { 'No Arc machine' }
   $inv = @(Invoke-Fixture 'full_inventory' $payg['full_inventory'] $resources)
   $residualId = "$prefix/$machineType/host-residual".ToLowerInvariant()
-  Assert-Rows 'full_inventory' $inv 'MachineName' @{
+  Assert-RowSet 'full_inventory' $inv 'MachineName' @{
     'host-active' = @{ EngineInstances = 2; ServiceInstances = 1; ActiveInstances = 2; HadrInstances = 1; CoreEstimateNotBilling = 8 }
     'host-passive' = @{ EngineInstances = 2; ServiceInstances = 1; ActiveInstances = 1; HadrInstances = 2; CoreEstimateNotBilling = 8 }
     'host-ssis' = @{ EngineInstances = 0; CoreEstimateNotBilling = 8; ValidationFlags = { param($s) $s.Contains($serviceSignal) } }
@@ -304,7 +322,7 @@ foreach ($language in 'PT','EN') {
   }
   foreach ($panel in 'review_table','firstwave_table') {
     $residual = @(Invoke-Fixture $panel $payg[$panel] $resources | Where-Object id -ceq $residualId)
-    Assert-Rows $panel $residual 'id' @{
+    Assert-RowSet $panel $residual 'id' @{
       $residualId = @{
         ReviewReasons = { param($s) $s.Contains($missingMachine) -and -not $s.Contains($serviceSignal) }
         ValidationFlags = { param($s) $s.Contains($missingMachine) -and -not $s.Contains($serviceSignal) }
@@ -316,7 +334,7 @@ foreach ($language in 'PT','EN') {
   if ($coreTotal.Value -ne 24) { throw "$language/Summary expected 24 cores across the synthetic hosts." }
   Write-Output "PASS $language/summary_metrics (24 estimated cores)"
   if ($BaselinePath) {
-    $baseline = Get-Queries $BaselinePath $paygProject $language
+    $baseline = Get-WorkbookQueryMap $BaselinePath $paygProject $language
     $before = @(Invoke-SummaryFixture $baseline['summary_metrics'] $resources)
     $metricValue = { $_.Metric.Replace('excluídos', 'excluidos').Replace('extensão sem Succeeded', 'extensao sem Succeeded') + '=' + $_.Value }
     if ((($summary | ForEach-Object $metricValue) -join "`n") -cne (($before | ForEach-Object $metricValue) -join "`n")) {
@@ -346,7 +364,7 @@ foreach ($language in 'PT','EN') {
   $noVersion = if ($pt) { 'Versão da extensão não reportada' } else { 'Extension version not reported' }
   $ageFinding = { param($s) $s -match 'Revisar idade da versão da extensão SQL|Review SQL extension release age' }
   $modeFinding = { param($s) $s -match 'Agente Arc fora do modo full|Arc agent not in full mode' -and -not (& $ageFinding $s) }
-  Assert-Rows 'platform_support' @(Invoke-Fixture 'platform_support' $payg['platform_support'] $resources) 'MachineName' @{
+  Assert-RowSet 'platform_support' @(Invoke-Fixture 'platform_support' $payg['platform_support'] $resources) 'MachineName' @{
     'host-old' = @{ Findings = $ageFinding; ExtensionVersionStatus = '' }
     'host-boundary' = @{ Findings = $ageFinding; ExtensionVersionStatus = '' }
     'host-missing' = @{ Findings = { param($s) $s -match 'Extensão SQL ausente|SQL extension missing' } }
