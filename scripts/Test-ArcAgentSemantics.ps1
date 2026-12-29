@@ -269,7 +269,10 @@ foreach ($test in @(
   @{ Name = 'latest-populated'; Catalog = '1.3,1.10,1.10'; Selected = 'latest'; Target = '→ 1.10 (latest)'; SummaryTarget = $catalogLabel; Below = 24; At = 2; StatusA = $unlisted; StatusB = $atCatalog; OutlookA = $autoUpgrade; OutlookB = $catalogOutlook; DistA = 2; DistB = 0; MemberA = $noMembership; MemberB = $yesCatalog },
   @{ Name = 'selected-not-published'; Catalog = '1.2'; Selected = '1.10'; Target = '→ 1.10'; SummaryTarget = "${selectedLabel}1.10"; Below = 24; At = 2; StatusA = $below; StatusB = $at; OutlookA = $autoUpgrade; OutlookB = $meetsTarget; DistA = 0; DistB = 0; MemberA = $yesCatalog; MemberB = $noMembership }
 )) {
-  $tokens = $extensionScope + @{ ExtAvailableJson = $test.Catalog; ExtTargetVersion = $test.Selected }
+  $tokens = $extensionScope + @{
+    ExtAvailableJson = $test.Catalog; ExtTargetVersion = $test.Selected
+    ExtCatalogMinimum = '-2'; ExtMinInstalledRank = '-'
+  }
   foreach ($name in 'ExtLatestPublished', 'ExtLatestInstalled') {
     if ($name -eq 'ExtLatestInstalled' -and $tokens.ExtLatestPublished -ne '-') {
       $tokens[$name] = '-'
@@ -325,6 +328,54 @@ foreach ($test in @(
 }
 
 $invalidFixture = $extensionSeed.Replace("case(n<24,'1.2',n<26,'1.10','9.9')", "iff(n<24,'','invalid')")
+function Test-ExtensionCatalogMinimum([bool]$Portuguese) {
+  $language = if ($Portuguese) { 'PT' } else { 'EN' }
+  $catalog = '1.0,1.3,1.9,1.10,1.11,1.10'
+  $scope = $extensionScope + @{ Language = $language; ExtAvailableJson = $catalog }
+  $fixture = $extensionSeed.Replace("case(n<24,'1.2',n<26,'1.10','9.9')", "case(n==0,'invalid',n<24,'1.2',n<26,'1.10','1.0')").
+    Replace('| project id=', "| project subscriptionId='fixture',id=")
+  $invalidSelectorFixture = $invalidFixture.Replace('| project id=', "| project subscriptionId='fixture',id=")
+  $selector = Get-Query -Name 'extensions'
+  $selected = @(Get-ExtensionFixtureRows -Query $selector -Tokens $scope -ExtensionFixture $fixture)
+  $selectedWithoutVersions = @(Get-ExtensionFixtureRows -Query $selector -Tokens $scope -ExtensionFixture $invalidSelectorFixture)
+  if ($selected.Count -ne 1 -or $selectedWithoutVersions.Count -ne 1) {
+    throw 'Expected one extension choice for each filtered fixture.'
+  }
+  $dropdown = ($extensionParameters | Where-Object name -eq 'ExtCatalogMinimum').query
+  $options = @(Get-ExtensionFixtureRows -Query $dropdown -Tokens $scope)
+  $automatic = @($options | Where-Object selected -eq $true)
+  $manual = @($options | Where-Object label -ceq '1.10')
+  $allLabel = if ($Portuguese) { 'Todas as versões' } else { 'All versions' }
+  $all = @($options | Where-Object label -ceq $allLabel)
+  if ($automatic.Count -ne 1 -or $manual.Count -ne 1 -or $all.Count -ne 1) {
+    throw 'Expected a default, one numeric minimum and an all-versions option.'
+  }
+  foreach ($test in @(
+    @{ Name = 'automatic'; Choice = $automatic[0].value; Expected = '1.11,1.10,1.9,1.3,1.2' },
+    @{ Name = 'manual'; Choice = $manual[0].value; Expected = '1.11,1.10' },
+    @{ Name = 'all'; Choice = $all[0].value; Expected = '1.11,1.10,1.9,1.3,1.2,1.0' },
+    @{ Name = 'empty-catalog'; Choice = $automatic[0].value; Expected = '1.10,1.2' },
+    @{ Name = 'no-valid-installation'; Choice = $automatic[0].value; Expected = '1.11,1.10,1.9,1.3,1.0' }
+  )) {
+    $tokens = $scope + @{
+      ExtCatalogMinimum = $test.Choice; ExtMinInstalledRank = $selected[0].CatalogMinInstalledRank
+    }
+    $rowsFixture = $fixture
+    if ($test.Name -eq 'empty-catalog') { $tokens.ExtAvailableJson = '' }
+    if ($test.Name -eq 'no-valid-installation') {
+      $tokens.ExtMinInstalledRank = $selectedWithoutVersions[0].CatalogMinInstalledRank
+      $rowsFixture = $invalidSelectorFixture
+    }
+    $rows = @(Get-ExtensionFixtureRows -Query (Get-Query -Name 'ext-available') -Tokens $tokens -ExtensionFixture $rowsFixture)
+    if (($rows.Version -join ',') -cne $test.Expected) {
+      throw "Catalog minimum $($test.Name) returned [$($rows.Version -join ',')], expected [$($test.Expected)]."
+    }
+    Write-Host "PASS catalog minimum $($test.Name): $($rows.Version -join ',')"
+    $script:caseCount++
+  }
+}
+
+Test-ExtensionCatalogMinimum -Portuguese $pt
 $invalidTokens = $extensionScope + @{ ExtAvailableJson = ''; ExtTargetVersion = 'latest'; ExtLatestPublished = '-' }
 $installedQuery = ($extensionParameters | Where-Object name -eq 'ExtLatestInstalled').query
 $installed = @(Get-ExtensionFixtureRows -Query $installedQuery -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
@@ -390,4 +441,74 @@ foreach ($test in @(
   if ($query -match '\{[A-Za-z][A-Za-z0-9_]*\}') { throw "Unresolved parameter in $($test.Item) fixture: $($Matches[0])" }
   Invoke-Fixture -Name $test.Name -Query ($query + "`n" + $test.Assertion) -ExpectedCount $test.Count
 }
+
+function Test-LearnReleaseWindow([bool]$Portuguese) {
+  $within = if ($Portuguese) { 'Nos últimos 12 meses' } else { 'Within last 12 months' }
+  $outside = if ($Portuguese) { 'Fora dos últimos 12 meses' } else { 'Outside last 12 months' }
+  $unknownDate = if ($Portuguese) { 'Data não confirmada' } else { 'Release date unconfirmed' }
+  $boundary = if ($Portuguese) { 'Mês de corte: dia não informado' } else { 'Boundary month: day not reported' }
+  $reportDay = '2026-12-29'
+  $agentCases = @(
+    @{ version = '1.60.100'; date = '2026-01'; today = $reportDay; expected = $within },
+    @{ version = '1.59.100'; date = '2025-12'; today = $reportDay; expected = $boundary },
+    @{ version = '1.59.100'; date = '2025-12'; today = '2026-12-01'; expected = $within },
+    @{ version = '1.58.100'; date = '2025-11'; today = $reportDay; expected = $outside },
+    @{ version = '1.999.100'; date = ''; today = $reportDay; expected = $unknownDate },
+    @{ version = '1.60.invalid'; date = ''; today = $reportDay; expected = $unknownDate }
+  )
+  $sqlCases = @(
+    @{ version = '1.1.3518.465'; date = '2026-08'; today = $reportDay; expected = $within },
+    @{ version = '1.1.3238.350'; date = '2025-12'; today = $reportDay; expected = $boundary },
+    @{ version = '1.1.3176.319'; date = '2025-09-15'; today = '2026-09-15'; expected = $within },
+    @{ version = '1.1.3176.319'; date = '2025-09-15'; today = '2026-09-16'; expected = $outside },
+    @{ version = '1.1.3599.487'; date = ''; today = $reportDay; expected = $unknownDate },
+    @{ version = ''; date = ''; today = $reportDay; expected = $unknownDate }
+  )
+  foreach ($test in @(
+    @{ Name = 'agent-release-window'; Cases = $agentCases },
+    @{ Name = 'sql-release-window'; Cases = $sqlCases }
+  )) {
+    $itemQuery = Get-Query -Name $test.Name
+    $fixtureQuery = @(
+      Get-Source -Cases $test.Cases
+      '| extend agentVersion=tostring(c.version),ver=tostring(c.version),ObservedAt=todatetime(c.today)'
+      if ($test.Name -eq 'agent-release-window') {
+        Get-Line -Query $itemQuery -Prefix '| extend AgentSeries='
+      } else {
+        Get-Line -Query $itemQuery -Prefix '| extend vp='
+        Get-Line -Query $itemQuery -Prefix '| extend vr='
+      }
+      Get-Line -Query $itemQuery -Prefix '| extend ReleaseDate='
+      (Get-Line -Query $itemQuery -Prefix '| extend releaseStart=').Replace('now()', 'ObservedAt')
+      (Get-Line -Query $itemQuery -Prefix '| extend ReleaseWindow=').Replace('now()', 'ObservedAt')
+      '| project Version=tostring(c.version),Date=ReleaseDate,Window=ReleaseWindow,Passed=ReleaseDate==tostring(c[''date'']) and ReleaseWindow==tostring(c.expected)'
+    ) -join "`n"
+    Invoke-Fixture -Name $test.Name -Query $fixtureQuery -ExpectedCount $test.Cases.Count
+  }
+}
+
+Test-LearnReleaseWindow -Portuguese $pt
+function Test-SqlReleaseDisplay {
+  $query = Get-Query -Name 'sql-release-window'
+  $scope = $extensionScope.Clone()
+  $scope.ExtPublisher = 'Microsoft.AzureData'
+  $scope.ExtType = 'WindowsAgent.SqlServer'
+  $fixture = $extensionSeed.Replace('"publisher":"test","type":"test"', '"publisher":"Microsoft.AzureData","type":"WindowsAgent.SqlServer"').
+    Replace("case(n<24,'1.2',n<26,'1.10','9.9')", "iff(n<24,'1.1.3176.319','1.1.3599.487')")
+  $rows = @(Get-ExtensionFixtureRows -Query $query -Tokens $scope -ExtensionFixture $fixture)
+  if ($rows.Count -ne 1 -or $rows[0].InstalledVersion -cne '1.1.3176.319' -or
+      $rows[0].ReleaseMonth -cne '2025-09' -or $rows[0].Servers -ne 24) {
+    throw 'Expected one documented SQL version with month precision and no undated versions.'
+  }
+  $noDates = @(Get-ExtensionFixtureRows -Query $query -Tokens $scope -ExtensionFixture ($fixture.Replace('1.1.3176.319', '1.1.3609.491')))
+  if ($noDates.Count) { throw 'The SQL release view must have no rows when all release dates are unconfirmed.' }
+  Write-Host 'PASS sql-release-display (documented month only; no rows when no dates are confirmed)'
+  $script:caseCount += 2
+}
+
+Test-SqlReleaseDisplay
+$otherExtension = @(Get-ExtensionFixtureRows -Query (Get-Query -Name 'sql-release-window') -Tokens $extensionScope)
+if ($otherExtension.Count -ne 0) { throw 'The SQL release window must not classify another publisher or extension type.' }
+Write-Host 'PASS sql-release-window-not-applied-to-other-extensions'
+$script:caseCount++
 Write-Host "All $script:caseCount anonymous semantic cases passed. This does not validate portal rendering or official support."

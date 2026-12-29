@@ -50,8 +50,11 @@ if ($Worker) {
       [Console]::WriteLine("OBSERVED=$($Query.Substring(8))")
       [pscustomobject]@{ value = $Query.Substring(8) }
     } elseif ($Query -eq 'extensions') {
-      [pscustomobject]@{ Publisher = 'MockPublisher'; ExtensionType = 'MockType'; Location = 'MockLocation'; CatalogSubscription = '00000000-0000-0000-0000-000000000001' }
-    } elseif ($Query -eq 'extension-versions') {
+      [pscustomobject]@{ Publisher = 'MockPublisher'; ExtensionType = 'MockType'; Location = 'MockLocation'; CatalogSubscription = '00000000-0000-0000-0000-000000000001'; CatalogMinInstalledRank = '1000020000000000' }
+    } elseif ($Query -eq 'catalog-minimum:1.69') {
+      [pscustomobject]@{ value = '-2'; selected = $false }
+      [pscustomobject]@{ value = '-1'; selected = $true }
+    } elseif ($Query -eq 'extension-versions:-1/1000020000000000') {
       [pscustomobject]@{ Version = '1.69' }
     } elseif ($Query -eq 'choices') {
       [pscustomobject]@{ value = 'first'; selected = $false }
@@ -481,15 +484,19 @@ if ($Worker) {
         ) }
       })
       if ($Case -eq 'selection-drill-targets') {
+        $selection.content.exportedParameters += @{ fieldName = 'CatalogMinInstalledRank'; parameterName = 'ExtMinInstalledRank' }
         $visible = @{ parameterName = 'ExtType'; comparison = 'isNotEqualTo' }
         $tabItems = $items[0].content.items
         $tabItems[0] | Add-Member -NotePropertyName conditionalVisibility -NotePropertyValue $visible
+        $minimum = New-Parameter -Name 'ExtCatalogMinimum' -Query 'catalog-minimum:{ExtAvailableJson}'
+        $minimum.type = 2
         $tabItems[0].content.parameters += @(
           (New-Parameter -Name 'ExtLatestPublished' -Query 'derive:{ExtAvailableJson}'),
-          (New-Parameter -Name 'ExtLatestInstalled' -Query 'derive:{ExtLatestPublished}')
+          (New-Parameter -Name 'ExtLatestInstalled' -Query 'derive:{ExtLatestPublished}'),
+          $minimum
         )
         $items[0].content.items += @(foreach ($name in 'ext-available', 'ext-target-summary', 'ext-detail') {
-          $query = if ($name -eq 'ext-available') { 'extension-versions' }
+          $query = if ($name -eq 'ext-available') { 'extension-versions:{ExtCatalogMinimum}/{ExtMinInstalledRank}' }
           else { 'observe:{ExtAvailableJson}/{ExtLatestPublished}/{ExtLatestInstalled}/{ExtTargetVersion}' }
           $item = New-Query -Name $name -Query $query
           $item | Add-Member -NotePropertyName conditionalVisibility -NotePropertyValue $visible
