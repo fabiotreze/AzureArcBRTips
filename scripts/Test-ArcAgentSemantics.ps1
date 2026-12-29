@@ -231,7 +231,7 @@ resources | take 1 | extend fixtureRows=dynamic([$indices]) | mv-expand n=fixtur
 | extend host=strcat('host-',n)
 | project id=strcat('fixture/',host),name=host,resourceGroup='fixture',properties=parse_json(strcat('{"osType":"',iff(n==26,'linux','windows'),'","status":"',iff(n==27,'Expired','Connected'),'","agentUpgrade":{"enableAutomaticUpgrade":',iff(n==28,'false','true'),'}}'))
 "@
-function Get-ExtensionFixtureRows($Query, $Tokens, $ExtensionFixture = $extensionSeed) {
+function Get-ExtensionFixtureRow($Query, $Tokens, $ExtensionFixture = $extensionSeed) {
   $query = $Query.Replace("resources`n| where type =~ 'microsoft.hybridcompute/machines/extensions'", $ExtensionFixture).
     Replace("resources`n    | where type =~ 'microsoft.hybridcompute/machines'", $machineSeed)
   foreach ($key in $Tokens.Keys) { $query = $query.Replace("{$key}", $Tokens[$key]) }
@@ -279,18 +279,18 @@ foreach ($test in @(
       continue
     }
     $parameterQuery = ($extensionParameters | Where-Object name -eq $name).query
-    $reference = @(Get-ExtensionFixtureRows -Query $parameterQuery -Tokens $tokens)
+    $reference = @(Get-ExtensionFixtureRow -Query $parameterQuery -Tokens $tokens)
     if ($reference.Count -ne 1) { throw "$($test.Name)/$name did not return one reference." }
     $tokens[$name] = $reference[0].value
   }
-  $tiles = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-target-summary') -Tokens $tokens)
+  $tiles = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-target-summary') -Tokens $tokens)
   if ($tiles.Count -ne 3 -or ($tiles.Metric -join '|') -cne "$below|$at|$unknown" -or
       ($tiles.Value -join ',') -cne "$($test.Below),$($test.At),0" -or
       $tiles[0].Subtitle -cne "$totalLabel$($test.SummaryTarget)" -or
       @($tiles | Select-Object -Skip 1 | Where-Object Subtitle).Count) {
     throw "$($test.Name) returned the wrong target tiles: $($tiles | ConvertTo-Json -Compress)"
   }
-  $detail = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $tokens)
+  $detail = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-detail') -Tokens $tokens)
   if ($detail.Count -ne 26 -or @($detail.Server | Sort-Object -Unique).Count -ne 26 -or
       @($detail | Where-Object InstalledVersion -eq '1.2').Count -ne 24) {
     throw "$($test.Name) expected exactly 26 filtered servers."
@@ -305,7 +305,7 @@ foreach ($test in @(
       throw "$($test.Name) returned the wrong comparison: $($row | ConvertTo-Json -Compress)"
     }
   }
-  $versions = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-available') -Tokens $tokens)
+  $versions = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-available') -Tokens $tokens)
   $expectedVersions = if ($test.Name -eq 'latest-populated') { '1.10,1.3,1.2' } else { '1.10,1.2' }
   if (($versions.Version -join ',') -cne $expectedVersions -or
       ($versions[0].PSObject.Properties.Name -join ',') -cne 'Version,PublishedByAzure') {
@@ -316,7 +316,7 @@ foreach ($test in @(
   if ($test.Name -eq 'latest-empty') {
     $manualOutlook = if ($pt) { 'Upgrade manual ou ativar a atualização automática' } else { 'Manual upgrade or enable auto-upgrade' }
     $manualFixture = $extensionSeed.Replace('"enableAutomaticUpgrade":true', '"enableAutomaticUpgrade":false')
-    $manual = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $tokens -ExtensionFixture $manualFixture)
+    $manual = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-detail') -Tokens $tokens -ExtensionFixture $manualFixture)
     if ($manual.Count -ne 26 -or
         @($manual | Where-Object { $_.VersionStatus -ceq $below -and $_.UpgradeOutlook -ceq $manualOutlook }).Count -ne 24 -or
         @($manual | Where-Object { $_.VersionStatus -ceq $at -and $_.UpgradeOutlook -ceq $highestInstalled }).Count -ne 2) {
@@ -336,13 +336,13 @@ function Test-ExtensionCatalogMinimum([bool]$Portuguese) {
     Replace('| project id=', "| project subscriptionId='fixture',id=")
   $invalidSelectorFixture = $invalidFixture.Replace('| project id=', "| project subscriptionId='fixture',id=")
   $selector = Get-Query -Name 'extensions'
-  $selected = @(Get-ExtensionFixtureRows -Query $selector -Tokens $scope -ExtensionFixture $fixture)
-  $selectedWithoutVersions = @(Get-ExtensionFixtureRows -Query $selector -Tokens $scope -ExtensionFixture $invalidSelectorFixture)
+  $selected = @(Get-ExtensionFixtureRow -Query $selector -Tokens $scope -ExtensionFixture $fixture)
+  $selectedWithoutVersions = @(Get-ExtensionFixtureRow -Query $selector -Tokens $scope -ExtensionFixture $invalidSelectorFixture)
   if ($selected.Count -ne 1 -or $selectedWithoutVersions.Count -ne 1) {
     throw 'Expected one extension choice for each filtered fixture.'
   }
   $dropdown = ($extensionParameters | Where-Object name -eq 'ExtCatalogMinimum').query
-  $options = @(Get-ExtensionFixtureRows -Query $dropdown -Tokens $scope)
+  $options = @(Get-ExtensionFixtureRow -Query $dropdown -Tokens $scope)
   $automatic = @($options | Where-Object selected -eq $true)
   $manual = @($options | Where-Object label -ceq '1.10')
   $allLabel = if ($Portuguese) { 'Todas as versões' } else { 'All versions' }
@@ -366,7 +366,7 @@ function Test-ExtensionCatalogMinimum([bool]$Portuguese) {
       $tokens.ExtMinInstalledRank = $selectedWithoutVersions[0].CatalogMinInstalledRank
       $rowsFixture = $invalidSelectorFixture
     }
-    $rows = @(Get-ExtensionFixtureRows -Query (Get-Query -Name 'ext-available') -Tokens $tokens -ExtensionFixture $rowsFixture)
+    $rows = @(Get-ExtensionFixtureRow -Query (Get-Query -Name 'ext-available') -Tokens $tokens -ExtensionFixture $rowsFixture)
     if (($rows.Version -join ',') -cne $test.Expected) {
       throw "Catalog minimum $($test.Name) returned [$($rows.Version -join ',')], expected [$($test.Expected)]."
     }
@@ -378,12 +378,12 @@ function Test-ExtensionCatalogMinimum([bool]$Portuguese) {
 Test-ExtensionCatalogMinimum -Portuguese $pt
 $invalidTokens = $extensionScope + @{ ExtAvailableJson = ''; ExtTargetVersion = 'latest'; ExtLatestPublished = '-' }
 $installedQuery = ($extensionParameters | Where-Object name -eq 'ExtLatestInstalled').query
-$installed = @(Get-ExtensionFixtureRows -Query $installedQuery -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
+$installed = @(Get-ExtensionFixtureRow -Query $installedQuery -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
 if ($installed.Count -ne 1 -or $installed[0].value -cne '-') {
   throw 'Expected no reference from the installed-version parameter when all versions are missing or invalid.'
 }
 $invalidTokens.ExtLatestInstalled = $installed[0].value
-$invalid = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-detail') -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
+$invalid = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-detail') -Tokens $invalidTokens -ExtensionFixture $invalidFixture)
 $invalidStatus = if ($pt) { 'Desconhecida (versão instalada ausente ou inválida)' } else { 'Unknown (installed version missing or invalid)' }
 $invalidOutlook = if ($pt) { 'Versão instalada desconhecida; investigar' } else { 'Unknown installed version; investigate' }
 # ARG's arg_max can blank the source version text when every rank is null.
@@ -396,7 +396,7 @@ $script:caseCount++
 
 $emptyTokens = $tokens.Clone()
 $emptyTokens.OsFilter = "'unsupported-fixture-os'"
-$emptyTiles = @(Get-ExtensionFixtureRows -Query (Get-Query 'ext-target-summary') -Tokens $emptyTokens)
+$emptyTiles = @(Get-ExtensionFixtureRow -Query (Get-Query 'ext-target-summary') -Tokens $emptyTokens)
 $emptySubtitle = if ($pt) { 'de 0 servidores · Alvo: 1.10' } else { 'of 0 servers · Target: 1.10' }
 if ($emptyTiles.Count -ne 3 -or ($emptyTiles.Value -join ',') -cne '0,0,0' -or $emptyTiles[0].Subtitle -cne $emptySubtitle) {
   throw 'An empty extension scope must keep the selected target and report zero servers.'
@@ -495,19 +495,19 @@ function Test-SqlReleaseDisplay {
   $scope.ExtType = 'WindowsAgent.SqlServer'
   $fixture = $extensionSeed.Replace('"publisher":"test","type":"test"', '"publisher":"Microsoft.AzureData","type":"WindowsAgent.SqlServer"').
     Replace("case(n<24,'1.2',n<26,'1.10','9.9')", "iff(n<24,'1.1.3176.319','1.1.3599.487')")
-  $rows = @(Get-ExtensionFixtureRows -Query $query -Tokens $scope -ExtensionFixture $fixture)
+  $rows = @(Get-ExtensionFixtureRow -Query $query -Tokens $scope -ExtensionFixture $fixture)
   if ($rows.Count -ne 1 -or $rows[0].InstalledVersion -cne '1.1.3176.319' -or
       $rows[0].ReleaseMonth -cne '2025-09' -or $rows[0].Servers -ne 24) {
     throw 'Expected one documented SQL version with month precision and no undated versions.'
   }
-  $noDates = @(Get-ExtensionFixtureRows -Query $query -Tokens $scope -ExtensionFixture ($fixture.Replace('1.1.3176.319', '1.1.3609.491')))
+  $noDates = @(Get-ExtensionFixtureRow -Query $query -Tokens $scope -ExtensionFixture ($fixture.Replace('1.1.3176.319', '1.1.3609.491')))
   if ($noDates.Count) { throw 'The SQL release view must have no rows when all release dates are unconfirmed.' }
   Write-Host 'PASS sql-release-display (documented month only; no rows when no dates are confirmed)'
   $script:caseCount += 2
 }
 
 Test-SqlReleaseDisplay
-$otherExtension = @(Get-ExtensionFixtureRows -Query (Get-Query -Name 'sql-release-window') -Tokens $extensionScope)
+$otherExtension = @(Get-ExtensionFixtureRow -Query (Get-Query -Name 'sql-release-window') -Tokens $extensionScope)
 if ($otherExtension.Count -ne 0) { throw 'The SQL release window must not classify another publisher or extension type.' }
 Write-Host 'PASS sql-release-window-not-applied-to-other-extensions'
 $script:caseCount++
