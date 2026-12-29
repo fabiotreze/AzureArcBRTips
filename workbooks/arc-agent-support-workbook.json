@@ -416,7 +416,7 @@
     {
       "type": 1,
       "content": {
-        "json": "##### Rules\n- **Configured window:** fewer than {SupportWindow} minor versions behind the reference; not months or support.\n- **On track:** enabled, minimum version met, connected, last attempt not failed, distance ≤ {AutoUpgradeTolerance}. A heuristic; local prerequisites and OS compatibility are not verified.\n- **Configured floor:** {SecurityFloorVersion}; not a security certification or an all-OS vulnerability finding.\n\n**Support is not automatically verified.** Check [release dates](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) and **both [OS tables](https://learn.microsoft.com/azure/azure-arc/servers/prerequisites)**, including architecture and notes. Catalog presence and `Succeeded` do not establish support. Escalate ambiguities or undeclared dates to Microsoft support; do not infer an end date. A filled *Latest override* takes priority over all sources: update or clear it after each release."
+        "json": "##### Rules\n- **Configured window:** fewer than {SupportWindow} minor versions behind the reference; not months or support.\n- **On track:** enabled, minimum version met, connected, last attempt not failed, distance ≤ {AutoUpgradeTolerance}. A heuristic; local prerequisites and OS compatibility are not verified.\n- **Configured floor:** {SecurityFloorVersion}; not a security certification or an all-OS vulnerability finding.\n\nThe Learn release window uses documented dates for the agent and SQL extension, checked on 2026-12-29. A missing date or a boundary month without a day is not classified as outside the window.\n\n**Support is not automatically verified.** Check [release dates](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) and **both [OS tables](https://learn.microsoft.com/azure/azure-arc/servers/prerequisites)**, including architecture and notes. Catalog presence and `Succeeded` do not establish support. Escalate ambiguities or undeclared dates to Microsoft support; do not infer an end date. A filled *Latest override* takes priority over all sources: update or clear it after each release."
       },
       "name": "rules-note-en",
       "conditionalVisibilities": [
@@ -2672,6 +2672,86 @@
               }
             },
             "name": "inventory"
+          },
+          {
+            "type": 1,
+            "content": {
+              "json": "By agent series, with the Inventory filters. Dates from [Learn](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) and the [archive](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes-archive), checked on 2026-12-29. The window does not assess OS or architecture support."
+            },
+            "name": "cap-agent-release-window-en"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines'\n| extend cmManaged = not(tostring(['kind']) =~ 'ConfigManagerConnector') and tostring(tags.ConnectorType) =~ 'ConfigurationManager' and isnotempty(tostring(tags.OnPremisesConnectorResourceId))\r\n| extend cmInventoryOnly = cmManaged and isempty(tostring(properties.agentVersion)) and (isempty(tostring(properties.status)) or tostring(properties.status) =~ 'AwaitingConnection'), inventorySource = case(tostring(['kind']) =~ 'ConfigManagerConnector', 'Configuration Manager connector', cmManaged, 'Configuration Manager device', 'Azure Arc')\n| extend p = properties\n| extend osType = tolower(tostring(p.osType)), agentVersion = tostring(p.agentVersion), status = tostring(p.status)\n| extend agentRank = iff(isempty(agentVersion), int(null), toint(split(agentVersion, '.')[0]) * 1000 + toint(split(agentVersion, '.')[1]))\n| extend autoUpgradeEnabled = tobool(p.agentUpgrade.enableAutomaticUpgrade), desiredVersion = tostring(p.agentUpgrade.desiredVersion), lastAttemptStatus = iff(isempty(tostring(p.agentUpgrade.lastAttemptStatus)), '', strcat(toupper(substring(tostring(p.agentUpgrade.lastAttemptStatus), 0, 1)), tolower(substring(tostring(p.agentUpgrade.lastAttemptStatus), 1)))), lastAttemptDesiredVersion = tostring(p.agentUpgrade.lastAttemptDesiredVersion), lastAttemptTimestamp = todatetime(p.agentUpgrade.lastAttemptTimestamp), lastAttemptMessage = tostring(p.agentUpgrade.lastAttemptMessage)\n| extend lastStatusChange = todatetime(p.lastStatusChange), osSku = tostring(p.osSku), osName = tostring(p.osName), osVersion = tostring(p.osVersion), architecture = tostring(p.detectedProperties.architecture), machineFqdn = tostring(p.machineFqdn), machineKind = tostring(kind), cloudProvider = tostring(p.detectedProperties.cloudprovider), proxyUrl = tostring(p.agentConfiguration.proxyUrl)\n| project id = tolower(id), name, subscriptionId, resourceGroup, location, osType, agentVersion, agentRank, status, autoUpgradeEnabled, desiredVersion, lastAttemptStatus, lastAttemptDesiredVersion, lastAttemptTimestamp, lastAttemptMessage, lastStatusChange, osSku, osName, osVersion, architecture, machineFqdn, machineKind, cloudProvider, proxyUrl, cmInventoryOnly, inventorySource\n| extend fleetRow = split(tostring(split(strcat(';', '{FleetRef}'), strcat(';', osType, '|'))[1]), ';')[0]\n| extend fleetPart = split(tostring(fleetRow), '|')\n| extend fleetMaxRank = toint(tostring(fleetPart[0])), desiredMaxRank = toint(tostring(fleetPart[1])), attemptMaxRank = toint(tostring(fleetPart[2])), catalogMaxRank = toint(tostring(fleetPart[3])), catalogOldestRank = toint(tostring(fleetPart[4])), catalogSize = toint(tostring(fleetPart[5])), catalogList = tostring(fleetPart[6])\n| project-away fleetRow, fleetPart\n| extend targetMaxRank = iff(isnull(desiredMaxRank) or (isnotnull(attemptMaxRank) and attemptMaxRank > desiredMaxRank), attemptMaxRank, desiredMaxRank)\n| extend overrideRank = iff(isempty('{LatestOverride}'), int(null), toint(split('{LatestOverride}', '.')[0]) * 1000 + toint(split('{LatestOverride}', '.')[1]))\n| extend c1 = coalesce(catalogMaxRank, -1), c2 = coalesce(targetMaxRank, -1), c3 = iff('{IncludeFleetMax}' == 'Yes', coalesce(fleetMaxRank, -1), -1), c4 = iff(isnull(targetMaxRank) and '{AnyOsTarget}' != 'none' and isnotempty('{AnyOsTarget}'), toint(split('{AnyOsTarget}', '.')[0]) * 1000 + toint(split('{AnyOsTarget}', '.')[1]), -1)\n| extend autoLatest = max_of(c1, c2, c3, c4)\n| extend latestRank = case(isnotnull(overrideRank), overrideRank, autoLatest >= 0, autoLatest, int(null))\n| extend latestSource = case(isnotnull(overrideRank), 'Manual override', isnull(latestRank), 'Unavailable', latestRank == c2, 'Azure auto-upgrade target', latestRank == c4, 'Azure auto-upgrade target (other OS)', latestRank == c1, 'Azure latest endpoint', 'Fleet maximum')\n| extend minAutoRank = toint(split('{MinAutoUpgradeVersion}', '.')[0]) * 1000 + toint(split('{MinAutoUpgradeVersion}', '.')[1])\n| extend desiredRank = iff(isempty(desiredVersion), int(null), toint(split(desiredVersion, '.')[0]) * 1000 + toint(split(desiredVersion, '.')[1]))\n| extend officialLatest = iff(isnull(latestRank), '-', strcat(tostring(latestRank / 1000), '.', tostring(latestRank % 1000)))\n| extend agentMajorMinor = iff(isnull(agentRank), 'Unknown', strcat(tostring(agentRank / 1000), '.', tostring(agentRank % 1000)))\n| extend inCatalog = isnotnull(agentRank) and catalogList contains strcat(',', tostring(agentRank), ',')\n| extend catalogMatch = case(isnull(agentRank), 'No agent version reported', isnull(catalogSize) or catalogSize == 0, 'Catalog API returned nothing', inCatalog, 'Listed in catalog API', agentRank > catalogMaxRank, 'Newer than catalog API', agentRank < catalogOldestRank, 'Older than catalog API', 'Not listed (gap)')\n| extend versionsBehind = iff(isnull(agentRank) or isnull(latestRank), int(null), iff(latestRank > agentRank, latestRank - agentRank, 0))\n| extend versionComparison = case(isnull(agentRank) or isnull(latestRank), 'Unknown', agentRank > latestRank, 'Ahead of reference', agentRank == latestRank, 'At reference', versionsBehind < toint('{SupportWindow}'), 'Within configured window', 'Outside configured window')\n| extend autoUpgradeLabel = case(cmInventoryOnly, 'N/A', autoUpgradeEnabled == true, 'Enabled', autoUpgradeEnabled == false, 'Disabled', 'N/A')\n| extend upgradeHealth = case(isnull(agentRank), 'Unknown', agentRank < minAutoRank, 'Below minimum (manual upgrade)', autoUpgradeLabel == 'N/A', 'Unknown enablement', autoUpgradeLabel == 'Disabled', 'Disabled (minimum met)', lastAttemptStatus =~ 'Failed', 'Failing', isempty(status), 'Unknown', status != 'Connected', 'Blocked (not connected)', isnull(latestRank), 'Unknown reference', versionsBehind <= toint('{AutoUpgradeTolerance}'), 'On track', 'Lagging')\n| extend desiredVsOfficial = case(isnull(desiredRank), '-', isnull(latestRank), 'Latest unavailable', desiredRank >= latestRank, 'Targets latest', 'Targets older than latest')\n| extend upgradeStatus = case(isnull(desiredRank), '-', agentRank >= desiredRank, 'Completed', status != 'Connected', 'Pending (disconnected)', 'Pending')\n| extend daysInStatus = datetime_diff('day', now(), lastStatusChange)\n| extend floorRank = iff(isempty('{SecurityFloorVersion}'), int(null), toint(split('{SecurityFloorVersion}', '.')[0]) * 1000 + toint(split('{SecurityFloorVersion}', '.')[1]))\n| extend securityFloor = case(isnull(floorRank), 'Not evaluated', isnull(agentRank), 'Unknown', agentRank < floorRank, 'Below security floor', 'At or above configured floor')\n| where osType in ({OsFilter}) or 'All' in ({OsFilter})\n| where status in ({StatusFilter}) or 'All' in ({StatusFilter})\n| where versionComparison in ({SupportFilter}) or 'All' in ({SupportFilter})\n| where autoUpgradeLabel in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n| where not(cmInventoryOnly)\n| extend AgentSeries=extract(@'^([0-9]+\\.[0-9]+)(\\.[0-9]+){0,2}$',1,agentVersion)\n| extend ReleaseDate=tostring(split(tostring(split(';1.71|2026-12;1.70|2026-11;1.69|2026-10;1.68|2026-09;1.67|2026-08;1.66|2026-07;1.65|2026-06;1.64|2026-05;1.63|2026-04;1.62|2026-03;1.61|2026-02;1.60|2026-01;1.59|2025-12;1.58|2025-11;1.57|2025-10;1.56|2025-09;1.55|2025-08;1.54|2025-07;1.53|2025-06;1.52|2025-05;1.51|2025-04;1.50|2025-03;1.49|2025-02;1.48|2025-01;1.47|2024-10;1.46|2024-09;1.45|2024-08;1.44|2024-07;1.43|2024-06;1.42|2024-05;1.41|2024-05;1.40|2024-04;1.39|2024-03;1.38|2024-02;1.37|2023-12;1.36|2023-11;1.35|2023-10;1.34|2023-09;1.33|2023-08;1.32|2023-07;1.31|2023-06;1.30|2023-05;1.29|2023-04;1.28|2023-03;1.27|2023-02;1.26|2023-01;1.25|2023-01;1.24|2022-11;1.23|2022-10;1.22|2022-09;1.21|2022-08;1.20|2022-07;1.19|2022-06;1.18|2022-05;1.17|2022-04;1.16|2022-03;1.15|2022-02;1.14|2022-01;1.13|2021-11;1.12|2021-10;1.11|2021-09;1.10|2021-08;1.9|2021-07;1.8|2021-07;1.7|2021-06;1.6|2021-05;1.5|2021-04;1.4|2021-03;1.3|2020-12;1.2|2020-11;1.1|2020-10;1.0|2020-09;',strcat(';',AgentSeries,'|'))[1]),';')[0])\n| extend releaseStart=todatetime(strcat(ReleaseDate,iff(strlen(ReleaseDate)==7,'-01',''))),releaseCutoff=datetime_add('month',-12,startofday(now()))\n| extend ReleaseWindow=case(isnull(releaseStart) or releaseStart>now(),'Release date unconfirmed',releaseStart>=releaseCutoff,'Within last 12 months',iff(strlen(ReleaseDate)==7,endofmonth(releaseStart),releaseStart)<releaseCutoff,'Outside last 12 months','Boundary month: day not reported')\n| summarize Servers=count() by AgentSeries=iff(isempty(AgentSeries),'-',AgentSeries),ReleaseDate,ReleaseWindow,seriesRank=iff(isempty(AgentSeries),int(null),agentRank)\n| order by seriesRank desc\n| project AgentSeries,ReleaseDate=iff(isempty(ReleaseDate),'-',ReleaseDate),ReleaseWindow,Servers\n",
+              "size": 1,
+              "title": "Agent release window · 12 months",
+              "showExportToExcel": true,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscriptions}"
+              ],
+              "visualization": "table",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "ReleaseWindow",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Within last 12 months",
+                          "representation": "info",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Outside last 12 months",
+                          "representation": "warning",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Release date unconfirmed",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Boundary month: day not reported",
+                          "representation": "unknown",
+                          "text": "{0}{1}"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "labelSettings": [
+                  {
+                    "columnId": "AgentSeries",
+                    "label": "Agent series"
+                  },
+                  {
+                    "columnId": "ReleaseDate",
+                    "label": "Release in Learn"
+                  },
+                  {
+                    "columnId": "ReleaseWindow",
+                    "label": "Release window (12 months)"
+                  },
+                  {
+                    "columnId": "Servers",
+                    "label": "Servers"
+                  }
+                ],
+                "rowLimit": 1000
+              }
+            },
+            "name": "agent-release-window"
           }
         ],
         "title": ""
@@ -3954,7 +4034,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), Publisher = tostring(properties.publisher), ExtensionType = tostring(properties.type), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion)), State = tostring(properties.provisioningState), au = tobool(properties.enableAutomaticUpgrade)\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id)\n) on machineId\n| extend vr = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| summarize auRows = countif(au == true), failedRows = countif(State =~ 'Failed'), CatalogSubscription = take_any(subscriptionId) by machineId, Publisher, ExtensionType, ver, vr, location\n| summarize n = count(), auOn = countif(auRows > 0), failed = countif(failedRows > 0), locs = make_set(location), CatalogSubscription = take_any(CatalogSubscription) by Publisher, ExtensionType, ver, vr, location\n| order by vr desc, ver asc\n| summarize Machines = sum(n), AutoUpgradeOn = sum(auOn), Failed = sum(failed), InstalledVersions = make_list(ver), VersionCount = count(), VersionsInUse = make_list(strcat(ver, ' (', tostring(n), ')')), Locations = make_set(tostring(locs[0])), CatalogSubscription = take_any(CatalogSubscription) by Publisher, ExtensionType, location\n| extend NewestInstalled = iff(isempty(tostring(InstalledVersions[0])), 'Unknown', tostring(InstalledVersions[0])), OldestInstalled = iff(isempty(tostring(InstalledVersions[array_length(InstalledVersions) - 1])), 'Unknown', tostring(InstalledVersions[array_length(InstalledVersions) - 1])), Location = location, AutoUpgradePct = iff(Machines > 0, round(100.0 * AutoUpgradeOn / Machines, 1), 0.0)\n| extend AutoUpgradeCoverage = case(AutoUpgradeOn == Machines, 'All enabled', AutoUpgradeOn == 0, 'Disabled', 'Partial'), Consistency = iff(VersionCount == 1, 'Single version', 'Mixed versions')\n| order by Failed desc, Machines desc\n| project Publisher, ExtensionType, Machines, AutoUpgradeCoverage, AutoUpgradePct, NewestInstalled, OldestInstalled, Consistency, VersionsInUse = strcat_array(VersionsInUse, ', '), Failed, Location, CatalogSubscription\n| extend isPt = '{Language}' == 'PT'\n| extend AutoUpgradeCoverage = iff(isPt, case(AutoUpgradeCoverage == 'All enabled', 'Todas ativadas', AutoUpgradeCoverage == 'Partial', 'Parcial', AutoUpgradeCoverage == 'Disabled', 'Desativado', AutoUpgradeCoverage), AutoUpgradeCoverage), Consistency = iff(isPt, case(Consistency == 'Single version', 'Versão única', Consistency == 'Mixed versions', 'Versões mistas', Consistency), Consistency), NewestInstalled = iff(isPt, case(NewestInstalled == 'Unknown', 'Desconhecida', NewestInstalled), NewestInstalled), OldestInstalled = iff(isPt, case(OldestInstalled == 'Unknown', 'Desconhecida', OldestInstalled), OldestInstalled)\n| project-away isPt",
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| extend machineId = tolower(tostring(split(id, '/extensions/')[0])), Publisher = tostring(properties.publisher), ExtensionType = tostring(properties.type), ver = iff(isnotempty(tostring(properties.instanceView.typeHandlerVersion)), tostring(properties.instanceView.typeHandlerVersion), tostring(properties.typeHandlerVersion)), State = tostring(properties.provisioningState), au = tobool(properties.enableAutomaticUpgrade)\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend _os = tolower(tostring(properties.osType)), _st = tostring(properties.status), _au = case(tobool(properties.agentUpgrade.enableAutomaticUpgrade) == true, 'Enabled', tobool(properties.agentUpgrade.enableAutomaticUpgrade) == false, 'Disabled', 'N/A')\n    | where _os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where _st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where _au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId = tolower(id)\n) on machineId\n| extend vr = (coalesce(tolong(split(ver, '.')[0]), 0) * 1000000000000000 + coalesce(tolong(split(ver, '.')[1]), 0) * 10000000000 + coalesce(tolong(split(ver, '.')[2]), 0) * 100000 + coalesce(tolong(split(ver, '.')[3]), 0))\n| summarize auRows = countif(au == true), failedRows = countif(State =~ 'Failed'), CatalogSubscription = take_any(subscriptionId) by machineId, Publisher, ExtensionType, ver, vr, location\n| summarize n = count(), auOn = countif(auRows > 0), failed = countif(failedRows > 0), locs = make_set(location), CatalogSubscription = take_any(CatalogSubscription) by Publisher, ExtensionType, ver, vr, location\n| order by vr desc, ver asc\n| summarize Machines = sum(n), AutoUpgradeOn = sum(auOn), Failed = sum(failed), InstalledVersions = make_list(ver), VersionCount = count(), VersionsInUse = make_list(strcat(ver, ' (', tostring(n), ')')), Locations = make_set(tostring(locs[0])), CatalogSubscription = take_any(CatalogSubscription), CatalogMinInstalledRank = min(iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(split(ver,'.')[0])<9223,vr,long(null))) by Publisher, ExtensionType, location\n| extend NewestInstalled = iff(isempty(tostring(InstalledVersions[0])), 'Unknown', tostring(InstalledVersions[0])), OldestInstalled = iff(isempty(tostring(InstalledVersions[array_length(InstalledVersions) - 1])), 'Unknown', tostring(InstalledVersions[array_length(InstalledVersions) - 1])), Location = location, AutoUpgradePct = iff(Machines > 0, round(100.0 * AutoUpgradeOn / Machines, 1), 0.0)\n| extend AutoUpgradeCoverage = case(AutoUpgradeOn == Machines, 'All enabled', AutoUpgradeOn == 0, 'Disabled', 'Partial'), Consistency = iff(VersionCount == 1, 'Single version', 'Mixed versions')\n| order by Failed desc, Machines desc\n| project Publisher, ExtensionType, Machines, AutoUpgradeCoverage, AutoUpgradePct, NewestInstalled, OldestInstalled, Consistency, VersionsInUse = strcat_array(VersionsInUse, ', '), Failed, Location, CatalogSubscription, CatalogMinInstalledRank = iff(isnull(CatalogMinInstalledRank),'-',tostring(CatalogMinInstalledRank))\n| extend isPt = '{Language}' == 'PT'\n| extend AutoUpgradeCoverage = iff(isPt, case(AutoUpgradeCoverage == 'All enabled', 'Todas ativadas', AutoUpgradeCoverage == 'Partial', 'Parcial', AutoUpgradeCoverage == 'Disabled', 'Desativado', AutoUpgradeCoverage), AutoUpgradeCoverage), Consistency = iff(isPt, case(Consistency == 'Single version', 'Versão única', Consistency == 'Mixed versions', 'Versões mistas', Consistency), Consistency), NewestInstalled = iff(isPt, case(NewestInstalled == 'Unknown', 'Desconhecida', NewestInstalled), NewestInstalled), OldestInstalled = iff(isPt, case(OldestInstalled == 'Unknown', 'Desconhecida', OldestInstalled), OldestInstalled)\n| project-away isPt\n| extend SqlReleasePolicy=iff(Publisher =~ 'Microsoft.AzureData' and ExtensionType in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer'),'Yes','No')\n",
               "size": 0,
               "showAnalytics": true,
               "exportedParameters": [
@@ -3976,6 +4056,16 @@
                 {
                   "fieldName": "CatalogSubscription",
                   "parameterName": "ExtSubscription",
+                  "parameterType": 1
+                },
+                {
+                  "fieldName": "SqlReleasePolicy",
+                  "parameterName": "ExtSqlReleasePolicy",
+                  "parameterType": 1
+                },
+                {
+                  "fieldName": "CatalogMinInstalledRank",
+                  "parameterName": "ExtMinInstalledRank",
                   "parameterType": 1
                 }
               ],
@@ -4106,6 +4196,14 @@
                     "formatOptions": {
                       "palette": "redGreen"
                     }
+                  },
+                  {
+                    "columnMatch": "^SqlReleasePolicy$",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "^CatalogMinInstalledRank$",
+                    "formatter": 5
                   }
                 ],
                 "filter": true,
@@ -4174,6 +4272,22 @@
                     "{Subscriptions}"
                   ],
                   "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| where '{ExtLatestPublished}' == '-'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| summarize arg_max(vr,ver)\n| project value=iff(isnull(vr),'-',ver)"
+                },
+                {
+                  "id": "p-extcatalogminimum",
+                  "version": "KqlParameterItem/1.0",
+                  "name": "ExtCatalogMinimum",
+                  "label": "Minimum version in list",
+                  "type": 2,
+                  "isRequired": true,
+                  "value": "-1",
+                  "description": "Filters the list only. Automatic uses the oldest valid installed version in scope. With no valid version, all are shown.",
+                  "queryType": 1,
+                  "resourceType": "microsoft.resourcegraph/resources",
+                  "crossComponentResources": [
+                    "{Subscriptions}"
+                  ],
+                  "query": "resourcecontainers\n| take 1\n| summarize count()\n| extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n| extend avail=iff(array_length(avail)>0,set_union(dynamic([\"auto\",\"all\"]),avail),dynamic([\"auto\",\"all\"]))\n| mv-expand a=avail to typeof(string) limit 2000\n| extend ap=split(a,'.')\n| extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n| extend optionRank=case(a=='auto',long(-1),a=='all',long(-2),ar)\n| where isnotnull(optionRank)\n| summarize a=take_any(a) by optionRank\n| extend special=optionRank<0\n| order by special desc,optionRank desc\n| project value=tostring(optionRank),label=case(optionRank==-1,'Automatic (oldest installed)',optionRank==-2,'All versions',a),selected=optionRank==-1\n"
                 }
               ],
               "style": "pills"
@@ -4187,7 +4301,7 @@
           {
             "type": 1,
             "content": {
-              "json": "> **Selected extension:** `{ExtType}` ({ExtPublisher}, region {ExtLocation}) · select the same row again to clear.\n>\n> In **Published by Azure**, select a version (▸) to set the target. Select it again to return to `latest`. The grid includes installed-only versions. The catalog uses the subscription of the selected row."
+              "json": "> **Selected extension:** `{ExtType}` ({ExtPublisher}, region {ExtLocation}) · select the same row again to clear.\n>\n> Use **Minimum version in list** to hide older versions. In **Published by Azure**, select a version (▸) as the target. Select it again for `latest`. The list includes installed-only versions. The catalog uses the subscription of the selected row."
             },
             "conditionalVisibilities": [
               {
@@ -4229,8 +4343,8 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| where isnotnull(vr)\n| summarize Installed=take_any(ver) by vr\n| join kind=fullouter (\n    resourcecontainers\n    | take 1\n    | summarize count()\n    | extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n    | extend avail=iff(array_length(avail)>0,set_union(avail,dynamic([])),dynamic([\"\"]))\n    | mv-expand a=avail to typeof(string) limit 2000\n    | extend ap=split(a,'.')\n    | extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n    | where isnotnull(ar)\n    | summarize Published=take_any(a) by vr=ar\n) on vr\n| extend versionRank=coalesce(vr,vr1)\n| order by versionRank desc\n| project Version=coalesce(Published,Installed),PublishedByAzure=iff(isnotempty(Published),'Yes','Not returned (installed only; support not assessed)')\n",
-              "size": 2,
+              "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| where isnotnull(vr)\n| summarize Installed=take_any(ver) by vr\n| join kind=fullouter (\n    resourcecontainers\n    | take 1\n    | summarize count()\n    | extend avail=extract_all(@'(\\d+(?:\\.\\d+)*)','{ExtAvailableJson}')\n    | extend avail=iff(array_length(avail)>0,set_union(avail,dynamic([])),dynamic([\"\"]))\n    | mv-expand a=avail to typeof(string) limit 2000\n    | extend ap=split(a,'.')\n    | extend ar=iff(a matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(ap[0])<9223,((tolong(ap[0])*100000+coalesce(tolong(ap[1]),0))*100000+coalesce(tolong(ap[2]),0))*100000+coalesce(tolong(ap[3]),0),long(null))\n    | where isnotnull(ar)\n    | summarize Published=take_any(a) by vr=ar\n) on vr\n| extend versionRank=coalesce(vr,vr1)\n| extend choice=tolong(iff(isempty('{ExtCatalogMinimum}'),'-1','{ExtCatalogMinimum}'))\n| extend minimumRank=case(choice==-1,coalesce(tolong('{ExtMinInstalledRank}'),long(0)),choice==-2,long(0),choice)\n| where versionRank>=minimumRank\n| order by versionRank desc\n| project Version=coalesce(Published,Installed),PublishedByAzure=iff(isnotempty(Published),'Yes','Not returned (installed only; support not assessed)')\n",
+              "size": 1,
               "showAnalytics": true,
               "title": "Published by Azure",
               "exportFieldName": "Version",
@@ -4745,6 +4859,97 @@
                     "comparison": "isNotEqualTo"
                   },
                   "name": "ext-detail"
+                },
+                {
+                  "type": 1,
+                  "content": {
+                    "json": "Shows only versions with a documented release among the servers in the target grid. [Learn dates](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes?view=sql-server-ver16#release-notes-by-date), checked on 2026-12-29. For Linux: Preview (checked on 2026-12-29)."
+                  },
+                  "conditionalVisibility": {
+                    "parameterName": "ExtSqlReleasePolicy",
+                    "comparison": "isEqualTo",
+                    "value": "Yes"
+                  },
+                  "name": "cap-sql-release-window-en"
+                },
+                {
+                  "type": 3,
+                  "content": {
+                    "version": "KqlItem/1.0",
+                    "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines/extensions'\n| where tostring(properties.publisher) =~ '{ExtPublisher}' and tostring(properties.type) =~ '{ExtType}' and location =~ '{ExtLocation}'\n| project machineId=tolower(tostring(split(id,'/extensions/')[0])),ver=coalesce(tostring(properties.instanceView.typeHandlerVersion),tostring(properties.typeHandlerVersion))\n| extend vp=split(ver,'.')\n| extend vr=iff(ver matches regex @'^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}$' and tolong(vp[0])<9223,((tolong(vp[0])*100000+coalesce(tolong(vp[1]),0))*100000+coalesce(tolong(vp[2]),0))*100000+coalesce(tolong(vp[3]),0),long(null))\n| summarize arg_max(vr,ver) by machineId\n| join kind=inner (\n    resources\n    | where type =~ 'microsoft.hybridcompute/machines'\n    | extend os=tolower(tostring(properties.osType)), st=tostring(properties.status), au=case(tobool(properties.agentUpgrade.enableAutomaticUpgrade)==true,'Enabled',tobool(properties.agentUpgrade.enableAutomaticUpgrade)==false,'Disabled','N/A')\n    | where os in ({OsFilter}) or 'All' in ({OsFilter})\n    | where st in ({StatusFilter}) or 'All' in ({StatusFilter})\n    | where au in ({AutoUpgradeFilter}) or 'All' in ({AutoUpgradeFilter})\n    | project machineId=tolower(id), Server=name, ResourceGroup=resourceGroup, ConnectionStatus=st\n) on machineId\n| order by Server asc,machineId asc\n| take 1000\n| where '{ExtPublisher}' =~ 'Microsoft.AzureData' and '{ExtType}' in~ ('WindowsAgent.SqlServer','LinuxAgent.SqlServer')\n| extend ReleaseDate=iff(isnull(vr),'',tostring(split(tostring(split(';1.1.3518.465|2026-08;1.1.3500.453|2026-08;1.1.3494.451|2026-07;1.1.3464.439|2026-06;1.1.3453.436|2026-06;1.1.3428.422|2026-05;1.1.3394.392|2026-04;1.1.3348.364|2026-02;1.1.3307.355|2026-01;1.1.3238.350|2025-12;1.1.3211.337|2025-10;1.1.3176.319|2025-09-15;1.1.3139.313|2025-08;1.1.3119.307|2025-07-29;1.1.3106.305|2025-07;1.1.3089.297|2025-06;1.1.3049.285|2025-05;1.1.3042.282|2025-04-30;1.1.3021.274|2025-04-14;1.1.2986.256|2025-03;1.1.2971.246|2025-02;1.1.2914.231|2025-01;1.1.2859.223|2024-11;1.1.2830.214|2024-10;',strcat(';',ver,'|'))[1]),';')[0]))\n| extend releaseStart=todatetime(strcat(ReleaseDate,iff(strlen(ReleaseDate)==7,'-01',''))),releaseCutoff=datetime_add('month',-12,startofday(now()))\n| extend ReleaseWindow=case(isnull(releaseStart) or releaseStart>now(),'Release date unconfirmed',releaseStart>=releaseCutoff,'Within last 12 months',iff(strlen(ReleaseDate)==7,endofmonth(releaseStart),releaseStart)<releaseCutoff,'Outside last 12 months','Boundary month: day not reported')\n| where isnotnull(releaseStart) and releaseStart<=now()\n| summarize Servers=count() by InstalledVersion=ver,ReleaseMonth=substring(ReleaseDate,0,7),ReleaseWindow,vr\n| order by vr desc\n| project InstalledVersion,ReleaseMonth,ReleaseWindow,Servers\n",
+                    "size": 1,
+                    "title": "SQL extension release window · 12 months",
+                    "showExportToExcel": true,
+                    "queryType": 1,
+                    "resourceType": "microsoft.resourcegraph/resources",
+                    "crossComponentResources": [
+                      "{Subscriptions}"
+                    ],
+                    "visualization": "table",
+                    "gridSettings": {
+                      "formatters": [
+                        {
+                          "columnMatch": "ReleaseWindow",
+                          "formatter": 18,
+                          "formatOptions": {
+                            "thresholdsOptions": "icons",
+                            "thresholdsGrid": [
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Within last 12 months",
+                                "representation": "info",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Outside last 12 months",
+                                "representation": "warning",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Release date unconfirmed",
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              },
+                              {
+                                "operator": "==",
+                                "thresholdValue": "Boundary month: day not reported",
+                                "representation": "unknown",
+                                "text": "{0}{1}"
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "labelSettings": [
+                        {
+                          "columnId": "InstalledVersion",
+                          "label": "Installed version"
+                        },
+                        {
+                          "columnId": "ReleaseMonth",
+                          "label": "Month in Learn"
+                        },
+                        {
+                          "columnId": "ReleaseWindow",
+                          "label": "Release window (12 months)"
+                        },
+                        {
+                          "columnId": "Servers",
+                          "label": "Servers"
+                        }
+                      ],
+                      "rowLimit": 1000
+                    },
+                    "noDataMessage": "Learn does not report a release for the versions in scope."
+                  },
+                  "conditionalVisibility": {
+                    "parameterName": "ExtSqlReleasePolicy",
+                    "comparison": "isEqualTo",
+                    "value": "Yes"
+                  },
+                  "name": "sql-release-window"
                 }
               ]
             },
@@ -4921,7 +5126,7 @@
     {
       "type": 1,
       "content": {
-        "json": "##### Version history (last 5)\n\n| Version | Date | Change |\n|---|---|---|\n| 5.4.11 | 2026-12-28 | Reads both regional catalog response shapes, honors the selected target, uses the highest in-scope installed version when latest has no catalog, and counts the same servers as the detail grid. Published version distances stay blank without a catalog. The target appears once in the summary above the full-width server grid. The upgrade outlook evaluates the selected target first. The summary resolves the target once and shows it even when no servers match. The grid shows upgrade outlook icons and uses the highest installed version when there is no selected target or catalog. |\n| 5.4.10 | 2026-12-27 | Shortened the per-server extension query without changing the catalog or diagnosis rules. |\n| 5.4.9 | 2026-12-26 | Reliability: removed the redundant ExtAvailable parameter (duplicate Extension Metadata API call feeding the same catalog string as ExtAvailableJson); added a caveat for the known failure mode where the catalog briefly shows Not returned/Unknown right after selecting a comparison target. |\n| 5.4.8 | 2026-12-26 | Text fix: completed the Portuguese typo correction started in 5.4.5 -- 7 more \"manuaa\" -> \"manual\" and 2 \"locaa\" -> \"local\" occurrences remained, embedded in query case()/iff() literals and their matching series/threshold formatters (color-coding requires an exact string match between the two). No query logic changed. |\n| 5.4.7 | 2026-12-25 | Usability: extension versions grid adds a Total row (exact count, same method as 5.4.6); Target value prefixed with → to distinguish it from InstalledVersion. First live validation of the 5.4.6 fixes (18/18 OK, both editions). Updated the operational floor; Advisor uses tenant totals, extension version counts are exact, and the Overview states its scope. The extension catalog uses a selected subscription; version counts and the total use the same filters. |\n\n[Full changelog](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-agent-support/CHANGELOG.md)"
+        "json": "##### Version history (last 5)\n\n| Version | Date | Change |\n|---|---|---|\n| 5.4.12 | 2026-12-29 | Shows the Learn release window for the agent and SQL extension, displays documented SQL months only, and filters the version list by a minimum. |\n| 5.4.11 | 2026-12-28 | Reads both regional catalog response shapes, honors the selected target, uses the highest in-scope installed version when latest has no catalog, and counts the same servers as the detail grid. Published version distances stay blank without a catalog. The target appears once in the summary above the full-width server grid. The upgrade outlook evaluates the selected target first. The summary resolves the target once and shows it even when no servers match. The grid shows upgrade outlook icons and uses the highest installed version when there is no selected target or catalog. |\n| 5.4.10 | 2026-12-27 | Shortened the per-server extension query without changing the catalog or diagnosis rules. |\n| 5.4.9 | 2026-12-26 | Reliability: removed the redundant ExtAvailable parameter (duplicate Extension Metadata API call feeding the same catalog string as ExtAvailableJson); added a caveat for the known failure mode where the catalog briefly shows Not returned/Unknown right after selecting a comparison target. |\n| 5.4.8 | 2026-12-26 | Text fix: completed the Portuguese typo correction started in 5.4.5 -- 7 more \"manuaa\" -> \"manual\" and 2 \"locaa\" -> \"local\" occurrences remained, embedded in query case()/iff() literals and their matching series/threshold formatters (color-coding requires an exact string match between the two). No query logic changed. |\n\n[Full changelog](https://github.com/fabiotreze/AzureArcBRTips/blob/main/workbooks/arc-agent-support/CHANGELOG.md)"
       },
       "conditionalVisibilities": [
         {

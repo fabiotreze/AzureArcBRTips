@@ -1,5 +1,14 @@
 # Changelog — Azure Arc Connected Machine Agent Versions
 
+## 5.4.12 — 2026-12-29
+
+- Added separate 12-month release views for Connected Machine agent series and installed SQL extension versions, using the [agent release notes and archive](https://learn.microsoft.com/azure/azure-arc/servers/agent-release-notes) and [SQL extension release notes](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#release-notes-by-date) checked on 2026-12-29. Missing dates and boundary months without a documented day are not marked outside the window.
+- **Português:** Acrescentadas grades dos últimos 12 meses para as séries do Connected Machine Agent e as versões instaladas da extensão SQL, com datas verificadas no Learn em 2026-12-29. Datas ausentes e meses de corte sem dia registrado não são marcados fora da janela.
+- The published version list starts at the oldest valid installed version by default for any selected extension. Choose a different minimum or show all. The catalog source, target calculation and diagnostics are unchanged.
+- **Português:** A lista de versões começa pela menor instalada válida para qualquer extensão selecionada. Selecione outro mínimo ou exiba todas. A fonte do catálogo, o cálculo do alvo e o diagnóstico não mudaram.
+- The SQL release view shows only documented versions and displays month and year. It shows a message if the list has no releases documented in Learn.
+- **Português:** A grade de lançamento SQL mostra somente versões documentadas, com mês e ano. Se o Learn não documenta nenhuma versão da lista, aparece um aviso.
+
 ## 5.4.11 — 2026-12-28
 
 - Reads both regional catalog response shapes, honors the selected target, uses the highest in-scope installed version when latest has no catalog, and counts the same servers as the detail grid. Published version distances stay blank without a catalog. The target appears once in the summary above the full-width server grid.

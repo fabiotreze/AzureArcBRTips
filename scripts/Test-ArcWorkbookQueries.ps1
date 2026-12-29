@@ -629,7 +629,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
   $extItem = ($flat | Where-Object { $_.Item.name -eq 'extensions' } | Select-Object -First 1).Item
   if ($extItem) {
     $extensionParams = @($flat | Where-Object { $_.Item.type -eq 9 } | ForEach-Object { $_.Item.content.parameters } |
-      Where-Object name -in 'ExtAvailable', 'ExtAvailableJson', 'ExtLatestPublished', 'ExtLatestInstalled')
+      Where-Object name -in 'ExtAvailable', 'ExtAvailableJson', 'ExtLatestPublished', 'ExtLatestInstalled', 'ExtCatalogMinimum')
     if (-not ($extensionParams | Where-Object name -in 'ExtAvailable', 'ExtAvailableJson')) { throw 'Extension drill requires an extension catalog parameter in the workbook.' }
     $drillQuery = Expand-Token -Text $extItem.content.query -P $base.P
     $limitError = Get-ArgOperatorLimitError -Query $drillQuery
@@ -641,6 +641,7 @@ if ($ExtensionDrill -gt 0 -and -not $DryRun) {
       $P = $base.P.Clone(); $P['SelectedTab'] = 'Extensions'
       $P['ExtPublisher'] = [string]$r.Publisher; $P['ExtType'] = [string]$r.ExtensionType; $P['ExtLocation'] = [string]$r.Location; $P['ExtTargetVersion'] = 'latest'
       $P['ExtSubscription'] = [string]$r.CatalogSubscription
+      if ($r.PSObject.Properties['CatalogMinInstalledRank']) { $P['ExtMinInstalledRank'] = [string]$r.CatalogMinInstalledRank }
       foreach ($pdef in $extensionParams) {
         $n = $pdef.name
         if ($SetParam.ContainsKey($n)) { continue }

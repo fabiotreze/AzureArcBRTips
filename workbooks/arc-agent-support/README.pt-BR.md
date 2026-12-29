@@ -4,7 +4,7 @@
 >
 > Projeto independente, não afiliado nem endossado pela Microsoft. Veja o [aviso legal](../../DISCLAIMER.md#aviso-legal) e a [política de segurança](../../SECURITY.md#política-de-segurança).
 
-**Versão atual: 5.4.11** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
+**Versão atual: 5.4.12** · **Idioma:** português (Brasil) · **Modo:** consultas somente leitura. Implantar ou salvar cria ou atualiza um recurso de workbook; agentes e servidores não são alterados.
 
 [Changelog](CHANGELOG.md) · [Referências](REFERENCES.pt-BR.md) · Arquivo do workbook: [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json)
 
@@ -22,7 +22,7 @@ A comparação de versões é operacional: a distância entre versões menores n
 
 ## Caminho rápido
 
-1. Escolha as assinaturas e os filtros na primeira linha. Deixe *Orientações* em Off para a visão curta; ligue On para legendas, regras, metodologia, fontes e histórico.
+1. Escolha assinaturas e filtros. Ative *Orientações* para ver regras, metodologia e histórico.
 2. **1-2 Visão geral**: revise os servidores que precisam de ação.
 3. **4 Inventário** e **5 Upgrade automático**: examine as evidências.
 4. Conforme a necessidade: **6 Referência e caminhos**, **3 Advisor**, **7 Policy**, **8 Extensões**.
@@ -34,11 +34,11 @@ A comparação de versões é operacional: a distância entre versões menores n
 |---|---|
 | 1-2 Visão geral | Conexão, piso, versões e upgrade (primeiros 50 achados). Vazio não cobre Advisor, Política, extensões ou suporte do SO. *Gráficos de distribuição* acrescenta 6 consultas. |
 | 3 Advisor | Recomendações visíveis e mudanças de conexão. Percentuais por tenant, ou por assinatura se o tenant não for informado. |
-| 4 Inventário | Até 1.000 servidores com os campos de SO reportados; *Orientações* On mostra o resumo datado das duas tabelas oficiais de SO. |
+| 4 Inventário | Campos de SO reportados para até 1.000 servidores e uma janela de lançamento por série do agente. *Orientações* On mostra as duas tabelas de SO com data de verificação. |
 | 5 Upgrade automático | Mínimo de versão atendido (não é elegibilidade completa), configuração, bloqueios e última tentativa. |
 | 6 Referência e caminhos | Referência por SO, downloads por versão exata e próximos passos compatíveis com o SO; sem recomendação de rollout ou downgrade. |
 | 7 Policy | Avaliações das políticas que gerenciam o agente ou o upgrade automático. |
-| 8 Extensões | Selecione extensão, região (▸) e versão. A perspectiva usa o alvo mesmo sem catálogo. Cards e grade contam os mesmos servidores (até 1.000). Clique novamente na versão para voltar a `latest`. |
+| 8 Extensões | Selecione extensão, região (▸) e alvo. *Versão mínima da lista* começa pela menor instalada válida. A janela SQL mostra meses documentados (escopo da grade, até 1.000 servidores). |
 
 A interface está em português. Identificadores técnicos e estados do Azure mantêm os nomes da fonte.
 
@@ -59,7 +59,7 @@ A interface está em português. Identificadores técnicos e estados do Azure ma
 
 - **Manual**: Workbooks → Novo → *Editor avançado* (`</>`) → cole [`arc-agent-support-workbook-pt-br.json`](../arc-agent-support-workbook-pt-br.json) → Aplicar → Salvar.
 
-Parâmetros do template: `workbookDisplayName` (padrão *Azure Arc Connected Machine Agent Versions*), `workbookId` (padrão `newGuid()`, que cria outro workbook) e `location`. **Atualizar um workbook existente desta edição:** acrescente `--parameters workbookId=<guid-do-workbook-existente>`; exporte antes o recurso atual para rollback e fixe `main` no commit revisado. Um push no GitHub não atualiza o workbook implantado.
+**Parâmetros do template:** `workbookDisplayName`, `workbookId` (novo GUID por padrão) e `location`. Para atualizar esta edição, exporte uma cópia para rollback, fixe o template no commit revisado e passe `--parameters workbookId=<guid-do-workbook-existente>`. Um push não implanta.
 
 ## Interpretação
 
@@ -81,9 +81,11 @@ Parâmetros do template: `workbookDisplayName` (padrão *Azure Arc Connected Mac
 
 **Cobertura de SO.** O resumo datado das duas tabelas oficiais de SO é referência para conferência manual, **não um classificador de suporte**. Em caso de dúvida, abra chamado com o suporte Microsoft; não estime datas de término.
 
+**Janela de lançamento.** Mostra a idade frente ao corte móvel de 12 meses em UTC, sem afirmar suporte. Veja [fontes do Learn, escopo e limites](REFERENCES.pt-BR.md#matriz-de-afirmações-sobre-a-janela-de-lançamento).
+
 ## Etapas opcionais
 
-Na raiz do repositório, no PowerShell 7, depois de `Connect-AzAccount -Tenant <tenant-id>`. Todas as etapas são somente leitura.
+Execute no PowerShell 7. Testes online exigem `Connect-AzAccount -Tenant <tenant-id>`.
 
 ```powershell
 ./scripts/Test-ArcWorkbookQueries.ps1 -WorkbookPath ./workbooks/arc-agent-support-workbook-pt-br.json -DryRun -Language PT
@@ -93,7 +95,7 @@ pwsh -NoProfile -File ./scripts/Test-ArcWorkbookQueries.Tests.ps1
 ./scripts/Test-ArcWorkbookContract.ps1 -WorkbookPath ./workbooks/arc-agent-support-workbook-pt-br.json
 ```
 
-Esperado: código de saída `0` e 0 FAIL. Linhas **Skipped (aguarda seleção)** aguardam a seleção de uma linha e não são falhas. O CSV em `./workbook-test-results/` pode conter dados do ambiente: mantenha-o privado e apague após a revisão.
+Esperado: saída `0` e 0 FAIL. Itens que aguardam seleção são esperados. Mantenha os CSVs em `./workbook-test-results/` privados e apague após revisar.
 
 ## Recursos em preview
 
@@ -101,6 +103,7 @@ Esperado: código de saída `0` e 0 FAIL. Linhas **Skipped (aguarda seleção)**
 |---|---|---|---|
 | Conector do Configuration Manager | Classificação de inventário sem agente | [Visão geral do conector](https://learn.microsoft.com/azure/azure-arc/servers/configuration-manager-connector-overview) | Preview (verificado em 2026-12-25) |
 | api-version `2024-05-20-preview` do Microsoft.HybridCompute | *Fontes oficiais*: exemplo para ativar upgrade automático; o workbook não o executa | [Upgrade automático do agente](https://learn.microsoft.com/azure/azure-arc/servers/automatic-agent-upgrade) | Preview (verificado em 2026-12-25) |
+| Extensão SQL no Linux | Janela de lançamento, quando reportada | [Learn](https://learn.microsoft.com/sql/sql-server/azure-arc/release-notes#preview) | Preview (verificado em 2026-12-29) |
 
 As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiVersion` 2026-09-01). Itens em preview podem mudar ou ser retirados; confira a situação a cada revisão.
 
@@ -114,7 +117,7 @@ As consultas usam api-versions sem `-preview` (`ApiVersion` 2025-01-13, `ExtApiV
 | 2026-12-20 | Candidato local, offline | Templates, filtros, consultas e navegação comparados com a base. |
 | 2026-12-21 | 5.4.3, publicada, PT e EN | Duas edições implantadas pelo usuário. Navegação amostrada em laboratório (Visão geral → Inventário, escopo All). |
 
-Comparação da 5.4.11 testada offline em PT e EN. Falta conferir no portal se o catálogo permanece carregado ao selecionar e limpar o alvo.
+Janela de lançamento: casos de data e DryRun offline em PT e EN. Faltam a execução no Resource Graph real e a renderização no portal.
 
 ## Documentação oficial
 
@@ -124,11 +127,11 @@ Comparação da 5.4.11 testada offline em PT e EN. Falta conferir no portal se o
 
 ## Limites
 
-- **Diagnóstico de extensões** classifica `healthIssues`, `SystemErrors`, `InstancesStatus` e o status da extensão SQL (regras de mensagens observadas, não de catálogo da Microsoft). *Não avaliado* não prova saúde nem suporte. *Last reported by extension (UTC)* é quando a extensão gravou status pela última vez, não quando o problema começou.
+- **Diagnóstico de extensões** classifica `healthIssues`, `SystemErrors`, `InstancesStatus` e mensagens SQL observadas. *Não avaliado* não confirma saúde nem suporte. *Last reported by extension (UTC)* indica o último relato, não o início do problema.
 - **Defender for SQL `Inactive`** com `Succeeded` é estado por instância ([solução de problemas](https://learn.microsoft.com/azure/defender-for-cloud/troubleshoot-sql-machines-guide)).
 - **[Catálogo regional](https://learn.microsoft.com/rest/api/hybridcompute/extension-metadata/list?view=rest-hybridcompute-2026-09-01).** Usa a assinatura da linha selecionada. Sem catálogo, `latest` usa a maior versão instalada no escopo e `VersõesPublicadasAtéAlvo` fica vazia. Ausência não prova retirada. Upgrade automático não garante rollout.
 - **Tempo e linhas.** `DaysInStatus` mede o tempo desde a última mudança de estado. As grades vão até 1.000 linhas; não são exportação da frota.
-- **Manutenção.** A cada release do agente, consulte as release notes, atualize ou limpe `LatestOverride` e reconfira as tabelas de SO datadas.
+- **Manutenção.** Atualize as datas do Learn embutidas e as tabelas de SO. Atualize ou limpe `LatestOverride` após cada lançamento.
 
 ## Aviso, uso de IA e atribuições
 
