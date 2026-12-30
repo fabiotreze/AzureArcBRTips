@@ -57,7 +57,7 @@ function New-Machine {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
   param($Name, $Status = 'Connected')
 
-  New-Row $Name $machineType @{
+  New-Row -Name $Name -Type $machineType -Properties @{
     status = $Status; osType = 'windows'; osVersion = '10.0'; agentVersion = '1.71.100'
     agentConfiguration = @{ configMode = 'full' }
     detectedProperties = @{ mssqldiscovered = 'true'; manufacturer = 'fixture'; model = 'fixture'; coreCount = 8; logicalCoreCount = 8; physicalSocketCount = 1 }
@@ -68,7 +68,7 @@ function New-Sql {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
   param($Name, $HostName, $License = 'Paid', $Service = '', $Role = 'None', $Cluster = @{}, $Upload = $null)
 
-  New-Row $Name $sqlType @{
+  New-Row -Name $Name -Type $sqlType -Properties @{
     containerResourceId = "$prefix/$machineType/$HostName"; edition = 'Standard'; version = 'SQL Server 2022'
     licenseType = $License; serviceType = $Service; alwaysOnRole = $Role; failoverCluster = $Cluster
     status = 'Connected'; provisioningState = 'Succeeded'
@@ -81,21 +81,21 @@ function New-Extension {
   param($HostName, $License = 'Paid', $Version = '1.1.3518.465', $StatusMessage = '', $State = 'Succeeded')
 
   $name = 'sql-extension'
-  New-Row $name $extensionType @{
+  New-Row -Name $name -Type $extensionType -Properties @{
     publisher = 'Microsoft.AzureData'; type = 'WindowsAgent.SqlServer'; provisioningState = $State
     settings = @{ LicenseType = $License }; typeHandlerVersion = $Version
     instanceView = @{ status = @{ message = $StatusMessage } }
-  } "$prefix/$machineType/$HostName/extensions/$name"
+  } -Id "$prefix/$machineType/$HostName/extensions/$name"
 }
 
 function New-Ag {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns an in-memory test fixture; no external state is changed.')]
   param($Group, $Parent, $Health, $State = 'Succeeded')
 
-  New-Row $Group $agType @{
+  New-Row -Name $Group -Type $agType -Properties @{
     availabilityGroupId = $Group; provisioningState = $State
     info = @{ primaryReplica = 'replica-a'; synchronizationHealthDescription = $Health }
-  } "$prefix/$sqlType/$Parent/availabilityGroups/$Group"
+  } -Id "$prefix/$sqlType/$Parent/availabilityGroups/$Group"
 }
 
 function New-Change {
@@ -148,7 +148,7 @@ function Invoke-SummaryFixture($Query, $Resources) {
   # The local engine has no pack_array; project the same metric expressions and unpack the single row.
   $fields = @($presentation.Groups['metrics'].Value -split '\r?\n' | Where-Object { $_.Trim() })
   $projection = for ($i = 0; $i -lt $fields.Count; $i++) { "m$i=$($fields[$i].Trim().TrimEnd(','))" }
-  $rows = @(Invoke-Fixture 'summary_metrics' ($Query.Substring(0, $presentation.Index) + '| project ' + ($projection -join ',')) $Resources)
+  $rows = @(Invoke-Fixture -Name 'summary_metrics' -Query ($Query.Substring(0, $presentation.Index) + '| project ' + ($projection -join ',')) -Resources $Resources)
   if ($rows.Count -ne 1) { throw "$language/Summary expected one totals row" }
   foreach ($metric in $rows[0].ItemArray) { $metric.ToJsonString() | ConvertFrom-Json }
 }
@@ -176,8 +176,8 @@ $reconProject = 'arc-sql-resource-reconciliation'
 $paygProject = 'arc-sql-payg-readiness'
 foreach ($language in 'PT','EN') {
   $pt = $language -eq 'PT'
-  $recon = Get-WorkbookQueryMap $RepositoryPath $reconProject $language
-  $payg = Get-WorkbookQueryMap $RepositoryPath $paygProject $language
+  $recon = Get-WorkbookQueryMap -Root $RepositoryPath -Project $reconProject -Language $language
+  $payg = Get-WorkbookQueryMap -Root $RepositoryPath -Project $paygProject -Language $language
   $single = if ($pt) { 'FCI com um único nó declarado: sem nó parceiro no Arc' } else { 'FCI with a single declared node: no partner node in Arc' }
   $inactive = if ($pt) { 'Nenhuma projeção ativa observada' } else { 'No active projection observed' }
   $resources = @(
@@ -185,17 +185,17 @@ foreach ($language in 'PT','EN') {
       $license = switch ($scenario) { 'node-count' { 'Paid' }; 'blank-license' { '' }; default { 'HADR' } }
       $declared = if ($scenario -eq 'single') { @('host-a') } else { @('host-a','host-b') }
       $cluster = @{ id = "fci-$scenario"; networkName = "fci-$scenario"; hostNames = @($declared) }
-      New-Sql "$scenario-fci" 'host-a' $license 'Engine' 'FailoverClusterInstance' $cluster
+      New-Sql -Name "$scenario-fci" -HostName 'host-a' -License $license -Service 'Engine' -Role 'FailoverClusterInstance' -Cluster $cluster
       $nodeA = @{ id = "FCI-$scenario" }
       if ($scenario -eq 'ok') { $nodeA.hostNames = @('host-a') }
-      New-Sql "$scenario-node-a" 'host-a' 'HADR' 'Engine' 'FailoverClusterNode' $nodeA
+      New-Sql -Name "$scenario-node-a" -HostName 'host-a' -License 'HADR' -Service 'Engine' -Role 'FailoverClusterNode' -Cluster $nodeA
       if ($scenario -ne 'node-count') {
         $nodeBType = if ($scenario -eq 'ok') { 'LicenseOnly' } else { 'hadr' }
-        New-Sql "$scenario-node-b" 'host-b' $nodeBType 'Engine' 'FailoverClusterNode' $cluster
+        New-Sql -Name "$scenario-node-b" -HostName 'host-b' -License $nodeBType -Service 'Engine' -Role 'FailoverClusterNode' -Cluster $cluster
       }
     }
   )
-  Assert-RowSet 'fci-summary' @(Invoke-Fixture 'fci-summary' $recon['fci-summary'] $resources) 'clusterId' @{
+  Assert-RowSet -Name 'fci-summary' -Rows @(Invoke-Fixture -Name 'fci-summary' -Query $recon['fci-summary'] -Resources $resources) -Key 'clusterId' -Expected @{
     'fci-single' = @{ severity = 'Review'; nodeProjectionCount = 2; validationResult = { param($s) $s.Contains($single) -and $s.Contains($inactive) } }
     'fci-node-count' = @{ severity = 'Review'; nodeProjectionCount = 1; validationResult = $single }
     'fci-inactive' = @{ severity = 'Review'; nodeProjectionCount = 2; validationResult = { param($s) $s.StartsWith($inactive) } }
@@ -203,20 +203,20 @@ foreach ($language in 'PT','EN') {
   }
 
   $resources = @(
-    New-Sql 'sql-fci' 'host-a' 'Paid' 'Engine' 'FailoverClusterNode' @{ id = 'fci-x'; networkName = 'fci-x-net' }
-    New-Sql 'sql-fci-peer' 'host-c' 'HADR' 'Engine' 'FailoverClusterInstance' @{ id = 'fci-y'; networkName = 'fci-y-net' }
+    New-Sql -Name 'sql-fci' -HostName 'host-a' -License 'Paid' -Service 'Engine' -Role 'FailoverClusterNode' -Cluster @{ id = 'fci-x'; networkName = 'fci-x-net' }
+    New-Sql -Name 'sql-fci-peer' -HostName 'host-c' -License 'HADR' -Service 'Engine' -Role 'FailoverClusterInstance' -Cluster @{ id = 'fci-y'; networkName = 'fci-y-net' }
     New-Sql 'sql-engine' 'host-b'
-    New-Ag 'ag-mixed' 'sql-fci' 'HEALTHY'
-    New-Ag 'AG-MIXED' 'sql-engine' 'NOT_HEALTHY'
-    New-Ag 'ag-fci' 'sql-fci' 'HEALTHY'
-    New-Ag 'AG-FCI' 'sql-fci-peer' 'HEALTHY'
-    New-Ag 'ag-unhealthy' 'sql-engine' 'NOT_HEALTHY'
-    New-Ag 'ag-unhealthy' 'sql-missing' 'NOT_HEALTHY'
-    New-Ag 'ag-ok' 'sql-engine' 'HEALTHY'
-    New-Ag 'ag-failed' 'sql-engine' 'HEALTHY' 'Failed'
-    New-Ag 'ag-unknown' 'sql-engine' ''
+    New-Ag -Group 'ag-mixed' -Parent 'sql-fci' -Health 'HEALTHY'
+    New-Ag -Group 'AG-MIXED' -Parent 'sql-engine' -Health 'NOT_HEALTHY'
+    New-Ag -Group 'ag-fci' -Parent 'sql-fci' -Health 'HEALTHY'
+    New-Ag -Group 'AG-FCI' -Parent 'sql-fci-peer' -Health 'HEALTHY'
+    New-Ag -Group 'ag-unhealthy' -Parent 'sql-engine' -Health 'NOT_HEALTHY'
+    New-Ag -Group 'ag-unhealthy' -Parent 'sql-missing' -Health 'NOT_HEALTHY'
+    New-Ag -Group 'ag-ok' -Parent 'sql-engine' -Health 'HEALTHY'
+    New-Ag -Group 'ag-failed' -Parent 'sql-engine' -Health 'HEALTHY' -State 'Failed'
+    New-Ag -Group 'ag-unknown' -Parent 'sql-engine' -Health ''
   )
-  Assert-RowSet 'ag-on-fci' @(Invoke-Fixture 'ag-on-fci' $recon['ag-on-fci'] $resources) 'availabilityGroupId' @{
+  Assert-RowSet -Name 'ag-on-fci' -Rows @(Invoke-Fixture -Name 'ag-on-fci' -Query $recon['ag-on-fci'] -Resources $resources) -Key 'availabilityGroupId' -Expected @{
     'ag-mixed' = @{ severity = 'Review'; fciRole = 'FailoverClusterNode' }
     'ag-fci' = @{
       severity = 'Review'
@@ -226,7 +226,7 @@ foreach ($language in 'PT','EN') {
       instanceId = { param($s) @($s -split ', ' | Where-Object { $_ -match '/(sql-fci|sql-fci-peer)$' }).Count -eq 2 }
     }
   }
-  Assert-RowSet 'ag-summary' @(Invoke-Fixture 'ag-summary' $recon['ag-summary'] $resources) 'availabilityGroupId' @{
+  Assert-RowSet -Name 'ag-summary' -Rows @(Invoke-Fixture -Name 'ag-summary' -Query $recon['ag-summary'] -Resources $resources) -Key 'availabilityGroupId' -Expected @{
     'ag-mixed' = @{ severity = 'Review'; projectionCount = 2; validationResult = $(if ($pt) { 'Saúde diferente entre projeções' } else { 'Health differs across projections' }) }
     'ag-unhealthy' = @{ severity = 'Warning'; projectionCount = 2; validationResult = $(if ($pt) { 'AG sem projeção saudável' } else { 'AG without a healthy projection' }) }
     'ag-failed' = @{ findingStatus = $(if ($pt) { 'Falha informada pela fonte' } else { 'Failure reported by source' }) }
@@ -234,47 +234,54 @@ foreach ($language in 'PT','EN') {
   }
 
   $resources = @(New-Machine 'host-a'; New-Sql 'sql-found' 'host-a'; New-Sql 'sql-residual' 'host-missing')
-  Assert-RowSet 'rel-instance-container' @(Invoke-Fixture 'rel-instance-container' $recon['rel-instance-container'] $resources) 'resourceName' @{
+  Assert-RowSet -Name 'rel-instance-container' -Rows @(Invoke-Fixture -Name 'rel-instance-container' -Query $recon['rel-instance-container'] -Resources $resources) -Key 'resourceName' -Expected @{
     'sql-residual' = @{ DaysSinceInventory = 7; sqlStatus = 'Connected' }
   }
 
   $resources = @(
-    New-Sql 'sql-hadr' 'HOST-A' 'HADR'
-    New-Sql 'sql-ssis' 'host-a' 'Paid' 'SSIS'
-    New-Sql 'sql-ssrs' 'host-b' 'HADR' 'SSRS'
-    New-Sql 'sql-ssas' 'host-b' 'Paid' 'SSAS'
-    New-Sql 'sql-active' 'host-c' 'Paid' 'Engine'
-    New-Sql 'sql-pbirs' 'host-c' 'Paid' 'PBIRS'
+    New-Sql -Name 'sql-hadr' -HostName 'HOST-A' -License 'HADR'
+    New-Sql -Name 'sql-ssis' -HostName 'host-a' -License 'Paid' -Service 'SSIS'
+    New-Sql -Name 'sql-ssrs' -HostName 'host-b' -License 'HADR' -Service 'SSRS'
+    New-Sql -Name 'sql-ssas' -HostName 'host-b' -License 'Paid' -Service 'SSAS'
+    New-Sql -Name 'sql-active' -HostName 'host-c' -License 'Paid' -Service 'Engine'
+    New-Sql -Name 'sql-pbirs' -HostName 'host-c' -License 'Paid' -Service 'PBIRS'
   )
-  Assert-RowSet 'license-associated-hadr' @(Invoke-Fixture 'license-associated-hadr' $recon['license-associated-hadr'] $resources) 'hostName' @{
+  Assert-RowSet -Name 'license-associated-hadr' -Rows @(Invoke-Fixture -Name 'license-associated-hadr' -Query $recon['license-associated-hadr'] -Resources $resources) -Key 'hostName' -Expected @{
     'host-a' = @{ severity = 'Review'; hadrEngines = 1; associatedServices = { param($s) "$s" -match 'SSIS' } }
   }
 
   $changes = @(
-    New-Change 'SQL-REGULAR' 4 'HADR' 'Paid'; New-Change 'sql-regular' 3 'Paid' 'HADR'
-    New-Change 'sql-regular' 2 'HADR' 'PAYG'; New-Change 'sql-regular' 1 'PAYG' 'HADR'
-    New-Change 'sql-regular' 15 'Paid' 'HADR'; New-Change 'sql-regular' 0.5 'Paid' 'PAYG'
-    New-Change 'sql-regular' 0.5 'LicenseOnly' 'hadr'; New-Change 'sql-regular' 0.25 'HADR' 'Paid' 'Delete'
-    New-Change 'sql-regular' 0.2 '' 'HADR'; New-Change 'sql-regular' 0.1 'HADR' ''
-    New-Change 'sql-removed' 14 'Paid' 'HADR'; New-Change 'sql-removed' 2 'HADR' 'LicenseOnly'; New-Change 'sql-removed' 1 'PAYG' 'HADR'
+    New-Change -Instance 'SQL-REGULAR' -DaysAgo 4 -Previous 'HADR' -Current 'Paid'
+    New-Change -Instance 'sql-regular' -DaysAgo 3 -Previous 'Paid' -Current 'HADR'
+    New-Change -Instance 'sql-regular' -DaysAgo 2 -Previous 'HADR' -Current 'PAYG'
+    New-Change -Instance 'sql-regular' -DaysAgo 1 -Previous 'PAYG' -Current 'HADR'
+    New-Change -Instance 'sql-regular' -DaysAgo 15 -Previous 'Paid' -Current 'HADR'
+    New-Change -Instance 'sql-regular' -DaysAgo 0.5 -Previous 'Paid' -Current 'PAYG'
+    New-Change -Instance 'sql-regular' -DaysAgo 0.5 -Previous 'LicenseOnly' -Current 'hadr'
+    New-Change -Instance 'sql-regular' -DaysAgo 0.25 -Previous 'HADR' -Current 'Paid' -ChangeType 'Delete'
+    New-Change -Instance 'sql-regular' -DaysAgo 0.2 -Previous '' -Current 'HADR'
+    New-Change -Instance 'sql-regular' -DaysAgo 0.1 -Previous 'HADR' -Current ''
+    New-Change -Instance 'sql-removed' -DaysAgo 14 -Previous 'Paid' -Current 'HADR'
+    New-Change -Instance 'sql-removed' -DaysAgo 2 -Previous 'HADR' -Current 'LicenseOnly'
+    New-Change -Instance 'sql-removed' -DaysAgo 1 -Previous 'PAYG' -Current 'HADR'
   )
-  Assert-RowSet 'license-type-transitions' @(Invoke-Fixture 'license-type-transitions' $recon['license-type-transitions'] @(New-Sql 'sql-regular' 'host-a' 'HADR') $changes) 'Instance' @{
+  Assert-RowSet -Name 'license-type-transitions' -Rows @(Invoke-Fixture -Name 'license-type-transitions' -Query $recon['license-type-transitions'] -Resources @(New-Sql -Name 'sql-regular' -HostName 'host-a' -License 'HADR') -Changes $changes) -Key 'Instance' -Expected @{
     'sql-regular' = @{ Host = 'host-a'; CurrentLicenseType = 'HADR'; Changes = 5; ToActive = 2; ToHADR = 3; severity = 'Review'; FirstChange = $clock.AddDays(-4); LastChange = $clock.AddDays(-0.5) }
     'sql-removed' = @{ Host = ''; CurrentLicenseType = ''; Changes = 3; ToActive = 1; ToHADR = 2; severity = 'Info'; FirstChange = $clock.AddDays(-14) }
   }
 
   $healthy = "SQL Server Extension Agent: Healthy; timestampUTC : $($clock.AddDays(-3).ToString('yyyy/MM/dd')); "
   $resources = @(
-    New-Extension 'host-ok' 'PAYG' '1.1.3518.465' ($healthy + "UPLOADSTATUS `t: ok ;")
-    New-Extension 'host-proxy' 'PAYG' '1.1.3518.465' ($healthy + "detail : $('x' * 300); uploadStatus : BadRequest; uploadMessage : proxy unavailable;")
-    New-Extension 'host-firewall' 'PAYG' '1.1.3518.465' ($healthy + "uploadStatus : 0`nother : test;")
-    New-Extension 'host-401' 'PAYG' '1.1.3518.465' ($healthy + 'uploadStatus : 401;')
-    New-Extension 'host-not-ok' 'PAYG' '1.1.3518.465' ($healthy + 'uploadStatus : OKPartial;')
-    New-Extension 'host-failed' 'PAYG' '1.1.3518.465' '' 'Failed'
+    New-Extension -HostName 'host-ok' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage ($healthy + "UPLOADSTATUS `t: ok ;")
+    New-Extension -HostName 'host-proxy' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage ($healthy + "detail : $('x' * 300); uploadStatus : BadRequest; uploadMessage : proxy unavailable;")
+    New-Extension -HostName 'host-firewall' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage ($healthy + "uploadStatus : 0`nother : test;")
+    New-Extension -HostName 'host-401' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage ($healthy + 'uploadStatus : 401;')
+    New-Extension -HostName 'host-not-ok' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage ($healthy + 'uploadStatus : OKPartial;')
+    New-Extension -HostName 'host-failed' -License 'PAYG' -Version '1.1.3518.465' -StatusMessage '' -State 'Failed'
   )
   $undetermined = if ($pt) { 'Causa indeterminada' } else { 'Undetermined cause' }
   $noCause = { param($s) $s.StartsWith($undetermined) }
-  Assert-RowSet 'conn-extension-health' @(Invoke-Fixture 'conn-extension-health' $recon['conn-extension-health'] $resources) 'parentResourceId' @{
+  Assert-RowSet -Name 'conn-extension-health' -Rows @(Invoke-Fixture -Name 'conn-extension-health' -Query $recon['conn-extension-health'] -Resources $resources) -Key 'parentResourceId' -Expected @{
     "$prefix/$machineType/host-proxy" = @{ uploadCause = 'Proxy'; statusSnippet = { param($s) $s.Length -eq 300 -and -not $s.Contains('proxy') } }
     "$prefix/$machineType/host-firewall" = @{ uploadCause = $(if ($pt) { 'Provável bloqueio de firewall' } else { 'Likely firewall block' }) }
     "$prefix/$machineType/host-401" = @{ uploadCause = $noCause }
@@ -284,15 +291,15 @@ foreach ($language in 'PT','EN') {
 
   $resources = @(
     New-Machine 'host-late' 'Disconnected'; New-Extension 'host-late' 'PAYG'
-    New-Sql 'sql-stale' 'host-late' 'PAYG' -Upload $clock.AddHours(-25).ToString('o')
-    New-Sql 'sql-staler' 'host-late' 'PAYG' -Upload $clock.AddHours(-26).ToString('o')
-    New-Machine 'host-missing'; New-Extension 'host-missing' 'PAYG'; New-Sql 'sql-missing' 'host-missing' 'PAYG'
+    New-Sql -Name 'sql-stale' -HostName 'host-late' -License 'PAYG' -Upload $clock.AddHours(-25).ToString('o')
+    New-Sql -Name 'sql-staler' -HostName 'host-late' -License 'PAYG' -Upload $clock.AddHours(-26).ToString('o')
+    New-Machine 'host-missing'; New-Extension 'host-missing' 'PAYG'; New-Sql -Name 'sql-missing' -HostName 'host-missing' -License 'PAYG'
     New-Extension 'host-on-time' 'PAYG'
-    New-Sql 'sql-previous' 'host-on-time' 'PAYG' -Upload $clock.AddHours(-25).ToString('o')
-    New-Sql 'sql-boundary' 'host-on-time' 'PAYG' -Upload $clock.AddHours(-24).ToString('o')
-    New-Machine 'host-paid'; New-Extension 'host-paid' 'Paid'; New-Sql 'sql-paid' 'host-paid' 'Paid'
+    New-Sql -Name 'sql-previous' -HostName 'host-on-time' -License 'PAYG' -Upload $clock.AddHours(-25).ToString('o')
+    New-Sql -Name 'sql-boundary' -HostName 'host-on-time' -License 'PAYG' -Upload $clock.AddHours(-24).ToString('o')
+    New-Machine 'host-paid'; New-Extension 'host-paid' 'Paid'; New-Sql -Name 'sql-paid' -HostName 'host-paid' -License 'Paid'
   )
-  Assert-RowSet 'conn-payg-usage-upload' @(Invoke-Fixture 'conn-payg-usage-upload' $recon['conn-payg-usage-upload'] $resources) 'hostName' @{
+  Assert-RowSet -Name 'conn-payg-usage-upload' -Rows @(Invoke-Fixture -Name 'conn-payg-usage-upload' -Query $recon['conn-payg-usage-upload'] -Resources $resources) -Key 'hostName' -Expected @{
     'host-late' = @{ usageUploadStatus = $(if ($pt) { 'Atrasado' } else { 'Overdue' }); ArcStatus = 'Disconnected'; LastUsageUpload = $clock.AddHours(-25) }
     'host-missing' = @{ usageUploadStatus = $(if ($pt) { 'Sem dado' } else { 'No data' }); ArcStatus = 'Connected' }
   }
@@ -302,27 +309,27 @@ foreach ($language in 'PT','EN') {
       $hostName = "host-$scenario"
       $license = if ($scenario -eq 'active') { 'Paid' } else { 'HADR' }
       New-Machine $hostName; New-Extension $hostName
-      New-Sql "$scenario-a-node" $hostName 'HADR' 'Engine' 'FailoverClusterNode' @{ networkName = 'fci-a' }
-      New-Sql "$scenario-b-node" $hostName $license 'Engine' 'FailoverClusterNode' @{ networkName = 'fci-b' }
-      New-Sql "$scenario-b-summary" $hostName $license 'Engine' 'FailoverClusterInstance' @{ networkName = 'FCI-b' }
-      New-Sql "$scenario-ssis" $hostName 'Paid' 'SSIS'
+      New-Sql -Name "$scenario-a-node" -HostName $hostName -License 'HADR' -Service 'Engine' -Role 'FailoverClusterNode' -Cluster @{ networkName = 'fci-a' }
+      New-Sql -Name "$scenario-b-node" -HostName $hostName -License $license -Service 'Engine' -Role 'FailoverClusterNode' -Cluster @{ networkName = 'fci-b' }
+      New-Sql -Name "$scenario-b-summary" -HostName $hostName -License $license -Service 'Engine' -Role 'FailoverClusterInstance' -Cluster @{ networkName = 'FCI-b' }
+      New-Sql -Name "$scenario-ssis" -HostName $hostName -License 'Paid' -Service 'SSIS'
     }
-    New-Machine 'host-ssis'; New-Extension 'host-ssis'; New-Sql 'sql-services' 'host-ssis' 'Paid' 'SSIS'
-    New-Sql 'sql-residual' 'host-residual' 'Paid' 'SSIS'
+    New-Machine 'host-ssis'; New-Extension 'host-ssis'; New-Sql -Name 'sql-services' -HostName 'host-ssis' -License 'Paid' -Service 'SSIS'
+    New-Sql -Name 'sql-residual' -HostName 'host-residual' -License 'Paid' -Service 'SSIS'
   )
   $serviceSignal = if ($pt) { 'Somente serviços associados (sem Database Engine): licença exigida' } else { 'Associated services only (no Database Engine): license required' }
   $missingMachine = if ($pt) { 'Sem máquina Arc' } else { 'No Arc machine' }
-  $inv = @(Invoke-Fixture 'full_inventory' $payg['full_inventory'] $resources)
+  $inv = @(Invoke-Fixture -Name 'full_inventory' -Query $payg['full_inventory'] -Resources $resources)
   $residualId = "$prefix/$machineType/host-residual".ToLowerInvariant()
-  Assert-RowSet 'full_inventory' $inv 'MachineName' @{
+  Assert-RowSet -Name 'full_inventory' -Rows $inv -Key 'MachineName' -Expected @{
     'host-active' = @{ EngineInstances = 2; ServiceInstances = 1; ActiveInstances = 2; HadrInstances = 1; CoreEstimateNotBilling = 8 }
     'host-passive' = @{ EngineInstances = 2; ServiceInstances = 1; ActiveInstances = 1; HadrInstances = 2; CoreEstimateNotBilling = 8 }
     'host-ssis' = @{ EngineInstances = 0; CoreEstimateNotBilling = 8; ValidationFlags = { param($s) $s.Contains($serviceSignal) } }
     $residualId = @{ DaysSinceInventory = 7; ValidationFlags = { param($s) $s.Contains($missingMachine) -and -not $s.Contains($serviceSignal) } }
   }
   foreach ($panel in 'review_table','firstwave_table') {
-    $residual = @(Invoke-Fixture $panel $payg[$panel] $resources | Where-Object id -ceq $residualId)
-    Assert-RowSet $panel $residual 'id' @{
+    $residual = @(Invoke-Fixture -Name $panel -Query $payg[$panel] -Resources $resources | Where-Object id -ceq $residualId)
+    Assert-RowSet -Name $panel -Rows $residual -Key 'id' -Expected @{
       $residualId = @{
         ReviewReasons = { param($s) $s.Contains($missingMachine) -and -not $s.Contains($serviceSignal) }
         ValidationFlags = { param($s) $s.Contains($missingMachine) -and -not $s.Contains($serviceSignal) }
@@ -334,13 +341,13 @@ foreach ($language in 'PT','EN') {
   if ($coreTotal.Value -ne 24) { throw "$language/Summary expected 24 cores across the synthetic hosts." }
   Write-Output "PASS $language/summary_metrics (24 estimated cores)"
   if ($BaselinePath) {
-    $baseline = Get-WorkbookQueryMap $BaselinePath $paygProject $language
+    $baseline = Get-WorkbookQueryMap -Root $BaselinePath -Project $paygProject -Language $language
     $before = @(Invoke-SummaryFixture $baseline['summary_metrics'] $resources)
     $metricValue = { $_.Metric.Replace('excluídos', 'excluidos').Replace('extensão sem Succeeded', 'extensao sem Succeeded') + '=' + $_.Value }
     if ((($summary | ForEach-Object $metricValue) -join "`n") -cne (($before | ForEach-Object $metricValue) -join "`n")) {
       throw "$language/Summary values changed from the 2.11.5 baseline."
     }
-    $oldInventory = @(Invoke-Fixture 'full_inventory baseline' $baseline['full_inventory'] $resources)
+    $oldInventory = @(Invoke-Fixture -Name 'full_inventory baseline' -Query $baseline['full_inventory'] -Resources $resources)
     $oldCores = @{}; foreach ($row in $oldInventory) { $oldCores[$row.id] = $row.CoreEstimateNotBilling }
     foreach ($row in $inv) {
       if (-not $oldCores.ContainsKey($row.id) -or $row.CoreEstimateNotBilling -ne $oldCores[$row.id]) {
@@ -357,21 +364,21 @@ foreach ($language in 'PT','EN') {
       if ($case.Key -in 'other','no-version-other') { $machine.properties.agentConfiguration.configMode = 'monitor' }
       $machine
       New-Sql "sql-$($case.Key)" $machine.name
-      if ($case.Key -ne 'missing') { New-Extension $machine.name 'Paid' $case.Value }
+      if ($case.Key -ne 'missing') { New-Extension -HostName $machine.name -License 'Paid' -Version $case.Value }
     }
   )
   $undated = if ($pt) { 'Data de lançamento não confirmada: confira nas notas de versão' } else { 'Release date not confirmed: check the release notes' }
   $noVersion = if ($pt) { 'Versão da extensão não reportada' } else { 'Extension version not reported' }
   $ageFinding = { param($s) $s -match 'Revisar idade da versão da extensão SQL|Review SQL extension release age' }
   $modeFinding = { param($s) $s -match 'Agente Arc fora do modo full|Arc agent not in full mode' -and -not (& $ageFinding $s) }
-  Assert-RowSet 'platform_support' @(Invoke-Fixture 'platform_support' $payg['platform_support'] $resources) 'MachineName' @{
+  Assert-RowSet -Name 'platform_support' -Rows @(Invoke-Fixture -Name 'platform_support' -Query $payg['platform_support'] -Resources $resources) -Key 'MachineName' -Expected @{
     'host-old' = @{ Findings = $ageFinding; ExtensionVersionStatus = '' }
     'host-boundary' = @{ Findings = $ageFinding; ExtensionVersionStatus = '' }
     'host-missing' = @{ Findings = { param($s) $s -match 'Extensão SQL ausente|SQL extension missing' } }
     'host-other' = @{ Findings = $modeFinding; ExtensionVersionStatus = $undated; ExtensionReleased = '' }
     'host-no-version-other' = @{ Findings = $modeFinding; ExtensionVersionStatus = $noVersion }
   }
-  $counts = @(Invoke-Fixture 'platform_support_version_counts' $payg['platform_support_version_counts'] $resources)
+  $counts = @(Invoke-Fixture -Name 'platform_support_version_counts' -Query $payg['platform_support_version_counts'] -Resources $resources)
   if ($counts.Count -ne 1 -or $counts[0].UnconfirmedReleaseHosts -ne 4 -or $counts[0].UnreportedVersionHosts -ne 2) {
     throw "$language expected 4 hosts with unconfirmed release dates and 2 with no extension version."
   }
